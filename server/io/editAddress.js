@@ -1,5 +1,5 @@
 import memory from "../lib/memory.js";
-import logger, { getMonitorLog } from "../lib/logger.js";
+import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 
 function updateAddressInParent(
@@ -13,7 +13,7 @@ function updateAddressInParent(
 ) {
   if (addressIndex === -1) return false;
   const oldAddress = addresses[addressIndex];
-  logger.info(
+  logger.debug(
     `Updating address: ${address}, old trackWebsocket: ${oldAddress.trackWebsocket}, new: ${trackWebsocket}`
   );
   addresses[addressIndex] = {
@@ -28,7 +28,6 @@ function updateAddressInParent(
 }
 
 export default async ({ data, io }) => {
-  // console.log(`editAddress: ${JSON.stringify(data)}`);
   const {
     collectionName,
     address,
@@ -39,7 +38,8 @@ export default async ({ data, io }) => {
     extendedKeyName,
     descriptorName,
   } = data;
-  logger.info(
+  logger.info(`Editing address ${shortAddress(address)}`);
+  logger.debug(
     `editAddress: ${collectionName}/${
       extendedKeyName ? `/${extendedKeyName}` : ""
     }${
@@ -175,7 +175,7 @@ export default async ({ data, io }) => {
   }
 
   if (!found) {
-    logger.error("Address not found");
+    logger.error(`editAddress: Address ${shortAddress(address)} not found`);
     return { error: "Address not found" };
   }
 

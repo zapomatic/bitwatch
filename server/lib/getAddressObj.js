@@ -1,5 +1,5 @@
 import memory from "./memory.js";
-import logger from "./logger.js";
+import logger, { shortAddress } from "./logger.js";
 // getAddressObj returns an object with:
 // - collectionName: name of the collection
 // - address: address object (reference in memory.db.collections)
@@ -64,7 +64,7 @@ export default ({
   }
   // legacy support for getting by only address and no other info
   logger.warning(
-    `getAddressObj: ${address} No collectionName, extendedKeyName, or descriptorName provided, using legacy support`
+    `getAddressObj: ${shortAddress(address)} No collectionName, extendedKeyName, or descriptorName provided, using legacy support`
   );
   for (const [collectionName, collection] of Object.entries(
     memory.db.collections

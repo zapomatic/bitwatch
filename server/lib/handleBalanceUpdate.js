@@ -1,5 +1,5 @@
 import memory from "./memory.js";
-import logger from "./logger.js";
+import logger, { shortAddress } from "./logger.js";
 import detectBalanceChanges from "./detectBalanceChanges.js";
 import getGapNeeded from "./getGapNeeded.js";
 import { deriveExtendedKeyAddresses } from "./deriveExtendedKeyAddresses.js";
@@ -19,7 +19,7 @@ export default async ({
   extendedKeyName,
   descriptorName,
 }) => {
-  logger.info(
+  logger.debug(
     `handleBalanceUpdate: Handling balance update for ${address} in ${collectionName}/${
       extendedKeyName || descriptorName || "root"
     }`
@@ -35,13 +35,7 @@ export default async ({
 
   if (!found) {
     logger.error(
-      `handleBalanceUpdate: Address ${address} not found in any location: ${JSON.stringify(
-        {
-          collectionName,
-          extendedKeyName,
-          descriptorName,
-        }
-      )}`
+      `handleBalanceUpdate: Address ${shortAddress(address)} not found`
     );
     return { error: "Address not found" };
   }
@@ -121,7 +115,7 @@ export default async ({
   // Check if we need to derive more addresses after any balance update
   if (parentItem) {
     const addressesNeeded = getGapNeeded(parentItem);
-    logger.info(
+    logger.debug(
       `Gap check for ${parentItem.name}: addressesNeeded=${addressesNeeded}, totalAddresses=${parentItem.addresses.length}`
     );
     if (addressesNeeded) {
@@ -185,7 +179,7 @@ export default async ({
     }
   }
 
-  // Save the database if changes were detected
+  // saveDb only writes when the persisted data differs from the file
   memory.saveDb();
 
   return { success: true };

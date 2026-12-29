@@ -29,6 +29,7 @@ export default [
         beforeEach: "readonly",
         afterEach: "readonly",
         URL: "readonly",
+        WebSocket: "readonly",
         fetch: "readonly",
         FormData: "readonly",
         AbortController: "readonly",

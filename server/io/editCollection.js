@@ -6,7 +6,7 @@ export default async ({ data, io }) => {
   logger.info(
     `editCollection ${oldName}${
       newName !== oldName ? ` -> ${newName}` : ""
-    }${notify !== undefined ? ` notify chatId: ${notify?.chatId || "(cleared)"}` : ""}`
+    }${notify !== undefined ? ` (notification override ${notify?.chatId ? "set" : "cleared"})` : ""}`
   );
 
   if (!oldName) {

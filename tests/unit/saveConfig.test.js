@@ -16,14 +16,17 @@ const startMempool = async (t) => {
   const tracked = [];
   server.on("connection", (socket) => {
     socket.on("message", (data) => {
-      const addresses = JSON.parse(data)["track-addresses"];
+      const message = JSON.parse(data);
+      if (message.action === "init") {
+        socket.send(JSON.stringify({ mempoolInfo: {} }));
+      }
+      const addresses = message["track-addresses"];
       if (addresses) {
         tracked.push(addresses);
         server.emit("tracked", addresses);
       }
     });
     socket.on("close", () => server.emit("clientClosed"));
-    socket.send(JSON.stringify({ mempoolInfo: {} }));
   });
 
   await once(server, "listening");
