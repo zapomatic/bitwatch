@@ -15,7 +15,7 @@
 - Real-time monitoring of Bitcoin addresses
 - Option to use your own local node for privacy
 - Supports collections of single addresses, or extended pub keys
-- Subscribes to mempool.space (or locally hosted) websocket for real-time mempool activity
+- Optional live tracking through the mempool.space (or locally hosted) websocket: off by default and turned on per address, it re-checks a balance as soon as Mempool reports a transaction. A server may track only one address live (Mempool's default, set by `MEMPOOL.MAX_TRACKED_ADDRESSES`), while the others update on the regular check
 - Double checks data against mempool.space (or locally hosted) API in a loop
 - Track both on-chain and mempool activity
 - Telegram notifications for balance changes

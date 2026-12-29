@@ -30,7 +30,7 @@ const socketIO = {
       });
 
       // Register handlers
-      Object.entries(handlers).forEach(([event, handler]) => {
+      Object.entries(handlers()).forEach(([event, handler]) => {
         // logger.debug(`Registering handler for ${event}`);
         socket.on(event, async (data = {}, cb) => {
           // Names only: values can hold extended keys and the Telegram token

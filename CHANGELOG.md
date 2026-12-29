@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Track with WebSocket" now updates balances as soon as Mempool reports a transaction, instead of waiting for the regular check. Many Mempool servers allow only one live address by default; the others keep updating on the regular check.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
 - Stopping or restarting the container, or pressing Ctrl-C, now shuts the server down at once instead of waiting for the stop timeout.
 - Telegram `/address`, `/accept` and `/refresh` now prefer an exact path, address or name, so `cold` can be selected when `cold 2` also exists.

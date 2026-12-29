@@ -7,8 +7,7 @@ import { URL } from "url";
 // State
 let wss = null;
 let httpServer = null;
-let clients = new Set();
-let trackedAddresses = new Set();
+let clients = new Map(); // client -> addresses it tracks
 let testResponses = new Map(); // Store test responses per address
 
 const responseHeaders = { "Content-Type": "application/json" };
@@ -40,19 +39,8 @@ const log = (level, message) => {
 
 // WebSocket handlers
 const handleWebSocketConnection = (ws) => {
-  clients.add(ws);
+  clients.set(ws, []);
   log("info", "New client connected to mock mempool.space API");
-
-  // Send initial mempool info
-  ws.send(
-    JSON.stringify({
-      mempoolInfo: {
-        size: 0,
-        bytes: 0,
-        usage: 0,
-      },
-    })
-  );
 
   // Handle messages
   ws.on("message", (data) => {
@@ -76,57 +64,16 @@ const handleWebSocketConnection = (ws) => {
   });
 };
 
+// Mirrors the real protocol: each track-addresses message replaces the client's
+// list and gets no reply until a transaction touches one of those addresses
 const handleWebSocketMessage = (ws, message) => {
-  // Handle track-address message used by wsTrackAddress
-  if (message["track-address"]) {
-    const address = message["track-address"];
-    if (address === "stop") {
-      trackedAddresses.clear();
-      log("info", "Stopped tracking addresses");
-      return;
-    }
-
-    trackedAddresses.add(address);
-    log("info", `Tracking address: ${address}`);
-
-    ws.send(
-      JSON.stringify({
-        "multi-address-transactions": {
-          [address]: {
-            confirmed: [],
-            mempool: [],
-          },
-        },
-      })
-    );
+  if (message.action === "init") {
+    ws.send(JSON.stringify({ mempoolInfo: { size: 0, bytes: 0, usage: 0 } }));
   }
 
-  // Handle track-addresses message
   if (message["track-addresses"]) {
-    const addresses = message["track-addresses"];
-    addresses.forEach((address) => trackedAddresses.add(address));
-    log("info", `Tracking addresses: ${addresses.join(", ")}`);
-
-    // Send initial transactions for tracked addresses
-    addresses.forEach((address) => {
-      ws.send(
-        JSON.stringify({
-          "multi-address-transactions": {
-            [address]: {
-              confirmed: [],
-              mempool: [],
-            },
-          },
-        })
-      );
-    });
-  }
-
-  // Handle untrack-addresses message
-  if (message["untrack-addresses"]) {
-    const addresses = message["untrack-addresses"];
-    addresses.forEach((address) => trackedAddresses.delete(address));
-    log("info", `Untracking addresses: ${addresses.join(", ")}`);
+    clients.set(ws, message["track-addresses"]);
+    log("info", `Tracking addresses: ${message["track-addresses"].join(", ")}`);
   }
 };
 
@@ -137,7 +84,7 @@ const handleHttpRequest = async (req, res) => {
 
     if (url.pathname === "/test/tracked-addresses") {
       res.writeHead(200, responseHeaders);
-      res.end(JSON.stringify({ addresses: [...trackedAddresses] }));
+      res.end(JSON.stringify({ addresses: [...clients.values()].flat() }));
       return;
     }
 
@@ -267,48 +214,54 @@ const stop = () => {
 };
 
 // Helper functions
-const simulateTransaction = (tx) => {
-  try {
-    const relevantAddresses = new Set();
+const emptyStats = () => ({
+  chain_stats: { funded_txo_sum: 0, spent_txo_sum: 0 },
+  mempool_stats: { funded_txo_sum: 0, spent_txo_sum: 0 },
+});
 
-    // Check inputs
-    if (Array.isArray(tx.vin)) {
-      tx.vin.forEach((input) => {
-        if (
-          input?.prevout?.scriptpubkey_address &&
-          trackedAddresses.has(input.prevout.scriptpubkey_address)
-        ) {
-          relevantAddresses.add(input.prevout.scriptpubkey_address);
-        }
-      });
+// Later balance requests must include the transaction, as the real API would
+const addToMempoolBalance = (tx, address) => {
+  const stats = testResponses.has(address)
+    ? JSON.parse(testResponses.get(address))
+    : emptyStats();
+  for (const { prevout } of tx.vin || []) {
+    if (prevout?.scriptpubkey_address === address) {
+      stats.mempool_stats.spent_txo_sum += prevout.value;
     }
-
-    // Check outputs
-    if (Array.isArray(tx.vout)) {
-      tx.vout.forEach((output) => {
-        if (
-          output?.scriptpubkey_address &&
-          trackedAddresses.has(output.scriptpubkey_address)
-        ) {
-          relevantAddresses.add(output.scriptpubkey_address);
-        }
-      });
-    }
-
-    // If we found relevant addresses, send the transaction to all clients
-    if (relevantAddresses.size > 0) {
-      const message = JSON.stringify({ transactions: [tx] });
-      clients.forEach((client) => {
-        if (client.readyState === 1) {
-          client.send(message);
-        }
-      });
-    }
-    return relevantAddresses.size;
-  } catch (error) {
-    log("error", `Error simulating transaction: ${error}`);
-    throw error;
   }
+  for (const output of tx.vout || []) {
+    if (output.scriptpubkey_address === address) {
+      stats.mempool_stats.funded_txo_sum += output.value;
+    }
+  }
+  testResponses.set(address, JSON.stringify(stats));
+};
+
+const simulateTransaction = (tx) => {
+  const touched = new Set([
+    ...(tx.vin || []).map((input) => input.prevout?.scriptpubkey_address),
+    ...(tx.vout || []).map((output) => output.scriptpubkey_address),
+  ]);
+  const delivered = new Set();
+
+  clients.forEach((tracked, client) => {
+    const addresses = tracked.filter((address) => touched.has(address));
+    if (client.readyState !== 1 || !addresses.length) return;
+    addresses.forEach((address) => delivered.add(address));
+    client.send(
+      JSON.stringify({
+        "multi-address-transactions": Object.fromEntries(
+          addresses.map((address) => [
+            address,
+            { mempool: [tx], confirmed: [], removed: [] },
+          ])
+        ),
+      })
+    );
+  });
+
+  delivered.forEach((address) => addToMempoolBalance(tx, address));
+  return delivered.size;
 };
 
 // Start the server immediately
