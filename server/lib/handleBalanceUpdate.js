@@ -72,6 +72,7 @@ export default async ({
     chain_out: balance.actual?.chain_out ?? 0,
     mempool_in: balance.actual?.mempool_in ?? 0,
     mempool_out: balance.actual?.mempool_out ?? 0,
+    tx_count: balance.actual?.tx_count ?? 0,
   };
 
   logger.debug(
@@ -184,7 +185,7 @@ export default async ({
     }
   }
 
-  // Save the database if changes were detected
+  // saveDb only writes when the persisted data differs from the file
   memory.saveDb();
 
   return { success: true };

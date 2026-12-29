@@ -32,4 +32,18 @@ export default async (page) => {
   await expect(page.locator("#telegram-link-target")).toHaveValue("public");
   await expect(page.getByTestId("telegram-link-preview")).not.toBeChecked();
   console.log("Telegram link settings persisted");
+
+  // The saved token is never sent back to the page
+  const tokenInput = page.locator("#telegram-token");
+  await expect(tokenInput).toHaveAttribute("type", "password");
+  await expect(tokenInput).toHaveValue("");
+  await expect(tokenInput).toHaveAttribute(
+    "placeholder",
+    "Saved. Enter a new token to replace it."
+  );
+
+  // Saving without typing a token keeps it: a missing one would warn instead
+  await findAndClick(page, "save-integrations");
+  await expect(notification).toContainText("Integrations saved successfully");
+  console.log("Saved Telegram token kept and not shown");
 };

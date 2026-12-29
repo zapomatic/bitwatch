@@ -184,7 +184,13 @@ const saveDb = () => {
       ])
     ),
   };
-  fs.writeFileSync(dbFile, JSON.stringify(cleanDb, null, 2));
+  const json = JSON.stringify(cleanDb, null, 2);
+  // Compare with the file itself, so an unchanged save leaves it alone while a
+  // missing, partial or replaced file is still written again
+  if (fs.existsSync(dbFile) && fs.readFileSync(dbFile, "utf8") === json) {
+    return true;
+  }
+  fs.writeFileSync(dbFile, json);
   return true;
 };
 

@@ -6,8 +6,15 @@ import {
 } from "../lib/deriveExtendedKeyAddresses.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import enqueue from "../lib/queue/enqueue.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
+  // Refuse before anything is logged, stored or sent to other clients
+  if (hasPrivateKey(data.key)) {
+    logger.error("addExtendedKey: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   // Validate required fields
   const requiredFields = ["collectionName", "name", "key", "derivationPath"];
   const missingFields = requiredFields.filter((field) => !data[field]);

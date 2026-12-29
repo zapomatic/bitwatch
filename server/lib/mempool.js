@@ -2,18 +2,15 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import getCollectionItems from "./getCollectionItems.js";
 import enqueue from "./queue/enqueue.js";
-import mempoolJS from "@mempool/mempool.js";
 import { URL } from "url";
 import { isDeepStrictEqual } from "util";
 
-let mempoolClient = null;
 let subscribedAddresses = []; // list last sent on this connection
 let maxTrackedAddresses = Infinity; // learned from the server's error reply
 let ws = null;
-let reconnectAttempts = 0;
+let wsListeners;
 let reconnectTimeout;
 let connectionTimeout;
-const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_DELAY = 10000; // 10 seconds
 let isConnecting = false;
 let isReady = false;
@@ -51,7 +48,7 @@ const updateTrackedAddresses = () => {
 
   logger.network(`Tracking ${addresses.length} address(es) over websocket`);
   // Each message replaces the server's previous list
-  mempoolClient.bitcoin.websocket.wsTrackAddresses(ws, addresses);
+  ws.send(JSON.stringify({ "track-addresses": addresses }));
   subscribedAddresses = addresses;
   return true;
 };
@@ -94,17 +91,13 @@ const closeWebSocket = () => {
   subscribedAddresses = [];
   maxTrackedAddresses = Infinity;
 
-  const socket = ws;
+  wsListeners?.abort();
+  wsListeners = undefined;
+  ws?.close();
   ws = null;
-  if (socket) {
-    socket.removeAllListeners();
-    // Closing a socket during its handshake emits an error in ws.
-    socket.on("error", () => {});
-    socket.close();
-  }
 };
 
-const setupWebSocket = (io) => {
+const setupWebSocket = (io, wsUrl) => {
   if (isConnecting) {
     logger.warning("Already attempting to connect, skipping...");
     return false;
@@ -116,35 +109,34 @@ const setupWebSocket = (io) => {
   updateWebSocketState(io, "CONNECTING");
 
   logger.info("Creating new mempool websocket...");
-  ws = mempoolClient.bitcoin.websocket.wsInit();
-  if (!ws) {
-    logger.error("Failed to create websocket");
-    closeWebSocket();
-    updateWebSocketState(io, "ERROR");
-    handleDisconnect(io);
-    return false;
-  }
+  ws = new WebSocket(wsUrl);
+  wsListeners = new AbortController();
+  const listenerOptions = { signal: wsListeners.signal };
 
   logger.success(`Websocket created, initial state: ${getWebSocketState(ws)}`);
 
   connectionTimeout = setTimeout(() => {
     logger.error("WebSocket connection timeout - no open event received");
-    closeWebSocket();
-    handleDisconnect(io);
+    handleDisconnect(io, wsUrl, "ERROR");
   }, 10000); // 10 second timeout
 
-  ws.addEventListener("open", async () => {
+  ws.addEventListener("open", () => {
     clearTimeout(connectionTimeout);
+    ws.send(JSON.stringify({ action: "init" }));
     logger.success(
       `Connected to Mempool WebSocket (state: ${getWebSocketState(ws)})`
     );
     isConnecting = false;
-    reconnectAttempts = 0;
     updateWebSocketState(io, "CONNECTED");
-  });
+  }, listenerOptions);
 
-  ws.addEventListener("message", async (event) => {
-    const data = JSON.parse(event.data);
+  ws.addEventListener("message", (event) => {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      data = null; // a proxy or error page can send text that is not JSON
+    }
     if (!data) {
       logger.error("Failed to parse websocket message");
       return;
@@ -193,69 +185,51 @@ const setupWebSocket = (io) => {
 
     // Log any unhandled message types
     logger.debug(`ignoring message type: ${messageType}`);
-  });
+  }, listenerOptions);
 
   ws.addEventListener("error", (error) => {
-    logger.error(`Mempool WebSocket error: ${error.message}`);
+    logger.error(`Mempool WebSocket error: ${error.message || "Connection failed"}`);
     logger.error(`Websocket state at error: ${getWebSocketState(ws)}`);
-    closeWebSocket();
-    updateWebSocketState(io, "ERROR");
-    handleDisconnect(io);
-  });
+    handleDisconnect(io, wsUrl, "ERROR");
+  }, listenerOptions);
 
   ws.addEventListener("close", (event) => {
     logger.websocket(
       `Mempool WebSocket connection closed (code: ${event.code}, reason: ${event.reason})`
     );
     logger.websocket(`Final websocket state: ${getWebSocketState(ws)}`);
-    closeWebSocket();
-    updateWebSocketState(io, "DISCONNECTED");
-    handleDisconnect(io);
-  });
+    handleDisconnect(io, wsUrl, "DISCONNECTED");
+  }, listenerOptions);
 
   return true;
 };
 
-const handleDisconnect = (io) => {
-  if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-    logger.error("Max reconnection attempts reached. Giving up.");
-    return;
-  }
-
-  reconnectAttempts++;
-  logger.info(
-    `Attempting to reconnect (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
-  );
-
-  reconnectTimeout = setTimeout(() => {
-    setupWebSocket(io);
-  }, RECONNECT_DELAY);
+// Every way a connection can fail ends here. The teardown removes the socket's
+// listeners and timeout, so each socket schedules only one reconnect.
+const handleDisconnect = (io, wsUrl, state) => {
+  closeWebSocket();
+  updateWebSocketState(io, state);
+  logger.info(`Reconnecting in ${RECONNECT_DELAY / 1000} seconds...`);
+  reconnectTimeout = setTimeout(() => setupWebSocket(io, wsUrl), RECONNECT_DELAY);
   reconnectTimeout.unref();
 };
 
-const buildClient = () => {
+const buildWebSocketUrl = () => {
   // Parse the API URL from the database configuration
   const apiUrl = new URL(memory.db.api);
-  const hostname = apiUrl.hostname + (apiUrl.port ? `:${apiUrl.port}` : "");
   const protocol = apiUrl.protocol === "https:" ? "wss" : "ws";
 
   // Construct and log the full WebSocket URL
-  const wsUrl = `${protocol}://${hostname}/api/v1/ws`;
+  const wsUrl = `${protocol}://${apiUrl.host}/api/v1/ws`;
   logger.network(`Mempool websocket: ${wsUrl}`);
 
-  return mempoolJS({
-    hostname,
-    network: "bitcoin",
-    protocol,
-  });
+  return wsUrl;
 };
 
 const reconnect = (io) => {
   clearTimeout(reconnectTimeout);
   closeWebSocket();
-  reconnectAttempts = 0;
-  mempoolClient = buildClient();
-  return setupWebSocket(io);
+  return setupWebSocket(io, buildWebSocketUrl());
 };
 
 const init = async (io) => {
@@ -264,20 +238,14 @@ const init = async (io) => {
     return null;
   }
 
-  logger.info("Initializing mempool client...");
-  mempoolClient = buildClient();
-  if (!mempoolClient) {
-    logger.error("Failed to initialize mempool client");
-    return null;
-  }
-
-  const wsSetupResult = setupWebSocket(io);
+  logger.info("Initializing mempool websocket...");
+  const wsSetupResult = setupWebSocket(io, buildWebSocketUrl());
   if (!wsSetupResult) {
     logger.error("Failed to setup websocket");
     return null;
   }
 
-  return mempoolClient;
+  return ws;
 };
 
 export default {

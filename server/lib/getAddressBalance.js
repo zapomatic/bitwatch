@@ -76,6 +76,9 @@ const attemptCall = async (addr, testResponse) => {
               chain_out: json.chain_stats?.spent_txo_sum || 0,
               mempool_in: json.mempool_stats?.funded_txo_sum || 0,
               mempool_out: json.mempool_stats?.spent_txo_sum || 0,
+              tx_count:
+                (json.chain_stats?.tx_count || 0) +
+                (json.mempool_stats?.tx_count || 0),
             },
           };
 
@@ -125,6 +128,7 @@ export default async (addr, onRateLimit, testResponse) => {
           chain_out: result.actual?.chain_out ?? 0,
           mempool_in: result.actual?.mempool_in ?? 0,
           mempool_out: result.actual?.mempool_out ?? 0,
+          tx_count: result.actual?.tx_count ?? 0,
         },
       };
     }

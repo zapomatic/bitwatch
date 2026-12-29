@@ -3,6 +3,7 @@ import reactPlugin from "eslint-plugin-react";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
 
 export default [
+  { ignores: ["client/build/**", "test-results/**"] },
   eslint.configs.recommended,
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
@@ -28,6 +29,8 @@ export default [
         beforeEach: "readonly",
         afterEach: "readonly",
         URL: "readonly",
+        WebSocket: "readonly",
+        AbortController: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
         setInterval: "readonly",

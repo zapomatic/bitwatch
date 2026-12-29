@@ -90,11 +90,11 @@ test("saving reports a refused test message as a bot not started", async () => {
 test("saving only a token or only a chat ID says Telegram is off", async () => {
   mock.method(memory, "saveDb", () => true);
 
-  for (const config of [{ token: "123:fake" }, { chatId: "1" }]) {
+  for (const config of [{ token: "123:fake" }, { token: "", chatId: "1" }]) {
     const result = await saveIntegrations({ data: { telegram: config } });
     assert.match(result.warning, /Telegram stays off/);
   }
-  const cleared = await saveIntegrations({ data: { telegram: {} } });
+  const cleared = await saveIntegrations({ data: { telegram: { token: "" } } });
   assert.deepEqual(cleared, { success: true });
 });
 

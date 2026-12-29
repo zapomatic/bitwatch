@@ -8,8 +8,14 @@ import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data: { originalName, ...data }, io }) => {
+  if (hasPrivateKey(data.key)) {
+    logger.error("editExtendedKey: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   logger.info(
     `editExtendedKey: ${data.collectionName}/${data.name}, path: ${
       data.derivationPath
