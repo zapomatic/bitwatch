@@ -119,8 +119,10 @@ test.describe("Bitwatch", () => {
     }));
     // Verify extended key address monitor settings (using the first extended key from earlier)
     await ensureExpanded(page, extKeys[0].key);
-    const extendedKeyAddresses = await page.locator(`[data-testid="${extKeys[0].key}-address-list"] tr.address-row`).all();
-    expect(extendedKeyAddresses.length).toBeGreaterThan(0);
+    const extendedKeyRows = page.locator(`[data-testid="${extKeys[0].key}-address-list"] tr.address-row`);
+    // wait for the initial rows to render before taking a snapshot of the list
+    await expect(extendedKeyRows.nth(settings.initialAddresses - 1)).toBeVisible();
+    const extendedKeyAddresses = await extendedKeyRows.all();
     for (let i = 0; i < extendedKeyAddresses.length; i++) {
       const addressIndex = i + extKeys[0].skip; // Use the skip value from the extended key
       const address = testData.extendedKeys[extKeys[0].keyId].addresses[addressIndex].address;
@@ -147,8 +149,10 @@ test.describe("Bitwatch", () => {
     const firstDescriptor = descKeys[1];
     // Verify descriptor address monitor settings (using the first descriptor from earlier)
     await ensureExpanded(page, firstDescriptor.descriptor);
-    const descriptorAddresses = await page.locator(`[data-testid="${firstDescriptor.descriptor}-address-list"] tr.address-row`).all();
-    expect(descriptorAddresses.length).toBeGreaterThan(0);
+    const descriptorRows = page.locator(`[data-testid="${firstDescriptor.descriptor}-address-list"] tr.address-row`);
+    // wait for the initial rows to render before taking a snapshot of the list
+    await expect(descriptorRows.nth(settings.initialAddresses - 1)).toBeVisible();
+    const descriptorAddresses = await descriptorRows.all();
     for (let i = 0; i < descriptorAddresses.length; i++) {
       const address = testData.descriptors[firstDescriptor.name].addresses[i].address;
       await expect(page.locator(`[data-testid="${address}-chain-in-auto-accept-icon"]`)).toBeVisible();
