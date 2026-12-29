@@ -3,7 +3,7 @@ import logger from "../lib/logger.js";
 import getAddressObj from "../lib/getAddressObj.js";
 
 export default async ({ data, io }) => {
-  logger.processing(
+  logger.debug(
     `Saving expected state for ${data.collectionName}/${data.address}`
   );
   const collection = memory.db.collections[data.collectionName];

@@ -1,5 +1,5 @@
 import memory from "../lib/memory.js";
-import logger, { getMonitorLog } from "../lib/logger.js";
+import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
 import * as bitcoin from "bitcoinjs-lib";
@@ -22,16 +22,17 @@ const isValidBitcoinAddress = (address) => {
 export default async ({ data, io }) => {
   const address = typeof data.address === "string" ? data.address.trim() : "";
   const monitor = data.monitor || memory.db.monitor;
-  logger.info(
+  logger.info(`Adding address ${shortAddress(address)}`);
+  logger.debug(
     `Adding address ${data.collectionName}/${data.name}, ${
-      data.address
+      address
     }, ${getMonitorLog(monitor)}, ${
       data.trackWebsocket ? "trackWebsocket" : "no trackWebsocket"
     }`
   );
 
   if (!isValidBitcoinAddress(address)) {
-    logger.error("addAddress: Not a valid Bitcoin address");
+    logger.error(`addAddress: Invalid Bitcoin address ${shortAddress(address)}`);
     return { error: "Not a valid Bitcoin address" };
   }
 
@@ -50,7 +51,7 @@ export default async ({ data, io }) => {
 
   // Check if address already exists
   if (collection.addresses.some((addr) => addr.address === address)) {
-    logger.error("addAddress:Address already exists in this collection");
+    logger.error(`addAddress: ${shortAddress(address)} already exists in this collection`);
     return { error: "Address already exists in this collection" };
   }
 

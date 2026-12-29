@@ -1,10 +1,9 @@
 import memory from "../lib/memory.js";
-import logger, { getMonitorLog } from "../lib/logger.js";
+import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import getAddressObj from "../lib/getAddressObj.js";
 
 export default async ({ data, io }) => {
-  // console.log(`editAddress: ${JSON.stringify(data)}`);
   const {
     collectionName,
     address,
@@ -15,7 +14,8 @@ export default async ({ data, io }) => {
     extendedKeyName,
     descriptorName,
   } = data;
-  logger.info(
+  logger.info(`Editing address ${shortAddress(address)}`);
+  logger.debug(
     `editAddress: ${collectionName}/${
       extendedKeyName ? `/${extendedKeyName}` : ""
     }${
@@ -38,11 +38,11 @@ export default async ({ data, io }) => {
 
   const record = getAddressObj(data)?.address;
   if (!record) {
-    logger.error("Address not found");
+    logger.error(`editAddress: Address ${shortAddress(address)} not found`);
     return { error: "Address not found" };
   }
 
-  logger.info(
+  logger.debug(
     `Updating address: ${address}, old trackWebsocket: ${record.trackWebsocket}, new: ${trackWebsocket}`
   );
   Object.assign(record, {

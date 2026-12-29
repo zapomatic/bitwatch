@@ -1,6 +1,5 @@
 "use strict";
 
-import express from "express";
 import http from "http";
 import socketIO from "./io/index.js";
 import memory from "./lib/memory.js";
@@ -9,16 +8,9 @@ import telegram from "./lib/telegram.js";
 import logger from "./lib/logger.js";
 import runQueue from "./lib/queue/run.js";
 import repairTaprootAddresses from "./lib/repairTaprootAddresses.js";
+import serveStatic from "./lib/static.js";
 
-const app = express();
-const server = http.createServer(app);
-
-app.use(express.static(memory.dirUI));
-
-// Add catch-all route for client-side routing
-app.use((req, res) => {
-  res.sendFile("index.html", { root: memory.dirUI });
-});
+const server = http.createServer(serveStatic(memory.dirUI));
 
 // Node is process 1 in the Docker image, where stop signals are ignored unless
 // handled. Exiting at once is safe: database writes are synchronous.
