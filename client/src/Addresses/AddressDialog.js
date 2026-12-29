@@ -10,6 +10,7 @@ import {
   FormControlLabel,
   Switch,
   Typography,
+  Alert,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
 import { DEFAULT_ADDRESS_FORM } from "../config";
@@ -19,8 +20,11 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
     ...DEFAULT_ADDRESS_FORM,
     trackWebsocket: false,
   });
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    setError(null);
     if (address) {
       setFormData({
         ...DEFAULT_ADDRESS_FORM,
@@ -40,15 +44,27 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
     }
   }, [address, open]);
 
-  const handleSave = () => {
-    if (!formData.name || !formData.address) {
+  // Stays open with the server's message on error; closes only on success
+  const handleSave = async () => {
+    const name = formData.name?.trim();
+    const addressValue = formData.address?.trim();
+    if (!name || !addressValue) {
+      setError("Name and address are required");
       return;
     }
-    onSave({
+    setError(null);
+    setSaving(true);
+    const response = await onSave({
       ...formData,
-      address: formData.address, // Ensure address is passed as unique identifier
+      name,
+      address: addressValue, // Ensure address is passed as unique identifier
       trackWebsocket: formData.trackWebsocket, // Ensure trackWebsocket is explicitly included
     });
+    setSaving(false);
+    if (response?.error) {
+      setError(response.error);
+      return;
+    }
     onClose();
   };
 
@@ -71,6 +87,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
       <DialogTitle>{address ? "Edit Address" : "Add Address"}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
+          {error && <Alert severity="error">{error}</Alert>}
           <TextField
             autoFocus
             label="Name"
@@ -150,6 +167,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
         <Button
           onClick={handleSave}
           variant="contained"
+          disabled={saving}
           aria-label="Save address"
           data-testid="address-dialog-save"
         >

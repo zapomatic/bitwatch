@@ -108,7 +108,10 @@ const ExtendedKeyDialog = ({
       return;
     }
 
-    const result = await onSave(collectionName, formData);
+    const result = await onSave(
+      collectionName,
+      extendedKey ? { ...formData, originalName: extendedKey.name } : formData
+    );
     if (result?.error) {
       setError(result.error.toString());
       return;

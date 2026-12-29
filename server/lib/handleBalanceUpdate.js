@@ -8,6 +8,10 @@ import telegram from "./telegram.js";
 import getAddressObj from "./getAddressObj.js";
 import resolveNotifyChatId from "./resolveNotifyChatId.js";
 
+// Records with an alert in flight, so a check that lands during a send does not
+// send it again. Anything new it saw is picked up by the next check.
+const sending = new WeakSet();
+
 export default async ({
   address,
   balance,
@@ -88,13 +92,8 @@ export default async ({
   };
 
   // Check for balance changes and handle notifications
-  const changes = detectBalanceChanges(
-    address,
-    newBalance,
-    collectionName,
-    addr
-  );
-  if (changes) {
+  const changes = detectBalanceChanges(addr, collectionName);
+  if (changes && !sending.has(addr)) {
     // Resolve which Telegram chat should receive this alert (per-address >
     // per-key/descriptor > per-collection > global default) and notify.
     const chatId = resolveNotifyChatId({
@@ -102,13 +101,20 @@ export default async ({
       parentItem,
       collectionName,
     });
-    telegram.notifyBalanceChange(
-      address,
-      changes,
-      collectionName,
-      addr.name,
-      chatId
-    );
+    sending.add(addr);
+    try {
+      const delivered = await telegram.notifyBalanceChange(
+        address,
+        changes,
+        collectionName,
+        addr.name,
+        chatId
+      );
+      // Only delivered values are remembered, so a failed send is retried.
+      if (delivered) Object.assign(addr.alerted, changes);
+    } finally {
+      sending.delete(addr);
+    }
   }
 
   // Check if we need to derive more addresses after any balance update

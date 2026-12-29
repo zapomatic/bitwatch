@@ -56,7 +56,7 @@ for (const [field, nameKey] of [
 
     // Auto-accept updates the record it is given, as handleBalanceUpdate does.
     const found = getAddressObj(data);
-    detectBalanceChanges(address, balance, "Wallet", found.address);
+    detectBalanceChanges(found.address, "Wallet");
     assert.equal(derived.expect.chain_in, 5000);
     assert.deepEqual(standalone, untouched);
 

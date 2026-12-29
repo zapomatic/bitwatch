@@ -5,6 +5,7 @@ import TelegramBot from "node-telegram-bot-api";
 import {
   acceptChanges,
   addAddressFromCommand,
+  BALANCE_TYPES,
   escapeHtml,
   formatAddressLink,
   formatSats,
@@ -22,9 +23,6 @@ let healthCheckInterval = null;
 let reconnectionAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_BACKOFF = 5000;
-
-// Keep track of alerts we've already sent
-const sentAlerts = new Map();
 
 // Collect every chat ID that is allowed to receive notifications: the global
 // default plus any per-collection / per-key / per-descriptor / per-address
@@ -75,7 +73,6 @@ const cleanup = async () => {
   if (healthCheckInterval) clearInterval(healthCheckInterval);
   isConnected = false;
   reconnectionAttempts = 0;
-  sentAlerts.clear();
   return true;
 };
 
@@ -152,6 +149,8 @@ const init = async (sendTestMessage = false) => {
       logger.info("Creating new Telegram bot instance");
       const newBot = new TelegramBot(memory.db.telegram.token, {
         polling: false,
+        // A stalled send must not hold up balance checks.
+        request: { timeout: 30000 },
       });
 
       await newBot.getMe();
@@ -356,10 +355,6 @@ const sendMessage = async (message, chatId) => {
   }
 };
 
-const getAlertKey = (collection, name, address, type, value) => {
-  return `${collection}/${name}/${address}/${type}:${value}`;
-};
-
 const notifyBalanceChange = async (
   address,
   changes,
@@ -369,7 +364,9 @@ const notifyBalanceChange = async (
 ) => {
   const targetChatId = chatId || memory.db.telegram?.chatId;
   if (!bot || !isConnected || !targetChatId) {
-    logger.warning(
+    // Undelivered changes are retried at every check, so stay quiet for
+    // users who never set Telegram up.
+    logger[memory.db.telegram?.token ? "warning" : "debug"](
       `Balance changed on ${collection}/${name} (${address}) but Telegram not configured - ${
         !bot ? "bot not initialized" : "not connected or missing chat ID"
       }`
@@ -377,43 +374,9 @@ const notifyBalanceChange = async (
     return false;
   }
 
-  const changeMessages = [];
-
-  const processChange = (type, value) => {
-    const key = getAlertKey(collection, name, address, type, value);
-    if (!sentAlerts.has(key)) {
-      let label = "";
-      switch (type) {
-        case "chain_in":
-          label = "Chain In";
-          break;
-        case "chain_out":
-          label = "Chain Out";
-          break;
-        case "mempool_in":
-          label = "Mempool In";
-          break;
-        case "mempool_out":
-          label = "Mempool Out";
-          break;
-      }
-      changeMessages.push(`${label}: ${formatSats(value)}`);
-      sentAlerts.set(key, true);
-    }
-  };
-
-  if (typeof changes.chain_in === "number")
-    processChange("chain_in", changes.chain_in);
-  if (typeof changes.chain_out === "number")
-    processChange("chain_out", changes.chain_out);
-  if (typeof changes.mempool_in === "number")
-    processChange("mempool_in", changes.mempool_in);
-  if (typeof changes.mempool_out === "number")
-    processChange("mempool_out", changes.mempool_out);
-
-  if (changeMessages.length === 0) return true;
-
-  const msg = changeMessages.join("\n");
+  const msg = BALANCE_TYPES.filter(([type]) => type in changes)
+    .map(([type, label]) => `${label}: ${formatSats(changes[type])}`)
+    .join("\n");
   const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(collection)}/${escapeHtml(name)} (${formatAddressLink(
     address
   )})\n${msg}\n`;

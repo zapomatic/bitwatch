@@ -202,40 +202,38 @@ export default function Addresses() {
     );
   };
 
+  // Resolves with the server response so the dialog can stay open on error
   const handleAddAddress = (
     collectionName,
     name,
     address,
     monitor,
     trackWebsocket,
-    setNewAddress,
     notify
-  ) => {
-    socketIO.emit(
-      "addAddress",
-      {
-        collectionName,
-        name,
-        address,
-        monitor,
-        trackWebsocket,
-        notify,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else if (response.status === "ok" && response.record) {
-          // The address was added successfully and is in a loading state
-          // The UI will update automatically when the updateState event is received
-          setNewAddress(null);
+  ) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "addAddress",
+        {
+          collectionName,
+          name,
+          address,
+          monitor,
+          trackWebsocket,
+          notify,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address added successfully",
+              severity: "success",
+            });
+          }
+          resolve(response);
         }
-      }
-    );
-  };
+      );
+    });
 
   const saveExpected = useCallback((row) => {
     const updatedRow = {
@@ -587,40 +585,33 @@ export default function Addresses() {
     });
   };
 
-  const handleSaveAddress = (updatedAddress) => {
-    socketIO.emit(
-      "editAddress",
-      {
-        collectionName: editDialog.collectionName,
-        address: editDialog.address.address,
-        name: updatedAddress.name,
-        monitor: updatedAddress.monitor,
-        trackWebsocket: updatedAddress.trackWebsocket,
-        notify: updatedAddress.notify,
-        extendedKeyName: editDialog.address.extendedKeyName,
-        descriptorName: editDialog.address.descriptorName,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Address updated successfully",
-            severity: "success",
-          });
-          // Wait for notification to be shown before closing dialog
-          setTimeout(() => {
-            setEditDialog({ open: false, collectionName: null, address: null });
-          }, 100);
+  // Resolves with the server response so the dialog can stay open on error
+  const handleSaveAddress = (updatedAddress) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "editAddress",
+        {
+          collectionName: editDialog.collectionName,
+          address: editDialog.address.address,
+          name: updatedAddress.name,
+          monitor: updatedAddress.monitor,
+          trackWebsocket: updatedAddress.trackWebsocket,
+          notify: updatedAddress.notify,
+          extendedKeyName: editDialog.address.extendedKeyName,
+          descriptorName: editDialog.address.descriptorName,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address updated successfully",
+              severity: "success",
+            });
+          }
+          resolve(response);
         }
-      }
-    );
-  };
+      );
+    });
 
   // Resolves with the server response so the dialog can stay open and show the
   // error itself

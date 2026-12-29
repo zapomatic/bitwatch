@@ -1,11 +1,8 @@
-import memory from "./memory.js";
 import logger from "./logger.js";
 
-// addr is the record to check and update: the same address can be listed more
-// than once in a collection, so the caller resolves which entry it means.
-export default (address, balance, collectionName, addr) => {
-  const addressName = addr.name;
-
+// Returns the balances in addr.actual that still need an alert, or null.
+// addr.alerted[type] holds the last value that was delivered, or false.
+export default (addr, collectionName) => {
   // Initialize alerted field if it doesn't exist
   if (!addr.alerted) {
     addr.alerted = {
@@ -16,118 +13,27 @@ export default (address, balance, collectionName, addr) => {
     };
   }
 
-  // Store old balance for comparison
-  const oldBalance = { ...addr.actual };
-  const newBalance = { ...balance };
-
-  // Check for changes that need alerts
   const changes = {};
-  const shouldAutoAccept = (type) => {
-    if (!addr.monitor) return false; // Default to alert if no monitor settings
-    return addr.monitor[type] === "auto-accept";
-  };
+  for (const [type, value] of Object.entries(addr.actual)) {
+    if (value !== addr.expect[type] && addr.monitor?.[type] === "auto-accept") {
+      logger.info(
+        `auto-accept ${type} (${value}) for ${addr.address} (${collectionName}/${addr.name})`
+      );
+      addr.expect[type] = value;
+    }
 
-  // Check each balance type for changes
-  if (newBalance.chain_in !== addr.expect.chain_in) {
-    changes.chain_in = newBalance.chain_in;
-    if (shouldAutoAccept("chain_in")) {
-      logger.info(
-        `auto-accept chain_in (${newBalance.chain_in}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.expect.chain_in = newBalance.chain_in;
-      addr.alerted.chain_in = false;
-    } else if (
-      newBalance.chain_in !== oldBalance.chain_in &&
-      !addr.alerted.chain_in
-    ) {
-      // Only alert if the actual balance has changed and we haven't alerted yet
-      logger.info(
-        `alert chain_in (${newBalance.chain_in}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.alerted.chain_in = true;
-    }
-  }
-  if (newBalance.chain_out !== addr.expect.chain_out) {
-    changes.chain_out = newBalance.chain_out;
-    if (shouldAutoAccept("chain_out")) {
-      logger.info(
-        `auto-accept chain_out (${newBalance.chain_out}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.expect.chain_out = newBalance.chain_out;
-      addr.alerted.chain_out = false;
-    } else if (
-      newBalance.chain_out !== oldBalance.chain_out &&
-      !addr.alerted.chain_out
-    ) {
-      // Only alert if the actual balance has changed and we haven't alerted yet
-      logger.info(
-        `alert chain_out (${newBalance.chain_out}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.alerted.chain_out = true;
-    }
-  }
-  if (newBalance.mempool_in !== addr.expect.mempool_in) {
-    changes.mempool_in = newBalance.mempool_in;
-    if (shouldAutoAccept("mempool_in")) {
-      logger.info(
-        `auto-accept mempool_in (${newBalance.mempool_in}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.expect.mempool_in = newBalance.mempool_in;
-      addr.alerted.mempool_in = false;
-    } else if (
-      newBalance.mempool_in !== oldBalance.mempool_in &&
-      !addr.alerted.mempool_in
-    ) {
-      // Only alert if the actual balance has changed and we haven't alerted yet
-      logger.info(
-        `alert mempool_in (${newBalance.mempool_in}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.alerted.mempool_in = true;
-    }
-  }
-  if (newBalance.mempool_out !== addr.expect.mempool_out) {
-    changes.mempool_out = newBalance.mempool_out;
-    if (shouldAutoAccept("mempool_out")) {
-      logger.info(
-        `auto-accept mempool_out (${newBalance.mempool_out}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.expect.mempool_out = newBalance.mempool_out;
-      addr.alerted.mempool_out = false;
-    } else if (
-      newBalance.mempool_out !== oldBalance.mempool_out &&
-      !addr.alerted.mempool_out
-    ) {
-      // Only alert if the actual balance has changed and we haven't alerted yet
-      logger.info(
-        `alert mempool_out (${newBalance.mempool_out}) for ${address} (${collectionName}/${addressName})`
-      );
-      addr.alerted.mempool_out = true;
+    if (value === addr.expect[type]) {
+      addr.alerted[type] = false;
+    } else if (addr.alerted[type] !== value) {
+      changes[type] = value;
     }
   }
 
-  // Update the address with new balance
-  addr.actual = newBalance;
+  if (Object.keys(changes).length === 0) return null;
 
-  // If there are any changes, log them
-  if (Object.keys(changes).length > 0) {
-    logger.debug(`Balance changes detected for ${address} (${collectionName}/${addressName}):
+  logger.debug(`Balance changes detected for ${addr.address} (${collectionName}/${addr.name}):
 Expected: chain_in=${addr.expect.chain_in}, chain_out=${addr.expect.chain_out}, mempool_in=${addr.expect.mempool_in}, mempool_out=${addr.expect.mempool_out}
-Actual: chain_in=${newBalance.chain_in}, chain_out=${newBalance.chain_out}, mempool_in=${newBalance.mempool_in}, mempool_out=${newBalance.mempool_out}
-Previous: chain_in=${oldBalance.chain_in}, chain_out=${oldBalance.chain_out}, mempool_in=${oldBalance.mempool_in}, mempool_out=${oldBalance.mempool_out}`);
+Actual: chain_in=${addr.actual.chain_in}, chain_out=${addr.actual.chain_out}, mempool_in=${addr.actual.mempool_in}, mempool_out=${addr.actual.mempool_out}`);
 
-    // Save the database if changes were detected
-    if (!memory.saveDb()) {
-      logger.error(`Failed to save detected balance changes for ${address}`);
-    }
-  }
-
-  // Only return changes that need alerts and haven't been alerted yet
-  const alertChanges = {};
-  for (const [type, value] of Object.entries(changes)) {
-    if (!shouldAutoAccept(type) && !addr.alerted[type]) {
-      alertChanges[type] = value;
-    }
-  }
-
-  return Object.keys(alertChanges).length > 0 ? alertChanges : null;
+  return changes;
 };
