@@ -78,7 +78,7 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
 
 test("saveConfig accepts only http and https API endpoints", async (t) => {
   t.mock.method(memory, "saveDb", () => true);
-  t.mock.method(mempool, "init", async () => {});
+  t.mock.method(mempool, "reconnect", () => {});
   const io = new EventEmitter();
   const save = (api) => saveConfig({ io, data: { api, apiDelay: 100, apiParallelLimit: 1 } });
 

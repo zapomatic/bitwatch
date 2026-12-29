@@ -3,7 +3,7 @@ import socketIO from "../io/index.js";
 import http from "http";
 import https from "https";
 import memory from "./memory.js";
-import logger from "./logger.js";
+import logger, { shortAddress } from "./logger.js";
 
 const attemptCall = async (addr, testResponse) => {
   return new Promise((resolve, reject) => {
@@ -31,9 +31,7 @@ const attemptCall = async (addr, testResponse) => {
 
     // If we have a test response, add it to the headers
     if (testResponse) {
-      logger.info(
-        `getAddressBalance with test response for ${addr}: ${testResponse}`
-      );
+      logger.debug(`getAddressBalance with test response for ${addr}`);
       currentOpt.headers["x-test-response"] = testResponse;
     }
 
@@ -48,7 +46,9 @@ const attemptCall = async (addr, testResponse) => {
         });
         res.on("end", function () {
           if (statusCode !== 200) {
-            logger.error(`API error for ${addr}: ${statusCode} ${body}`);
+            logger.error(
+              `API error for ${shortAddress(addr)}: HTTP ${statusCode}`
+            );
             reject({
               error: true,
               message: `API error: ${statusCode} ${body.slice(0, 200)}`,
@@ -59,13 +59,17 @@ const attemptCall = async (addr, testResponse) => {
           let json;
           try {
             json = JSON.parse(body);
-          } catch (e) {
-            logger.error(`Failed to parse JSON response for ${addr}: ${e.message}`);
+          } catch {
+            logger.error(
+              `Failed to parse JSON response for ${shortAddress(addr)}`
+            );
             reject({ error: true, message: "Invalid JSON response" });
             return;
           }
           if (!json || typeof json.chain_stats !== "object" || !json.chain_stats) {
-            logger.error(`Response for ${addr} is missing chain_stats`);
+            logger.error(
+              `Response for ${shortAddress(addr)} is missing chain_stats`
+            );
             reject({ error: true, message: "Invalid API response: missing chain_stats" });
             return;
           }
@@ -82,7 +86,7 @@ const attemptCall = async (addr, testResponse) => {
             },
           };
 
-          logger.success(
+          logger.debug(
             `Balance ${addr}: chain (in=${result.actual.chain_in}, out=${result.actual.chain_out}), mempool (in=${result.actual.mempool_in}, out=${result.actual.mempool_out})`
           );
           resolve(result);
@@ -92,11 +96,13 @@ const attemptCall = async (addr, testResponse) => {
     req.on("error", (e) => {
       if (e.statusCode === 504) {
         logger.warning(
-          `Server capacity exceeded for ${addr} - address will be ignored`
+          `Server capacity exceeded for ${shortAddress(addr)} - address will be ignored`
         );
         reject({ error: true, message: "Server capacity exceeded" });
       } else {
-        logger.error(`Network error for ${addr}: ${e.message}`);
+        logger.error(
+          `Network error fetching balance for ${shortAddress(addr)}`
+        );
         reject({ error: true, message: `Network error: ${e.message}` });
       }
     });
@@ -141,7 +147,7 @@ export default async (addr, onRateLimit, testResponse) => {
       retryCount++;
       if (retryCount === maxRetries) {
         logger.error(
-          `Rate limit exceeded for ${addr} after ${maxRetries} retries`
+          `Rate limit exceeded for ${shortAddress(addr)} after ${maxRetries} retries`
         );
         return {
           error: true,
@@ -152,7 +158,7 @@ export default async (addr, onRateLimit, testResponse) => {
       // Calculate exponential backoff delay
       const delay = baseDelay * Math.pow(2, retryCount - 1);
       logger.warning(
-        `Rate limited for ${addr}, retrying in ${delay}ms (attempt ${retryCount}/${maxRetries})`
+        `Rate limited for ${shortAddress(addr)}, retrying in ${delay}ms (attempt ${retryCount}/${maxRetries})`
       );
 
       // Notify about rate limit through callback if provided
@@ -165,7 +171,6 @@ export default async (addr, onRateLimit, testResponse) => {
     }
 
     // For other errors, return immediately
-    logger.error(`Failed to fetch balance for ${addr}: ${result.message}`);
     return { error: true, message: result.message };
   }
 

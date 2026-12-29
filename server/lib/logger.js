@@ -75,6 +75,11 @@ const logger = {
 
 export default logger;
 
+export const shortAddress = (address) =>
+  typeof address === "string" && address.length > 10
+    ? `${address.slice(0, 6)}...${address.slice(-4)}`
+    : "(address unavailable)";
+
 // Enough of an extended key to tell keys apart without revealing it
 export const maskKey = (key) => `${key.slice(0, 8)}...${key.slice(-4)}`;
 
