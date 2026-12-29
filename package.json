@@ -7,7 +7,9 @@
   "type": "module",
   "scripts": {
     "setup": "npm i && cd client && npm i",
-    "test": "eslint . --max-warnings=0 && npm run test:unit && npm run test:e2e",
+    "check": "eslint . --max-warnings=0 && npm run test:unit",
+    "changelog": "node scripts/collect-changelog.js",
+    "test": "npm run check && npm run test:e2e",
     "test:generate": "node scripts/generate-test-data.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:prepare": "npm run test:generate && npm test",
