@@ -112,13 +112,6 @@ function AppContent() {
       "client",
       {},
       ({ version, websocketState, apiState, queue, monitor }) => {
-        console.log("client loaded", {
-          version,
-          websocketState,
-          apiState,
-          queue,
-          monitor,
-        });
         setVersion(version);
         setWebsocketState(websocketState);
         setApiState(apiState);

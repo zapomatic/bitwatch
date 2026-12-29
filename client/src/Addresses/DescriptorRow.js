@@ -128,7 +128,6 @@ const DescriptorRow = ({
     let testResponse = undefined;
     if (window.__TEST_RESPONSE__) {
       testResponse = window.__TEST_RESPONSE__;
-      console.log("Using test response for descriptor refresh", testResponse);
       window.__TEST_RESPONSE_USED__ = true;
       window.__TEST_RESPONSE__ = undefined;
     }
