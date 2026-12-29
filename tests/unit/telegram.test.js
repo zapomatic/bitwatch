@@ -89,3 +89,63 @@ test("confirms handled updates before discarding a bot", async () => {
     { offset: 42, limit: 1, timeout: 0 },
   ]);
 });
+
+const telegramError = (statusCode, description) =>
+  new TelegramBot.errors.TelegramError(`${statusCode} ${description}`, {
+    statusCode,
+    body: { ok: false, error_code: statusCode, description },
+  });
+
+test("a chat rejected with 400 or 403 does not disconnect the bot", async () => {
+  await telegram.init();
+  const sent = [];
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async (chatId) => {
+    sent.push(String(chatId));
+    if (String(chatId) === "2") {
+      throw telegramError(403, "Forbidden: bot was blocked by the user");
+    }
+    return {};
+  });
+
+  assert.equal(await telegram.sendMessage("alert", "2"), false);
+  assert.equal(await telegram.sendMessage("alert", "1"), true);
+  assert.deepEqual(sent, ["2", "1"]);
+  // no replacement bot was created
+  assert.equal(calls.filter((name) => name === "getMe").length, 1);
+});
+
+test("an invalid chat ID (400) does not start a reconnect loop", async () => {
+  await telegram.init();
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async (chatId) => {
+    if (String(chatId) === "bogus") {
+      throw telegramError(400, "Bad Request: chat not found");
+    }
+    return {};
+  });
+
+  assert.equal(await telegram.sendMessage("alert", "bogus"), false);
+  assert.equal(await telegram.sendMessage("alert"), true);
+});
+
+test("a network error still disconnects and schedules a reconnect", async () => {
+  await telegram.init();
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async () => {
+    throw new Error("socket hang up");
+  });
+
+  assert.equal(await telegram.sendMessage("alert", "2"), false);
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async () => ({}));
+  // bot is now marked disconnected until the reconnect succeeds
+  assert.equal(await telegram.sendMessage("alert"), false);
+});
+
+test("a 403 on the startup test message still fails init", async () => {
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async () => {
+    throw telegramError(403, "Forbidden: bot was blocked by the user");
+  });
+
+  assert.deepEqual(await telegram.init(true), {
+    success: false,
+    error: "Failed to send test message",
+  });
+});
