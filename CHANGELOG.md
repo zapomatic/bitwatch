@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The footer API status light now follows the real API state: it turns red when requests fail and green again on recovery, and it is correct for collections that only have extended keys or descriptors, including right after the page loads.
 - Telegram setup now says to press Start on your bot before saving, shows why a save failed instead of always blaming the credentials, and says when Telegram is still off because the token or chat ID is missing.
 - Nested SegWit multisig descriptors (`sh(wsh(multi(...)))` and `sh(wsh(sortedmulti(...)))`) now derive the correct addresses. Earlier versions watched addresses that are not part of your wallet, without any error. Delete and re-add any such descriptor, because saved addresses are not updated automatically.
 - A mistyped or truncated extended key no longer stops the server. Adding or editing a key now shows the error, and monitoring keeps running.

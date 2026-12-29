@@ -9,6 +9,13 @@ import handleBalanceUpdate from "../handleBalanceUpdate.js";
 const testMode = process.env.NODE_ENV === "test";
 const runQueue = async () => {
   const delay = memory.db.apiDelay * (testMode ? 0.5 : 1);
+  // With nothing to poll, a stale error would never be cleared from the footer light
+  const hasAddresses = Object.values(memory.db.collections).some(
+    (col) => col.addresses.length > 0
+  );
+  if (!hasAddresses) {
+    memory.state.apiState = "UNKNOWN";
+  }
   if (queue.items.length === 0 && !testMode) {
     for (const collectionName of Object.keys(memory.db.collections)) {
       logger.debug(`Enqueuing collection ${collectionName}`);
@@ -20,6 +27,7 @@ const runQueue = async () => {
   emitState({
     collections: memory.db.collections,
     queue,
+    apiState: memory.state.apiState,
   });
 
   !testMode &&
@@ -102,6 +110,7 @@ const runQueue = async () => {
       emitState({
         collections: memory.db.collections,
         queue,
+        apiState: memory.state.apiState,
       });
     });
   }
