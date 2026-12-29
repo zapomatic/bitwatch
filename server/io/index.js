@@ -33,7 +33,12 @@ const socketIO = {
       Object.entries(handlers).forEach(([event, handler]) => {
         // logger.debug(`Registering handler for ${event}`);
         socket.on(event, async (data = {}, cb) => {
-          logger.debug(`socket.on ${event}: ${JSON.stringify(data)}`);
+          // Names only: values can hold extended keys and the Telegram token
+          logger.debug(
+            `socket.on ${event}: collection ${
+              data?.collectionName ?? data?.oldName ?? "-"
+            }, fields ${Object.keys(data || {}).join(", ")}`
+          );
           const handlerData = {
             data: { ...(data || {}) },
             socketID,

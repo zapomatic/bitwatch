@@ -75,6 +75,9 @@ const logger = {
 
 export default logger;
 
+// Enough of an extended key to tell keys apart without revealing it
+export const maskKey = (key) => `${key.slice(0, 8)}...${key.slice(-4)}`;
+
 export const getMonitorLog = (monitor) => {
   return `monitor:${monitorIcons[monitor.chain_in]}/${
     monitorIcons[monitor.chain_out]
