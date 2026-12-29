@@ -142,3 +142,43 @@ test("bulk refresh and deletion keep queue entries scoped to their stored locati
     assert.deepEqual(Object.keys(collections), ["Backup"]);
   });
 });
+
+// BIP32 test vector 1, master public key
+const xpub =
+  "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+
+test("add and edit reject a descriptor that cannot be derived, whatever the batch", async () => {
+  const cases = [
+    [xpub, "Invalid descriptor: Unsupported descriptor type: "],
+    [
+      `wsh(multi(3,${xpub}/0/*,${xpub}/1/*))`,
+      "Invalid descriptor: Pubkey count cannot be less than m",
+    ],
+  ];
+  // a failing index, and a count that derives nothing at all
+  const batches = [{}, { skip: -1 }, { initialAddresses: -1 }];
+  for (const [descriptor, error] of cases) {
+    for (const batch of batches) {
+      const existing = { name: "Old", descriptor: "old", addresses: [] };
+      const collections = {
+        Cold: { ...emptyCollection(), descriptors: [existing] },
+      };
+      await withDb(collections, true, async () => {
+        const data = {
+          collectionName: "Cold",
+          name: "New",
+          descriptor,
+          monitor: {},
+          ...batch,
+        };
+        const added = await handlers().addDescriptor({ data, io: socketIO.io });
+        const edited = await handlers().editDescriptor({
+          data: { ...data, originalName: "Old" },
+          io: socketIO.io,
+        });
+        assert.deepEqual([added, edited], [{ error }, { error }]);
+        assert.deepEqual(collections.Cold.descriptors, [existing]);
+      });
+    }
+  }
+});

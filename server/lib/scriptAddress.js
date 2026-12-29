@@ -17,10 +17,15 @@ const taprootAddress = (internalPubkey) => p2tr({ internalPubkey }).address;
 // `pubkeys` (in the order given) instead of the P2WPKH of the first key.
 export const scriptAddress = ({ type, pubkeys, threshold }) => {
   const [pubkey] = pubkeys;
-  const redeem =
-    threshold === undefined
-      ? p2wpkh({ pubkey })
-      : p2ms({ m: threshold, pubkeys });
+  let redeem;
+  if (threshold !== undefined) {
+    redeem = p2ms({ m: threshold, pubkeys });
+  } else if (type !== "p2pkh" && type !== "p2tr") {
+    redeem = p2wpkh({ pubkey });
+  } else if (pubkey?.length !== 33 || (pubkey[0] !== 2 && pubkey[0] !== 3)) {
+    // P2PKH and P2TR would also accept, and silently encode, other key forms
+    throw new TypeError("Expected a compressed public key");
+  }
 
   switch (type) {
     case "p2pkh":

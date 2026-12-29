@@ -1,6 +1,6 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
-import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
+import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
@@ -32,42 +32,23 @@ export default async ({ data, io }) => {
     return { error: "Descriptor with this name or key already exists" };
   }
 
-  // Validate by trying to derive the first address
-  try {
-    deriveAddress(data.descriptor, 0);
-  } catch (error) {
-    logger.error(`Invalid descriptor: ${error.message}`);
-    return { error: `Invalid descriptor: ${error.message}` };
-  }
-
-  // If the descriptor is just an extended key, wrap it in the appropriate format
-  let descriptor = data.descriptor;
-  if (descriptor.match(/^[xyz]pub/i)) {
-    const keyType = descriptor.toLowerCase().slice(0, 4);
-    switch (keyType) {
-      case "xpub":
-        descriptor = `pkh(${descriptor}/0/*)`;
-        break;
-      case "ypub":
-        descriptor = `sh(wpkh(${descriptor}/0/*))`;
-        break;
-      case "zpub":
-        descriptor = `wpkh(${descriptor}/0/*)`;
-        break;
-      case "vpub":
-        descriptor = `tr(${descriptor}/0/*)`;
-        break;
-    }
-    logger.info(`Wrapped extended key in ${keyType} descriptor format`);
-  }
-
   // Get all addresses in one batch
   const allAddressesResult = await deriveAddresses(
-    descriptor,
+    data.descriptor,
     0,
     data.initialAddresses || 5,
     data.skip || 0
   );
+
+  // A fault in the descriptor itself is reported as such. An empty batch (a count
+  // below one) derives nothing, so it has not shown the descriptor to be valid.
+  const invalid =
+    (!allAddressesResult.success || !allAddressesResult.data.length) &&
+    descriptorError(data.descriptor);
+  if (invalid) {
+    logger.error(invalid);
+    return { error: invalid };
+  }
 
   if (!allAddressesResult.success) {
     logger.error(`Failed to derive addresses: ${allAddressesResult.error}`);

@@ -208,11 +208,12 @@ export const parseDescriptor = (descriptor) => {
 // Derive addresses from a descriptor
 export const deriveAddresses = (descriptor, startIndex, count, skip = 0) => {
   const addresses = [];
+  let derive;
   for (let i = 0; i < count; i++) {
     const index = startIndex + skip + i;
     try {
-      const address = deriveAddress(descriptor, index);
-      addresses.push(address);
+      derive ??= compileDescriptor(descriptor);
+      addresses.push(derive(index));
     } catch (error) {
       logger.error(`Failed to derive address at index ${index}: ${error.message}`);
       return {
@@ -252,8 +253,37 @@ const SINGLE_KEY_TYPES = {
 };
 const MULTISIG_TYPES = { sh: "p2sh", wsh: "p2wsh", "sh,wsh": "p2sh-p2wsh" };
 
-// Derive a single address from a descriptor
-export const deriveAddress = (descriptor, index) => {
+// One key of a descriptor, decoded and derived up to its first "*". Returns the
+// public key at an index.
+const compileKey = (key) => {
+  const keyMatch = key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/);
+  const xpub = keyMatch ? keyMatch[2] : key;
+  const path = keyMatch && keyMatch[3] ? keyMatch[3].replace(/^\//, "") : "";
+  const segments = path ? path.split("/") : ["*"];
+
+  const step = (node, seg, index) => {
+    if (seg === "*") return node.derive(index);
+    if (/^\d+$/.test(seg)) return node.derive(parseInt(seg, 10));
+    // An xpub cannot derive hardened children, and parseInt would silently
+    // turn "0'" or "0h" into "0", watching the wrong branch.
+    throw new Error(
+      `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+    );
+  };
+
+  const wildcard = segments.indexOf("*");
+  const fixed = wildcard === -1 ? segments.length : wildcard;
+  const base = segments
+    .slice(0, fixed)
+    .reduce(step, bip32.fromBase58(xpub, getKeyNetwork(xpub)));
+  const rest = segments.slice(fixed);
+
+  return (index) =>
+    rest.reduce((node, seg) => step(node, seg, index), base).publicKey;
+};
+
+// Parse a descriptor once and return the function that derives it at an index
+export const compileDescriptor = (descriptor) => {
   // Wallet exports end in a checksum, which is dropped without being verified
   const text = descriptor.trim().replace(/#.{8}$/, "");
   if (text.includes("<") && text.includes(";")) {
@@ -262,67 +292,63 @@ export const deriveAddress = (descriptor, index) => {
     );
   }
   const { wrappers, inner } = parseDescriptorType(text);
-  let isMulti = wrappers.includes("multi") || wrappers.includes("sortedmulti");
-  let isSorted = wrappers.includes("sortedmulti");
-  let threshold = 1;
-  let keys = [];
+  const isMulti =
+    wrappers.includes("multi") || wrappers.includes("sortedmulti");
+  const isSorted = wrappers.includes("sortedmulti");
+  let threshold;
+  let keys = [inner];
   if (isMulti) {
     const multiMatch = inner.match(/^(\d+),(.+)$/);
     if (!multiMatch) throw new Error("Invalid multi descriptor");
     threshold = parseInt(multiMatch[1], 10);
     keys = multiMatch[2].split(",").map((k) => k.trim());
-  } else {
-    keys = [inner];
   }
-
-  // Derive all public keys
-  const pubs = keys.map((key) => {
-    const keyMatch = key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/);
-    const xpub = keyMatch ? keyMatch[2] : key;
-    const path = keyMatch && keyMatch[3] ? keyMatch[3].replace(/^\//, "") : "";
-    let node = bip32.fromBase58(xpub, getKeyNetwork(xpub));
-    if (path) {
-      for (const seg of path.split("/")) {
-        if (seg === "*") {
-          node = node.derive(index);
-        } else if (/^\d+$/.test(seg)) {
-          node = node.derive(parseInt(seg, 10));
-        } else {
-          // An xpub cannot derive hardened children, and parseInt would
-          // silently turn "0'" or "0h" into "0", watching the wrong branch.
-          throw new Error(
-            `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
-          );
-        }
-      }
-    } else {
-      node = node.derive(index);
-    }
-    return node.publicKey;
-  });
-
   const chain = isMulti ? wrappers.slice(0, -1) : wrappers;
   const type = (isMulti ? MULTISIG_TYPES : SINGLE_KEY_TYPES)[chain.join()];
-  if (!type) {
-    throw new Error(
-      isMulti
-        ? "Unsupported multisig wrapper"
-        : "Unsupported descriptor type: " + wrappers.join("(")
-    );
-  }
 
-  const address = scriptAddress({
-    type,
-    pubkeys: isSorted ? [...pubs].sort(Buffer.compare) : pubs,
-    threshold: isMulti ? threshold : undefined,
-  });
+  // Keys are compiled on first use, so that of several faults the same one is
+  // reported as when each key was decoded and derived in turn
+  const compiled = [];
 
-  if (!address) {
-    throw new Error("Failed to generate address");
-  }
+  return (index) => {
+    const pubs = keys.map((key, i) => (compiled[i] ??= compileKey(key))(index));
 
-  return {
-    address,
-    index,
+    if (!type) {
+      throw new Error(
+        isMulti
+          ? "Unsupported multisig wrapper"
+          : "Unsupported descriptor type: " + wrappers.join("(")
+      );
+    }
+
+    const address = scriptAddress({
+      type,
+      // BIP67 order depends on the derived keys, so it differs between indices
+      pubkeys: isSorted ? pubs.sort(Buffer.compare) : pubs,
+      threshold,
+    });
+
+    if (!address) {
+      throw new Error("Failed to generate address");
+    }
+
+    return {
+      address,
+      index,
+    };
   };
+};
+
+// Derive a single address from a descriptor
+export const deriveAddress = (descriptor, index) =>
+  compileDescriptor(descriptor)(index);
+
+// What to tell the user about a descriptor that cannot be derived at all, or null
+export const descriptorError = (descriptor) => {
+  try {
+    deriveAddress(descriptor, 0);
+    return null;
+  } catch (error) {
+    return `Invalid descriptor: ${error.message}`;
+  }
 };
