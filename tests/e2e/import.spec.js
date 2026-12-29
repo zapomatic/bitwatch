@@ -27,3 +27,65 @@ test("import reports a malformed file and lets it be picked again", async ({
     await expect(dialog).toBeHidden();
   }
 });
+
+test("successful import prunes expanded state for replaced collections", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "bitwatch_expanded_collections",
+      JSON.stringify({ Retained: true, Replaced: false })
+    );
+  });
+  await page.goto("/");
+  await pick(
+    page,
+    JSON.stringify({ collections: { Retained: { addresses: [] } } })
+  );
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(
+          window.localStorage.getItem("bitwatch_expanded_collections")
+        )
+      )
+    )
+    .toEqual({ Retained: true });
+});
+
+test("failed import leaves expanded state unchanged", async ({ page }) => {
+  const original = { Retained: true, Replaced: false };
+  await page.addInitScript((state) => {
+    window.localStorage.setItem(
+      "bitwatch_expanded_collections",
+      JSON.stringify(state)
+    );
+  }, original);
+  await page.goto("/");
+  await pick(
+    page,
+    JSON.stringify({
+      collections: { Invalid: { addresses: [], descriptors: [{}] } },
+    })
+  );
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(
+    page.getByText("Invalid descriptor structure in collection Invalid")
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(
+          window.localStorage.getItem("bitwatch_expanded_collections")
+        )
+      )
+    )
+    .toEqual(original);
+});

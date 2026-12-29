@@ -34,6 +34,7 @@ import {
   getStoredExpandedState,
   setStoredExpandedState,
   removeStoredExpandedState,
+  pruneStoredExpandedState,
 } from "../utils/expandedState";
 
 const STORAGE_KEY = "bitwatch_display_unit";
@@ -542,6 +543,7 @@ export default function Addresses() {
           severity: "error",
         });
       } else {
+        pruneStoredExpandedState(Object.keys(importDialog.file.collections));
         setNotification({
           open: true,
           message: "Collections imported successfully",
