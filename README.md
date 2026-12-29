@@ -26,10 +26,10 @@
   - setting to alert will send a notifiction to telegram and mark the UI and require manual acceptance of the transaction to save the expected state of the address
 - Set and manage balance expectations
 - Support for descriptors such as the following:
-  - `wsh(multi(k,[path]xpub1,[path]xpub2,...))`
-- Support for account-level extended public keys with hardened origin paths. For example, an xpub already derived at `m/84'/0'/0'` can be entered with that full path; Bitwatch derives the remaining relative suffix and index, producing native SegWit addresses. Add `/0` when the key should explicitly use the standard external branch.
+  - `wsh(sortedmulti(k,[fingerprint/path]xpub1/0/*,[fingerprint/path]xpub2/0/*,...))` monitors the receive branch. Use `multi` if the wallet keeps keys in a fixed order instead of sorting them.
+- Support for account-level extended public keys with hardened origin paths. For example, use `m/84'/0'/0'/0` with an xpub already derived at `m/84'/0'/0'` to monitor native SegWit receive addresses. The bare account path `m/84'/0'/0'` skips the receive branch, so it produces different addresses from the wallet's receive addresses.
 
-Public keys cannot derive new hardened children. A root xpub must therefore use an unhardened path, while an account-level xpub should use its full hardened origin path or a relative path such as `m/0`. The equivalent standard receive descriptor is `wpkh([fingerprint/84'/0'/0']xpub/0/*)`.
+Public keys cannot derive new hardened children. With an account-level key, include the wallet's receive (`/0`) or change (`/1`) branch after its account origin. Relative paths `m/0` and `m/1` infer the address type from the key prefix. With a plain xpub they produce legacy `1…` addresses. The equivalent native SegWit receive descriptor is `wpkh([fingerprint/84'/0'/0']xpub/0/*)`. Check the first derived address against your wallet before relying on alerts.
 
 
 ## Why?
