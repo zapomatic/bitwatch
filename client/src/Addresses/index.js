@@ -341,7 +341,7 @@ export default function Addresses() {
           collectionName,
           extendedKeyName: null,
           descriptorName,
-          message: "Remove this address from the descriptor set?",
+          message: `Remove address ${address} from descriptor "${descriptorName}"?`,
         });
       } else if (address && extendedKeyName) {
         setDeleteDialog({
@@ -350,7 +350,7 @@ export default function Addresses() {
           collectionName,
           extendedKeyName,
           descriptorName: null,
-          message: "Remove this address from the extended key set?",
+          message: `Remove address ${address} from extended key "${extendedKeyName}"?`,
         });
       } else if (address) {
         setDeleteDialog({
@@ -359,7 +359,7 @@ export default function Addresses() {
           collectionName,
           extendedKeyName: null,
           descriptorName: null,
-          message: "Remove this address from the collection?",
+          message: `Remove address ${address} from collection "${collectionName}"?`,
         });
       } else if (descriptorName) {
         setDeleteDialog({
@@ -368,7 +368,7 @@ export default function Addresses() {
           address: null,
           extendedKeyName: null,
           descriptorName,
-          message: "Delete this descriptor and all its derived addresses?",
+          message: `Delete descriptor "${descriptorName}" and all its derived addresses?`,
         });
       } else if (extendedKeyName) {
         setDeleteDialog({
@@ -377,7 +377,7 @@ export default function Addresses() {
           address: null,
           extendedKeyName,
           descriptorName: null,
-          message: "Delete this extended key and all its derived addresses?",
+          message: `Delete extended key "${extendedKeyName}" and all its derived addresses?`,
         });
       } else if (collectionName) {
         // Handle direct collection name string (only for collection deletion)
@@ -387,7 +387,7 @@ export default function Addresses() {
           address: null,
           extendedKeyName: null,
           descriptorName: null,
-          message: "Delete this collection and all its addresses?",
+          message: `Delete collection "${collectionName}" and all its addresses?`,
         });
       }
     },

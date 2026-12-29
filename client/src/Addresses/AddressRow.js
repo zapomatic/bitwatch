@@ -134,10 +134,10 @@ const AddressRow = ({
       extendedKeyName,
       descriptorName,
       message: extendedKeyName
-        ? "Remove this address from the extended key set?"
+        ? `Remove address ${address.address} from extended key "${extendedKeyName}"?`
         : descriptorName
-        ? "Remove this address from the descriptor set?"
-        : "Remove this address from the collection?",
+        ? `Remove address ${address.address} from descriptor "${descriptorName}"?`
+        : `Remove address ${address.address} from collection "${collectionName}"?`,
     });
   };
 
@@ -271,6 +271,7 @@ const AddressRow = ({
                 <span
                   role="img"
                   aria-label="WebSocket tracking enabled"
+                  title="WebSocket tracking enabled"
                   style={{ color: "#4CAF50" }}
                 >
                   ●
@@ -279,6 +280,7 @@ const AddressRow = ({
                 <span
                   role="img"
                   aria-label="WebSocket tracking disabled"
+                  title="WebSocket tracking disabled"
                   style={{ color: "#AAA" }}
                 >
                   ●
@@ -296,6 +298,7 @@ const AddressRow = ({
             onClick={handleRefresh}
             data-testid={`${testId}-refresh-button`}
             aria-label="Refresh balance"
+            title="Refresh balance"
             disabled={isRefreshing}
           />
           <IconButtonStyled
@@ -304,6 +307,7 @@ const AddressRow = ({
             icon={<EditIcon fontSize="small" />}
             data-testid={`${testId}-edit-button`}
             aria-label="Edit address"
+            title="Edit address"
           />
           {hasBalanceChanges && (
             <IconButtonStyled
@@ -312,6 +316,7 @@ const AddressRow = ({
               icon={<CheckIcon fontSize="small" />}
               data-testid={`${testId}-accept-button`}
               aria-label="Accept balance changes"
+              title="Accept balance changes"
             />
           )}
           <IconButtonStyled
@@ -321,6 +326,7 @@ const AddressRow = ({
             variant="danger"
             data-testid={`${testId}-delete-button`}
             aria-label="Delete address"
+            title="Delete address"
           />
         </Box>
       </TableCell>

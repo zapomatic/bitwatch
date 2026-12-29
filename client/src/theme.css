@@ -435,18 +435,18 @@ body {
 /* Crystal Typography Styling */
 .crystal-heading {
   color: var(--theme-secondary);
-  textShadow: 0 0 5px var(--theme-glow-secondary);
-  marginBottom: 1rem;
+  text-shadow: 0 0 5px var(--theme-glow-secondary);
+  margin-bottom: 1rem;
 }
 
 .crystal-text {
   color: var(--theme-accent);
-  marginBottom: 1rem;
+  margin-bottom: 1rem;
 }
 
 .crystal-label {
   color: var(--theme-secondary);
-  marginBottom: 0.5rem;
+  margin-bottom: 0.5rem;
   display: block;
 }
 
@@ -513,8 +513,8 @@ body {
 
 /* Status Indicators */
 .crystal-status {
-  marginBottom: 2rem;
-  textAlign: right;
+  margin-bottom: 2rem;
+  text-align: right;
 }
 
 .crystal-status-success {

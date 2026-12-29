@@ -173,7 +173,7 @@ test.describe("Bitwatch", () => {
     // 1. Delete a single address from the collection
     await findAndClick(page, `${testData.plain.zapomatic}-delete-button`);
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-    await expect(page.getByText("Remove this address from the collection?")).toBeVisible();
+    await expect(page.getByText(/Remove address .* from collection ".*"\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     await expect(page.getByTestId(`${testData.plain.zapomatic}-delete-button`)).not.toBeVisible();
@@ -187,7 +187,7 @@ test.describe("Bitwatch", () => {
     const addressToDelete = testData.extendedKeys[firstExtendedKey.keyId].addresses[addressIndex].address;
     await findAndClick(page, `${addressToDelete}-delete-button`);
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-    await expect(page.getByText("Remove this address from the extended key set?")).toBeVisible();
+    await expect(page.getByText(/Remove address .* from extended key ".*"\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     await expect(page.getByTestId(`${addressToDelete}-delete-button`)).not.toBeVisible();
@@ -196,7 +196,7 @@ test.describe("Bitwatch", () => {
     for (const key of extKeys) {
       await findAndClick(page, `${key.key}-delete-button`);
       await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-      await expect(page.getByText("Delete this extended key and all its derived addresses?")).toBeVisible();
+      await expect(page.getByText(/Delete extended key ".*" and all its derived addresses\?/)).toBeVisible();
       await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
       await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     }
@@ -216,7 +216,7 @@ test.describe("Bitwatch", () => {
     const descriptorAddressToDelete = testData.descriptors[firstDescriptor.name].addresses[1].address;
     await findAndClick(page, `${descriptorAddressToDelete}-delete-button`);
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-    await expect(page.getByText("Remove this address from the descriptor set?")).toBeVisible();
+    await expect(page.getByText(/Remove address .* from descriptor ".*"\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     await expect(page.getByTestId(`${descriptorAddressToDelete}-delete-button`)).not.toBeVisible();
@@ -227,7 +227,7 @@ test.describe("Bitwatch", () => {
     for (const descriptor of descKeys) {
       await findAndClick(page, `${descriptor.descriptor}-delete-button`);
       await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-      await expect(page.getByText("Delete this descriptor and all its derived addresses?")).toBeVisible();
+      await expect(page.getByText(/Delete descriptor ".*" and all its derived addresses\?/)).toBeVisible();
       await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
       await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     }
@@ -235,7 +235,7 @@ test.describe("Bitwatch", () => {
     // 4. Delete the whole collection
     await findAndClick(page, `Donations-delete-button`);
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).toBeVisible();
-    await expect(page.getByText("Delete this collection and all its addresses?")).toBeVisible();
+    await expect(page.getByText(/Delete collection ".*" and all its addresses\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
     

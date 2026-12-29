@@ -226,7 +226,7 @@ const CollectionRow = ({
                 <IconButtonStyled
                   icon={<CheckBoxIcon />}
                   onClick={handleRenameCollection}
-                  tooltip="Save"
+                  title="Save"
                   data-testid={`${collection.name}-save`}
                 />
               </Box>
@@ -248,7 +248,7 @@ const CollectionRow = ({
                 <IconButtonStyled
                   icon={<EditIcon />}
                   onClick={() => setIsEditing(true)}
-                  tooltip="Rename collection"
+                  title="Rename collection"
                   data-testid={`${collection.name}-edit`}
                 />
               </Box>
