@@ -6,9 +6,7 @@ import enqueue from "../lib/queue/enqueue.js";
 
 export default async ({ data, io }) => {
   logger.info(
-    `Adding descriptor ${data.collectionName}/${data.name} as ${
-      data.descriptor
-    }, gap: ${data.gapLimit}, skip: ${data.skip}, initial: ${
+    `Adding descriptor ${data.collectionName}/${data.name}, gap: ${data.gapLimit}, skip: ${data.skip}, initial: ${
       data.initialAddresses
     }, monitor:${getMonitorLog(data.monitor)}`
   );
@@ -68,7 +66,7 @@ export default async ({ data, io }) => {
         descriptor = `tr(${descriptor}/0/*)`;
         break;
     }
-    logger.info(`Wrapped extended key in descriptor format: ${descriptor}`);
+    logger.info(`Wrapped extended key in ${keyType} descriptor format`);
   }
 
   // Get all addresses in one batch
