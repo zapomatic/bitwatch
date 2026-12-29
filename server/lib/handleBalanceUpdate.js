@@ -12,6 +12,15 @@ import resolveNotifyChatId from "./resolveNotifyChatId.js";
 // send it again. Anything new it saw is picked up by the next check.
 const sending = new WeakSet();
 
+// Set when a save after a balance update failed. Until a save succeeds, every
+// check saves, so a change that never reached disk is not lost at restart.
+let saveFailed = false;
+
+// The persisted part of an address (see serializeAddress in memory.js) that
+// this check can change. Taken as a string, because expect and alerted are
+// mutated in place.
+const persistedState = (addr) => JSON.stringify([addr.expect, addr.alerted]);
+
 export default async ({
   address,
   balance,
@@ -75,6 +84,9 @@ export default async ({
     )}`
   );
 
+  const persistedBefore = persistedState(addr);
+  let persistedChanged = false;
+
   // Update the address with new balance, preserving expect object
   addr.actual = newBalance;
   addr.error = balance.error || false;
@@ -106,7 +118,10 @@ export default async ({
         chatId
       );
       // Only delivered values are remembered, so a failed send is retried.
-      if (delivered) Object.assign(addr.alerted, changes);
+      if (delivered) {
+        Object.assign(addr.alerted, changes);
+        persistedChanged = true;
+      }
     } finally {
       sending.delete(addr);
     }
@@ -170,6 +185,7 @@ export default async ({
           ...parentItem.addresses,
           ...additionalAddressRecords,
         ].sort((a, b) => a.index - b.index);
+        persistedChanged = true;
         logger.info(
           `Added ${additionalAddressRecords.length} additional addresses to ${
             descriptorName ? "descriptor" : "extended key"
@@ -179,11 +195,22 @@ export default async ({
     }
   }
 
+  // Balance polls that change nothing persisted skip the save
+  if (
+    !persistedChanged &&
+    !saveFailed &&
+    persistedState(addr) === persistedBefore
+  ) {
+    return { success: true };
+  }
+
   // saveDb only writes when the persisted data differs from the file
   if (!memory.saveDb()) {
+    saveFailed = true;
     logger.error(`Failed to save balance update for ${shortAddress(address)}`);
     return { error: "Failed to save balance update" };
   }
+  saveFailed = false;
 
   return { success: true };
 };
