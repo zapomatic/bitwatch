@@ -421,7 +421,6 @@ const CollectionRow = ({
             data.address,
             data.monitor,
             data.trackWebsocket,
-            () => setAddressDialogOpen(false),
             data.notify
           )
         }
