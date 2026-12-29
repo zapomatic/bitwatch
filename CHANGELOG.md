@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- When an address is listed on its own and also under an extended key or descriptor in the same collection, accepting, editing and auto-accept now change only the entry you used.
 - Screen readers now announce whether an extended key or descriptor section is expanded.
 - Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.
 - The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.

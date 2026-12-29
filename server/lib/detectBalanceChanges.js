@@ -1,31 +1,10 @@
 import memory from "./memory.js";
 import logger from "./logger.js";
 
-export default (address, balance, collectionName, addressName) => {
-  const collections = memory.db.collections;
-  const collection = collections[collectionName];
-  if (!collection) return null;
-
-  // Find address in either main addresses or extended key addresses
-  let addr = collection.addresses.find((a) => a.address === address);
-
-  // If not found in main addresses, check extended keys
-  if (!addr && collection.extendedKeys) {
-    for (const extendedKey of collection.extendedKeys) {
-      addr = extendedKey.addresses.find((a) => a.address === address);
-      if (addr) break;
-    }
-  }
-
-  // If not found in extended keys, check descriptors
-  if (!addr && collection.descriptors) {
-    for (const descriptor of collection.descriptors) {
-      addr = descriptor.addresses.find((a) => a.address === address);
-      if (addr) break;
-    }
-  }
-
-  if (!addr) return null;
+// addr is the record to check and update: the same address can be listed more
+// than once in a collection, so the caller resolves which entry it means.
+export default (address, balance, collectionName, addr) => {
+  const addressName = addr.name;
 
   // Initialize alerted field if it doesn't exist
   if (!addr.alerted) {
