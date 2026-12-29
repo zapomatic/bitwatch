@@ -172,14 +172,16 @@ function Integrations() {
                   <option value="public">Public mempool.space</option>
                   <option value="none">No link (plain text)</option>
                 </select>
-                <Typography
-                  component="p"
-                  variant="caption"
-                  color="text.secondary"
-                >
-                  On Umbrel this link won&apos;t open from your phone. Choose No
-                  link to keep addresses private, or Public mempool.space.
-                </Typography>
+                {(config.telegram?.linkTarget || "api") === "api" && (
+                  <Typography
+                    component="p"
+                    variant="caption"
+                    color="text.secondary"
+                  >
+                    On Umbrel this link won&apos;t open from your phone. Choose No
+                    link to keep addresses private, or Public mempool.space.
+                  </Typography>
+                )}
               </div>
 
               <FormControlLabel
