@@ -14,6 +14,33 @@ import collectionRefresh from "./sequences/collectionRefresh.js";
 import ensureCollapsed from "./lib/ensureCollapsed.js";
 import ensureExpanded from "./lib/ensureExpanded.js";
 test.describe("Bitwatch", () => {
+  test("Back, Forward and reload keep the page", async ({ page }) => {
+    const expectPage = async (path, heading) => {
+      await expect(page).toHaveURL(path);
+      await expect(
+        page.getByRole("heading", { name: heading, exact: true }).first()
+      ).toBeVisible();
+    };
+
+    await page.goto("/");
+    await findAndClick(page, "integrations-button");
+    await expectPage("/integrations", "Integrations");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
+    await page.reload();
+    await expectPage("/config", "Configuration");
+    await page.goBack();
+    await expectPage("/integrations", "Integrations");
+    await page.reload();
+    await expectPage("/integrations", "Integrations");
+    await page.goBack();
+    await expectPage("/", "Watch List");
+    await page.goForward();
+    await expectPage("/integrations", "Integrations");
+    await page.goto("/Config");
+    await expectPage("/Config", "Configuration");
+  });
+
   // NOTE: we put all of the sequences of events in a single test to make the tests faster
   // we don't need to load the page fresh, we want to navigate around it like a real user
   // otherwise we might be masking issues that happen when we move around the app

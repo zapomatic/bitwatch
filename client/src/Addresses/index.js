@@ -18,11 +18,13 @@ import {
 } from "@mui/material";
 import Title from "../Title.js";
 import socketIO from "../io";
-import AddIcon from "@mui/icons-material/Add";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Add as AddIcon,
+  Refresh as RefreshIcon,
+  FileDownload as FileDownloadIcon,
+  FileUpload as FileUploadIcon,
+} from "../components/icons.js";
 import "../theme.css";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
-import FileUploadIcon from "@mui/icons-material/FileUpload";
 import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";

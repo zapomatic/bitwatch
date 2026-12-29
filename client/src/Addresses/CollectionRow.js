@@ -16,13 +16,17 @@ import {
   Button,
   TextField,
 } from "@mui/material";
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import VpnKeyIcon from "@mui/icons-material/VpnKey";
-import KeyIcon from "@mui/icons-material/Key";
-import GroupsIcon from "@mui/icons-material/Groups";
-import NotificationsIcon from "@mui/icons-material/Notifications";
+import {
+  ExpandLess,
+  ExpandMore,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  VpnKey as VpnKeyIcon,
+  Key as KeyIcon,
+  Groups as GroupsIcon,
+  Notifications as NotificationsIcon,
+  CheckBox as CheckBoxIcon,
+} from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
 import ExtendedKeyRow from "./ExtendedKeyRow";
 import DescriptorRow from "./DescriptorRow";
@@ -31,7 +35,6 @@ import ExtendedKeyDialog from "./ExtendedKeyDialog";
 import DescriptorDialog from "./DescriptorDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
-import CheckBoxIcon from "@mui/icons-material/CheckBox";
 import AddressTable from "./AddressTable";
 
 const STORAGE_KEY = "bitwatch_expanded_collections";

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.
 - The server log no longer contains full extended keys, descriptors or the Telegram bot token. Logs written by earlier versions may still contain them, so check before sharing one.
 - Telegram no longer drops commands sent just after it connects, and saving the integration is faster.
 - A failed Telegram reply to `/start` or an ordinary message no longer stops the server.
