@@ -88,7 +88,12 @@ export default async ({ data, io }) => {
     extendedKeyName: data.name,
   });
 
-  memory.saveDb();
+  const saveResult = memory.saveDb();
+  if (!saveResult) {
+    logger.error("Failed to save extended key changes");
+    return { error: "Failed to save extended key changes" };
+  }
+
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

@@ -91,7 +91,12 @@ export default async ({ data, io }) => {
     descriptorName: data.name,
   });
 
-  memory.saveDb();
+  const saveResult = memory.saveDb();
+  if (!saveResult) {
+    logger.error("Failed to save descriptor changes");
+    return { error: "Failed to save descriptor changes" };
+  }
+
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

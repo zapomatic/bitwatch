@@ -52,7 +52,12 @@ export default async ({ data, io }) => {
     mempool_out: false,
   };
 
-  memory.saveDb();
+  const saveResult = memory.saveDb();
+  if (!saveResult) {
+    logger.error("Failed to save expected balance");
+    return { error: "Failed to save expected balance" };
+  }
+
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };
