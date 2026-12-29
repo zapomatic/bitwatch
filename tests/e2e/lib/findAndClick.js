@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+
 export default async (page, testId, options = {}) => {
   const {
     timeout = 10000,
@@ -19,13 +21,9 @@ export default async (page, testId, options = {}) => {
   // Only check for overlays if we're not trying to click something in a dialog
   if (!allowOverlay) {
     // Wait for any overlays/dialogs to be gone
-    const overlaySelector = ".MuiDialog-root, .MuiModal-root";
-    const overlay = page.locator(overlaySelector);
-    const hasOverlay = await overlay.isVisible().catch(() => false);
-    if (hasOverlay) {
-      console.log("Overlay detected, waiting for it to disappear...");
-      await page.waitForSelector(overlaySelector, { state: "hidden", timeout });
-    }
+    await expect(
+      page.locator(".MuiDialog-root:visible, .MuiModal-root:visible")
+    ).toHaveCount(0, { timeout });
   }
 
   // Wait for the element to be stable with retries
