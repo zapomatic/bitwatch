@@ -5,7 +5,7 @@ import emitState from "./emitState.js";
 import socketIO from "../io/index.js";
 import addAddress from "../io/addAddress.js";
 
-const BALANCE_TYPES = [
+export const BALANCE_TYPES = [
   ["chain_in", "Chain In"],
   ["chain_out", "Chain Out"],
   ["mempool_in", "Mempool In"],
