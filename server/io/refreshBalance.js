@@ -7,10 +7,10 @@ export default async ({ data }) => {
     return { error: `Collection not found: ${data.collectionName}` };
   }
 
-  logger.info(
+  logger.debug(
     `refreshBalance: ${data.collectionName}/${
       data.descriptorName || data.extendedKeyName || "root"
-    }/${data.address}, testResponse ${data.testResponse}`
+    }/${data.address}`
   );
   enqueue(data);
   return { success: true };

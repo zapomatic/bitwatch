@@ -1,7 +1,7 @@
 import queue from "./index.js";
 import enqueue from "./enqueue.js";
 import memory from "../memory.js";
-import logger from "../logger.js";
+import logger, { shortAddress } from "../logger.js";
 import emitState from "../emitState.js";
 import getAddressBalance from "../getAddressBalance.js";
 import getAddressObj from "../getAddressObj.js";
@@ -64,7 +64,7 @@ const runQueue = async () => {
 
       if (balance.error) {
         logger.error(
-          `Failed to fetch balance for ${addrObj.address}: ${balance.message}`
+          `Failed to fetch balance for ${shortAddress(addrObj.address)}`
         );
         // Find the address in collections and set error state
         const found = getAddressObj(addrObj);
@@ -96,9 +96,7 @@ const runQueue = async () => {
           memory.state.apiState = "GOOD";
         } else {
           logger.error(
-            `runQueue: Address ${
-              addrObj.address
-            } not found in any collection: ${JSON.stringify(addrObj)}`
+            `runQueue: Address ${shortAddress(addrObj.address)} not found in any collection`
           );
           memory.state.apiState = "ERROR";
         }
