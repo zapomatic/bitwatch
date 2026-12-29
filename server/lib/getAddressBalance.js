@@ -145,7 +145,7 @@ export default async (addr, onRateLimit, testResponse) => {
         );
         return {
           error: true,
-          message: "Rate limit exceeded. Please try again later.",
+          message: "Rate limit exceeded (429). Please try again later.",
         };
       }
 
