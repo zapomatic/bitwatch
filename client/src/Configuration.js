@@ -78,7 +78,7 @@ function Config() {
         apiDelay: config.apiDelay,
         apiParallelLimit: config.apiParallelLimit,
         debugLogging: config.debugLogging,
-        monitor: config.monitor || Configs.monitor.default,
+        monitor: { ...defaultMonitorSettings, ...config.monitor },
         updateAllAddresses,
       },
       (response) => {
@@ -240,7 +240,9 @@ function Config() {
           <div className="crystal-toggle-group">
             <Button
               className="crystal-button"
-              onClick={() => setConfig(PRIVATE_CONFIG)}
+              onClick={() =>
+                setConfig((previous) => ({ ...previous, ...PRIVATE_CONFIG }))
+              }
               sx={{
                 background: "var(--theme-surface)",
                 color: "var(--theme-text)",
@@ -256,7 +258,9 @@ function Config() {
             </Button>
             <Button
               className="crystal-button"
-              onClick={() => setConfig(DEFAULT_CONFIG)}
+              onClick={() =>
+                setConfig((previous) => ({ ...previous, ...DEFAULT_CONFIG }))
+              }
               sx={{
                 background: "var(--theme-surface)",
                 color: "var(--theme-text)",
