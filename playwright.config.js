@@ -28,7 +28,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: "cd client && NODE_ENV=production npm run start:e2e",
+      command: "cd client && npm run start:e2e",
       port: 3120,
       timeout: 60000,
       reuseExistingServer: !process.env.CI,
