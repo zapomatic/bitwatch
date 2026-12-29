@@ -50,12 +50,25 @@ const getConfiguredChatIds = () => {
   return ids;
 };
 
+// Telegram redelivers updates until a later poll confirms them. Confirm what
+// this bot handled so its replacement does not run the same command again.
+const confirmUpdates = async (oldBot) => {
+  const offset = oldBot._polling?.options.params.offset;
+  if (!offset) return;
+  try {
+    await oldBot.getUpdates({ offset, limit: 1, timeout: 0 });
+  } catch (error) {
+    logger.warning(`Failed to confirm Telegram updates: ${error.message}`);
+  }
+};
+
 const cleanup = async () => {
   if (bot) {
     logger.info("Cleaning up Telegram bot instance");
     if (bot.isPolling()) {
       await bot.stopPolling();
     }
+    await confirmUpdates(bot);
     bot = null;
   }
   if (reconnectionTimeout) clearTimeout(reconnectionTimeout);
@@ -141,7 +154,6 @@ const init = async (sendTestMessage = false) => {
 
       await newBot.getMe();
       logger.info("Bot token validated successfully");
-      await newBot.startPolling();
       isConnected = true;
       reconnectionAttempts = 0;
       if (healthCheckInterval) clearInterval(healthCheckInterval);
@@ -160,6 +172,15 @@ const init = async (sendTestMessage = false) => {
     return { success: false, error: "Invalid Telegram token" };
   }
 
+  // Listener rejections are not handled by the bot library; catch so a failed
+  // reply cannot crash the process.
+  const reply = (chatId, message) =>
+    bot
+      .sendMessage(chatId, message, { parse_mode: "HTML" })
+      .catch((error) =>
+        logger.error(`Telegram reply to chat ${chatId} failed: ${error.message}`)
+      );
+
   bot.onText(/^\/start(?:@\w+)?$/, async (msg) => {
     const chatId = msg.chat.id;
     const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it in the Bitwatch Telegram configuration (globally, or on a specific collection/address)\n3. Click Save to test the connection\n\nCurrent status: ${
@@ -167,7 +188,7 @@ const init = async (sendTestMessage = false) => {
         ? "✅ Configured"
         : "❌ Not configured"
     }`;
-    await bot.sendMessage(chatId, message, { parse_mode: "HTML" });
+    await reply(chatId, message);
   });
 
   // Management commands (accept, add, backup...) act on the whole database, so
@@ -249,10 +270,9 @@ const init = async (sendTestMessage = false) => {
     if (!msg.text || msg.text.startsWith("/")) return;
     const chatId = msg.chat.id;
     if (!getConfiguredChatIds().has(String(chatId))) {
-      await bot.sendMessage(
+      await reply(
         chatId,
-        "❌ This chat is not configured to receive notifications.\nUse /start to get your chat ID and configure it in Bitwatch.",
-        { parse_mode: "HTML" }
+        "❌ This chat is not configured to receive notifications.\nUse /start to get your chat ID and configure it in Bitwatch."
       );
     }
   });
@@ -262,6 +282,14 @@ const init = async (sendTestMessage = false) => {
     isConnected = false;
     reconnect();
   });
+
+  // Not awaited: it resolves only when the first poll ends, up to 10s later.
+  // Poll errors arrive on the polling_error listener above.
+  bot
+    .startPolling()
+    .catch((error) =>
+      logger.error(`Failed to start Telegram polling: ${error.message}`)
+    );
 
   if (sendTestMessage) {
     const success = await sendMessage(
