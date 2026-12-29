@@ -2,6 +2,7 @@ import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveExtendedKeyAddresses } from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
+import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 
 export default async ({ data, io }) => {
   logger.info(
@@ -9,7 +10,7 @@ export default async ({ data, io }) => {
       data.derivationPath
     }, gap: ${data.gapLimit}, initialAddresses ${data.initialAddresses}, skip ${
       data.skip
-    } with ${getMonitorLog(data.monitor)}`
+    } with ${getMonitorLog(data.monitor || {})}`
   );
   if (!data.collectionName || !data.name || !data.key) {
     logger.error("editExtendedKey: Missing required fields");
@@ -38,46 +39,44 @@ export default async ({ data, io }) => {
     return { error: "Another extended key with this name already exists" };
   }
 
-  // Get all addresses in one batch
-  const addresses = await deriveExtendedKeyAddresses({
-    key: data.key,
-    skip: data.skip || 0,
-    startIndex: 0,
-    count: data.initialAddresses || 5,
-    derivationPath: data.derivationPath,
-  });
+  const existingKey = collection.extendedKeys[keyIndex];
+  const derivationPath = data.derivationPath ?? existingKey.derivationPath;
+  const skip = (data.skip ?? existingKey.skip) || 0;
+  const count = (data.initialAddresses ?? existingKey.initialAddresses) || 5;
+  const previousCount = existingKey.initialAddresses || 5;
+  const sameDerivation =
+    (derivationPath || "m/0") === (existingKey.derivationPath || "m/0") &&
+    skip === (existingKey.skip || 0);
 
-  if (!addresses) {
-    logger.error("Failed to derive addresses");
-    return { error: "Failed to derive addresses" };
+  let derived;
+  if (!sameDerivation || count !== previousCount) {
+    derived = deriveExtendedKeyAddresses({
+      key: data.key,
+      skip,
+      startIndex: 0,
+      count,
+      derivationPath,
+    });
+    if (!derived) {
+      logger.error("Failed to derive addresses");
+      return { error: "Failed to derive addresses" };
+    }
   }
 
-  // Get existing monitor settings or use system defaults
-  const existingKey = collection.extendedKeys[keyIndex];
-  const monitor = data.monitor || existingKey.monitor || memory.db.monitor;
-
-  // Update the extended key
+  const previousMonitor = existingKey.monitor || memory.db.monitor;
+  const monitor = data.monitor || previousMonitor;
   collection.extendedKeys[keyIndex] = {
     ...existingKey,
     ...data,
-    monitor: {
-      ...monitor,
-    },
-    addresses: addresses.map((addr) => ({
-      address: addr.address,
-      name: `${data.name} ${addr.index}`,
-      index: addr.index,
-      expect: {
-        chain_in: 0,
-        chain_out: 0,
-        mempool_in: 0,
-        mempool_out: 0,
-      },
-      monitor: { ...monitor },
-      actual: null,
-      error: false,
-      errorMessage: null,
-    })),
+    monitor: { ...monitor },
+    addresses: reconcileDerivedAddresses({
+      existing: existingKey,
+      name: data.name,
+      previousMonitor,
+      monitor,
+      derived,
+      keepTrailing: sameDerivation && count > previousCount,
+    }),
   };
 
   // Enqueue addresses for balance checking
