@@ -1,7 +1,7 @@
 import logger from "./logger.js";
 import { tweakTaprootAddress } from "./scriptAddress.js";
 import { deriveExtendedKeyAddresses } from "./deriveExtendedKeyAddresses.js";
-import { deriveAddress } from "./descriptors.js";
+import { compileDescriptor } from "./descriptors.js";
 
 // Returns index -> address for the stored indices of an extended key
 const deriveStored = ({ key, derivationPath }, records) => {
@@ -24,9 +24,8 @@ const deriveStored = ({ key, derivationPath }, records) => {
 export default function repairTaprootAddresses(collections) {
   let repaired = 0;
 
-  const repair = (record, expected) => {
-    const address = tweakTaprootAddress(record.address);
-    if (!address || address !== expected) return;
+  const repair = ({ record, address }, expected) => {
+    if (address !== expected) return;
     Object.assign(record, {
       address,
       expect: { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 },
@@ -41,10 +40,12 @@ export default function repairTaprootAddresses(collections) {
   // One entry that cannot be derived must not stop the server or the others
   const check = (collectionName, item, repairItem) => {
     try {
-      const records = item.addresses.filter(({ address }) =>
-        tweakTaprootAddress(address)
-      );
-      if (records.length) repairItem(records);
+      // Each stored record with the address its Taproot key tweaks to
+      const candidates = item.addresses.flatMap((record) => {
+        const address = tweakTaprootAddress(record.address);
+        return address ? [{ record, address }] : [];
+      });
+      if (candidates.length) repairItem(candidates);
     } catch (error) {
       logger.error(
         `Could not check Taproot addresses of ${collectionName}/${item.name}: ${error.message}`
@@ -54,15 +55,19 @@ export default function repairTaprootAddresses(collections) {
 
   for (const [collectionName, collection] of Object.entries(collections)) {
     for (const extKey of collection.extendedKeys ?? []) {
-      check(collectionName, extKey, (records) => {
+      check(collectionName, extKey, (candidates) => {
+        const records = candidates.map(({ record }) => record);
         const derived = deriveStored(extKey, records);
-        records.forEach((record) => repair(record, derived.get(record.index)));
+        candidates.forEach((candidate) =>
+          repair(candidate, derived.get(candidate.record.index))
+        );
       });
     }
     for (const desc of collection.descriptors ?? []) {
-      check(collectionName, desc, (records) => {
-        records.forEach((record) =>
-          repair(record, deriveAddress(desc.descriptor, record.index).address)
+      check(collectionName, desc, (candidates) => {
+        const derive = compileDescriptor(desc.descriptor);
+        candidates.forEach((candidate) =>
+          repair(candidate, derive(candidate.record.index).address)
         );
       });
     }
