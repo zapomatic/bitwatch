@@ -44,7 +44,16 @@ const socketIO = {
             socketID,
             io: socketIO.io,
           };
-          const result = await handler(handlerData);
+          // A handler that throws must not become an unhandled rejection, which ends
+          // the process. Report the failure to the client instead.
+          let result;
+          try {
+            result = await handler(handlerData);
+          } catch (error) {
+            logger.error(`socket.on ${event} failed: ${error?.message ?? error}`);
+            cb && cb({ error: error?.message || "Unexpected server error" });
+            return;
+          }
           cb && cb(result || {});
         });
       });
