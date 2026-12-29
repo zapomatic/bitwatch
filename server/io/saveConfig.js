@@ -18,14 +18,14 @@ export default async function saveConfig({ data, io }) {
     };
   }
 
+  // new URL("localhost:3006") succeeds, so the protocol must be checked too.
+  const endpoint = URL.parse(data.api);
+  if (!endpoint || !["http:", "https:"].includes(endpoint.protocol)) {
+    return { error: "API endpoint must start with http:// or https://" };
+  }
+
   const previousApi = memory.db.api;
   const apiChanged = data.api !== previousApi;
-  if (apiChanged) {
-    const endpoint = URL.parse(data.api);
-    if (!endpoint || !["http:", "https:"].includes(endpoint.protocol)) {
-      return { error: "Invalid API Endpoint URL" };
-    }
-  }
 
   logger.info(
     `Saving config ${data.api} at delay ${data.apiDelay}ms, parallel ${data.apiParallelLimit}, debug=${data.debugLogging}, mempoolUI=${data.mempoolUI || 'auto'}`
