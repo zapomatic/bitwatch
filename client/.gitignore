@@ -11,6 +11,9 @@
 # production
 /build
 
+# dev server output
+/.dev
+
 # misc
 .DS_Store
 .env.local

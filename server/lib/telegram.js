@@ -146,7 +146,9 @@ const connect = async (sendTestMessage) => {
   const createBot = async () => {
     try {
       logger.info("Creating new Telegram bot instance");
-      const newBot = new TelegramClient(memory.db.telegram.token);
+      const newBot = new TelegramClient(memory.db.telegram.token, {
+        baseUrl: process.env.TELEGRAM_API_URL,
+      });
 
       await newBot.getMe();
       logger.info("Bot token validated successfully");
