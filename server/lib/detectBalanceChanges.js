@@ -1,4 +1,4 @@
-import logger from "./logger.js";
+import logger, { shortAddress } from "./logger.js";
 
 const BALANCE_TYPES = ["chain_in", "chain_out", "mempool_in", "mempool_out"];
 
@@ -21,6 +21,9 @@ export default (addr, collectionName) => {
     if (!BALANCE_TYPES.includes(type)) continue;
     if (value !== addr.expect[type] && addr.monitor?.[type] === "auto-accept") {
       logger.info(
+        `auto-accept ${type} for ${shortAddress(addr.address)}`
+      );
+      logger.debug(
         `auto-accept ${type} (${value}) for ${addr.address} (${collectionName}/${addr.name})`
       );
       addr.expect[type] = value;

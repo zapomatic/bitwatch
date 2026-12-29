@@ -39,7 +39,7 @@ const Configs = {
   },
   debugLogging: {
     label: "Enable Debug Logging",
-    help: "Show detailed debug logs in the server console",
+    help: "Show detailed logs in the server console. These include your addresses and balances, so check them before sharing.",
     default: DEFAULT_CONFIG.debugLogging,
   },
   monitor: {

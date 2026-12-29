@@ -2,7 +2,7 @@ import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
 
 export default async ({ data, io }) => {
-  logger.processing(
+  logger.debug(
     `Saving expected state for ${data.collectionName}/${data.address}`
   );
   const collection = memory.db.collections[data.collectionName];

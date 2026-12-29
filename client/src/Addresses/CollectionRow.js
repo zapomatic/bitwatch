@@ -28,8 +28,7 @@ import {
   CheckBox as CheckBoxIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
-import ExtendedKeyRow from "./ExtendedKeyRow";
-import DescriptorRow from "./DescriptorRow";
+import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
 import ExtendedKeyDialog from "./ExtendedKeyDialog";
 import DescriptorDialog from "./DescriptorDialog";
@@ -43,7 +42,6 @@ import {
 
 const CollectionRow = ({
   collection,
-  onSaveExpected,
   onDelete,
   onAddAddress,
   onAddExtendedKey,
@@ -357,10 +355,12 @@ const CollectionRow = ({
                     </TableHead>
                     <TableBody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
-                        <ExtendedKeyRow
+                        <DerivedSetRow
                           key={extendedKey.name}
-                          extendedKey={extendedKey}
-                          onEdit={() => handleEditExtendedKey(extendedKey)}
+                          item={extendedKey}
+                          id={extendedKey.key}
+                          kind="extendedKey"
+                          onEdit={handleEditExtendedKey}
                           onDelete={onDelete}
                           collection={collection}
                           displayBtc={displayBtc}
@@ -370,14 +370,15 @@ const CollectionRow = ({
                         />
                       ))}
                       {(collection.descriptors || []).map((descriptor) => (
-                        <DescriptorRow
+                        <DerivedSetRow
                           key={descriptor.descriptor}
-                          descriptor={descriptor}
+                          item={descriptor}
+                          id={descriptor.descriptor}
+                          kind="descriptor"
                           collection={collection}
                           onEdit={handleEditDescriptor}
                           onDelete={onDelete}
                           onEditAddress={onEditAddress}
-                          onSaveExpected={onSaveExpected}
                           displayBtc={displayBtc}
                           setNotification={setNotification}
                           apiEndpoint={apiEndpoint}

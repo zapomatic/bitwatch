@@ -9,8 +9,8 @@ export const listen = async (server) => {
   return `ws://127.0.0.1:${server.address().port}/ws`;
 };
 
-export const connect = async (t, url) => {
-  const ws = new WebSocket(url);
+export const connect = async (t, url, options) => {
+  const ws = new WebSocket(url, options);
   t.after(async () => {
     if (ws.readyState === WebSocket.CLOSED) return;
     const closed = once(ws, "close", { signal: timeout() });

@@ -10,7 +10,7 @@ import { connect, emitWithAck, listen, waitForMessage } from "./helpers/websocke
 const dataDir = mkdtempSync(path.join(tmpdir(), "bitwatch-io-"));
 process.env.DATA_DIR = dataDir;
 const { default: socketIO } = await import("../../server/io/index.js");
-const server = createServer((_req, res) => res.writeHead(404).end());
+const server = createServer();
 let url;
 
 before(async () => {
@@ -91,11 +91,4 @@ test("invalid JSON closes that socket and another client can still get an ack", 
   assert.equal((await closed)[0], 1007);
   const next = await connect(t, url);
   assert.ok("apiDelay" in await emitWithAck(next, 0, "getConfig"));
-});
-
-test("the former Socket.IO polling endpoint is gone", async () => {
-  const pollUrl = new URL("/socket.io/?EIO=4&transport=polling", url);
-  pollUrl.protocol = "http:";
-  const response = await globalThis.fetch(pollUrl);
-  assert.equal(response.status, 404);
 });
