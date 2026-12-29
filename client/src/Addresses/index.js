@@ -29,7 +29,7 @@ import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";
 import { calculateCollectionTotals } from "../utils/collection.js";
-import { defaultMonitorSettings } from "../config";
+import { defaultMonitorSettings, getExplorerUrl } from "../config";
 import {
   getStoredExpandedState,
   setStoredExpandedState,
@@ -47,8 +47,7 @@ const getStoredDisplayUnit = () => {
 
 export default function Addresses() {
   const [collections, setCollections] = useState({});
-  const [apiEndpoint, setApiEndpoint] = useState(null);
-  const [mempoolUI, setMempoolUI] = useState(null);
+  const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
   const [justCreatedCollection, setJustCreatedCollection] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({
@@ -138,18 +137,10 @@ export default function Addresses() {
         setLoading(false);
       }
 
-      // Update API endpoint if provided
+      // Only requestState sends the endpoint settings; a blank Mempool UI may
+      // be omitted entirely
       if (updatedState?.api) {
-        setApiEndpoint(updatedState.api);
-      }
-      
-      // Update Mempool UI URL if provided, or use window.location for local
-      if (updatedState?.mempoolUI !== undefined) {
-        const mempoolURL = updatedState.mempoolUI || 
-          (updatedState.api?.includes('10.21.21.26') ? 
-            `http://${window.location.hostname}:3006` : 
-            'https://mempool.space');
-        setMempoolUI(mempoolURL);
+        setExplorerUrl(getExplorerUrl(updatedState, window.location.hostname));
       }
 
       // Update monitor settings if provided
@@ -165,7 +156,6 @@ export default function Addresses() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         console.log("Page became visible, requesting state update...");
-        setLoading(true);
         socketIO.emit("requestState");
       }
     };
@@ -625,105 +615,38 @@ export default function Addresses() {
       );
     });
 
-  const handleAddExtendedKey = (collectionName, data) => {
-    socketIO.emit(
-      "addExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
+  // Resolves with the server response so the dialog can stay open and show the
+  // error itself
+  const saveFromDialog = (event, successMessage) => (collectionName, data) =>
+    new Promise((resolve) => {
+      socketIO.emit(event, { collectionName, ...data }, (response) => {
+        if (!response.error) {
           setNotification({
             open: true,
-            message: `Error adding extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key added successfully",
+            message: successMessage,
             severity: "success",
           });
         }
-      }
-    );
-  };
+        resolve(response);
+      });
+    });
 
-  const handleAddDescriptor = (collectionName, data) => {
-    socketIO.emit(
-      "addDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error adding descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor added successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditDescriptor = (collectionName, data) => {
-    socketIO.emit(
-      "editDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditExtendedKey = (collectionName, data) => {
-    socketIO.emit(
-      "editExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
+  const handleAddExtendedKey = saveFromDialog(
+    "addExtendedKey",
+    "Extended key added successfully"
+  );
+  const handleAddDescriptor = saveFromDialog(
+    "addDescriptor",
+    "Descriptor added successfully"
+  );
+  const handleEditDescriptor = saveFromDialog(
+    "editDescriptor",
+    "Descriptor updated successfully"
+  );
+  const handleEditExtendedKey = saveFromDialog(
+    "editExtendedKey",
+    "Extended key updated successfully"
+  );
 
   const handleToggleDisplayUnit = () => {
     const newDisplayBtc = !displayBtc;
@@ -1085,7 +1008,7 @@ export default function Addresses() {
                   displayBtc={displayBtc}
                   setNotification={setNotification}
                   autoShowAddForm={justCreatedCollection === name}
-                  apiEndpoint={mempoolUI || apiEndpoint}
+                  apiEndpoint={explorerUrl}
                 />
               ))}
             </TableBody>

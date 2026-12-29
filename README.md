@@ -15,18 +15,19 @@
 - Real-time monitoring of Bitcoin addresses
 - Option to use your own local node for privacy
 - Supports collections of single addresses, or extended pub keys
-- Subscribes to mempool.space (or locally hosted) websocket for real-time mempool activity
+- Optional live tracking through the mempool.space (or locally hosted) websocket: off by default and turned on per address, it re-checks a balance as soon as Mempool reports a transaction. A server may track only one address live (Mempool's default, set by `MEMPOOL.MAX_TRACKED_ADDRESSES`), while the others update on the regular check
 - Double checks data against mempool.space (or locally hosted) API in a loop
 - Track both on-chain and mempool activity
 - Telegram notifications for balance changes
-  - Route alerts to different Telegram chats per collection or per address (e.g. for shared setups with multiple miners or partners). A single bot serves everyone; each recipient sends `/start` to the bot to get their chat ID. Overrides cascade most-specific-first: address → extended key/descriptor → collection → global default.
-  - Manage Bitwatch from the global chat with bot commands: `/status`, `/address <name|address|path>`, `/accept <name|address|path>` (or `/accept all`), `/addaddress <collection> | <name> | <address>`, `/refresh <name|address|path>`, `/backup` (sends a database backup containing all addresses and extended public keys, but not the bot token; avoid using a shared group as the main chat), and `/help`. Per-collection/address override chats only receive alerts.
+  - Route alerts to different Telegram chats per collection or per address (e.g. for shared setups with multiple miners or partners). A single bot serves everyone; once the main bot token and chat ID are saved, each recipient can send `/start` to the bot to get their chat ID. Overrides cascade most-specific-first: address → extended key/descriptor → collection → global default.
+  - Manage Bitwatch from the global chat with bot commands: `/status`, `/address <name|address|path>`, `/accept <name|address|path>` (or `/accept all`), `/addaddress <collection> | <name> | <address>`, `/refresh <name|address|path>`, `/backup` (sends a database backup containing all addresses, expected balances and extended public keys, but not the bot token; the file is posted to the chat, so anyone in that chat can read it, and avoid using a shared group as the main chat), and `/help`. Per-collection/address override chats only receive alerts.
   - Choose where address links in alerts point (your configured mempool instance, public mempool.space, or plain text) and whether Telegram shows link previews, on the Integrations page.
 - Configure auto-acceptance or alert mode of balance changes (chain_in, chain_out, mempool_in, mempool_out). New installs alert on all four by default: self-hosted mempool instances backed by Fulcrum/electrum report spends as a reduced `chain_in` rather than a `chain_out`, so ignoring inputs would miss outgoing funds.
   - setting to alert will send a notifiction to telegram and mark the UI and require manual acceptance of the transaction to save the expected state of the address
 - Set and manage balance expectations
 - Support for descriptors such as the following:
   - `wsh(sortedmulti(k,[fingerprint/path]xpub1/0/*,[fingerprint/path]xpub2/0/*,...))` monitors the receive branch. Use `multi` if the wallet keeps keys in a fixed order instead of sorting them.
+  - A `#` checksum at the end is accepted but not verified. A combined `<0;1>` descriptor is not supported: add receive (`/0/*`) and change (`/1/*`) as two descriptors.
 - Support for account-level extended public keys with hardened origin paths. For example, use `m/84'/0'/0'/0` with an xpub already derived at `m/84'/0'/0'` to monitor native SegWit receive addresses. The bare account path `m/84'/0'/0'` skips the receive branch, so it produces different addresses from the wallet's receive addresses.
 
 Public keys cannot derive new hardened children. With an account-level key, include the wallet's receive (`/0`) or change (`/1`) branch after its account origin. Relative paths `m/0` and `m/1` infer the address type from the key prefix. With a plain xpub they produce legacy `1…` addresses. The equivalent native SegWit receive descriptor is `wpkh([fingerprint/84'/0'/0']xpub/0/*)`. Check the first derived address against your wallet before relying on alerts.
@@ -52,12 +53,32 @@ Note that the main branch of this repo is ahead of releases and working on the n
 # make a directory for bitwatch data
 mkdir ~/.bitwatch
 
-# run the container
-docker run --rm --name bitwatch -p 3117:3117 -v ~/.bitwatch:/app/server/data ghcr.io/zapomatic/bitwatch:latest
+# on Linux only: the container runs as user 1000, so that user must own the data folder
+# (if the folder belongs to root, writing db.json fails with EACCES and the app exits)
+sudo chown 1000:1000 ~/.bitwatch
+
+# run the container in the background; it restarts after a reboot until you stop it
+docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -v ~/.bitwatch:/app/server/data ghcr.io/zapomatic/bitwatch:latest
 
 # stop and remove the container
-docker stop bitwatch
+docker rm -f bitwatch
 ```
+
+The host port must stay `3117`. The web page always connects to port 3117, so a different host port such as `-p 8080:3117` loads the page but stays on "Loading…".
+
+To upgrade, pull the newest image, remove the container and run the `docker run` command again. Your data stays in `~/.bitwatch`:
+
+```bash
+docker pull ghcr.io/zapomatic/bitwatch:latest
+docker rm -f bitwatch
+docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -v ~/.bitwatch:/app/server/data ghcr.io/zapomatic/bitwatch:latest
+```
+
+### Access
+
+Bitwatch has no login, so anyone who can reach port 3117 can use it. Keep it on a network you trust and do not expose it to the internet.
+
+The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
 
 ### As an Umbrel App
 
@@ -87,18 +108,28 @@ If the desire is to run a sovereign monitoring node (for privacy reasons), the f
 4. Configure Mempool to use Fulcrum as the server (right click on the Mempool app and under Settings, set the server to Fulcrum)
 5. Wait for Fulcum/Mempool to sync
 6. Restart Mempool
-7. Configure Bitwatch to use the local Mempool instance in the app UI configure page: `http://10.21.21.26:3006`
+7. On the Bitwatch configuration page, set **API Endpoint** to the local Mempool instance (`http://10.21.21.26:3006` on Umbrel) and leave **Mempool UI** blank, so address links open your own instance. Existing users: clear **Mempool UI** if it shows `https://mempool.space`, then save.
    - https://github.com/getumbrel/umbrel-apps/blob/master/mempool/exports.sh#L1C24-L1C35
 8. (optional) Configure Bitwatch to use a Telegram bot for notifications in the integrations page
 
 ### Development Setup
+
+Use Node 22 (the version in `.nvmrc`). Playwright hangs when loading the tests on Node 24 and later.
 
 ```bash
 npm run setup
 npm run dev
 ```
 
+`npm run dev` serves the API on port 3117 and the web page on http://localhost:3118.
+
 ### Testing
+
+Install the Chromium browser once before running the end-to-end tests:
+
+```bash
+npx playwright install chromium
+```
 
 ```bash
 npm run test:e2e
@@ -117,7 +148,7 @@ By default, the app will ship monitoring the following addresses (as examples):
 1. **Genesis Block Reward** - `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa`
    - The original bitcoin genesis block reward address
    - Technically unspendable, but receives frequent transactions from Runestones
-   - Great for testing monitoring functionality
+   - Great for testing monitoring functionality, but its monitor settings auto-accept incoming funds, so it never sends an alert. To test Telegram, edit it and set Chain In and Mempool In to Alert.
 2. **The Hal Finney Address** - `12cbQLTFMXRnSzktFkuoG3eHoMeFtpTu3S`
    - The first user-to-user transaction source address in Bitcoin, sent to Hal Finney
 3. **Early Block Reward Address** - `1HLoD9E4SDFFPDiYfNYnkBLQ85Y51J3Zb1`
@@ -133,7 +164,7 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 ## License
 
-ISC
+MIT
 
 ## Donations
 

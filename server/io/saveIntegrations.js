@@ -32,9 +32,16 @@ export default async ({ data }) => {
 
     if (!result.success) {
       logger.error(`Telegram initialization failed: ${result.error}`);
-      return { error: `Telegram initialization failed: ${result.error}` };
+      return { error: result.error };
     }
     logger.success("Telegram initialized successfully");
+  } else if (data.telegram.token || data.telegram.chatId) {
+    logger.info("Telegram is off until both token and chat ID are set");
+    return {
+      success: true,
+      warning:
+        "Saved. Telegram stays off until you enter both a bot token and a chat ID.",
+    };
   } else {
     logger.info("Telegram configuration cleared");
   }

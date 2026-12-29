@@ -3,6 +3,7 @@ import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
+import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 
 export default async ({ data, io }) => {
@@ -92,6 +93,7 @@ export default async ({ data, io }) => {
   });
 
   memory.saveDb();
+  mempool.updateTrackedAddresses();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

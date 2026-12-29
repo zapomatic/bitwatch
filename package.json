@@ -21,7 +21,7 @@
     "start": "node server/index.js"
   },
   "author": "zap-o-matic",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@mempool/mempool.js": "^3.0.0",
     "bip32": "^4.0.0",

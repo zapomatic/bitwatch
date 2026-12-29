@@ -37,9 +37,13 @@ function Integrations() {
       setNotification({
         open: true,
         message: response.success
-          ? "Integrations saved successfully!"
-          : "Failed to create telegram bot. Check credentials and try again.",
-        severity: response.success ? "success" : "error",
+          ? response.warning || "Integrations saved successfully!"
+          : response.error || "Failed to save integrations.",
+        severity: !response.success
+          ? "error"
+          : response.warning
+          ? "warning"
+          : "success",
       });
       setSaving(false);
     });
@@ -69,6 +73,12 @@ function Integrations() {
             <div
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
+              <Typography component="ol" variant="body2" sx={{ m: 0, pl: 3 }}>
+                <li>Create a bot with @BotFather and paste its token below.</li>
+                <li>Open your new bot and press Start.</li>
+                <li>Get your chat ID from @userinfobot, paste it, and save.</li>
+              </Typography>
+
               <div>
                 <Typography
                   component="label"

@@ -5,6 +5,7 @@ import {
   DERIVE_ERROR,
 } from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
+import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 
@@ -94,6 +95,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
   });
 
   memory.saveDb();
+  mempool.updateTrackedAddresses();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };
