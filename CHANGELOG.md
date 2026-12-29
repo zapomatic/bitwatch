@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The address dialog stays open with your entries when Bitwatch rejects an address, such as a duplicate, and shows the reason. Saving with a missing name or address now says what is required, and a successful add shows a confirmation.
 - The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.
 - The browser console no longer prints wallet keys, addresses or integration settings, and deleting or renaming a collection removes its old name from browser storage. Cancelling a rename keeps the collection collapsed or expanded as before.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
