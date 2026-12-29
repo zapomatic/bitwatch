@@ -6,14 +6,14 @@ const __filename = fileURLToPath(import.meta.url); // get the resolved path to t
 const __dirname = path.dirname(__filename); // get the name of the directory
 
 // Ensure data directory exists
-const dataDir = path.join(__dirname, "../data");
+const dataDir = process.env.DATA_DIR || path.join(__dirname, "../data");
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
 const dbFile = path.join(dataDir, "db.json");
 const sampleDbFile = path.join(
-  dataDir,
+  __dirname,
   process.env.NODE_ENV === "test" ? "../db.test.json" : "../db.sample.json"
 );
 

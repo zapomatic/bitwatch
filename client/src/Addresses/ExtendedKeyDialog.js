@@ -16,38 +16,19 @@ import MonitorSettings from "../components/MonitorSettings";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
 
 const DERIVATION_PATH_OPTIONS = [
-  // RELATIVE paths – for zpub/ypub/xpub already at m/84'/0'/0' or similar
-  { path: "m/0", label: "Relative path: external (m/0/*)" },
-  { path: "m/1", label: "Relative path: internal/change (m/1/*)" },
-
-  // HARDENED origin paths – for xpubs already derived to a BIP account
-  { path: "m/44'/0'/0'", label: "BIP44 account origin (legacy external)" },
   {
-    path: "m/49'/0'/0'",
-    label: "BIP49 account origin (wrapped SegWit external)",
+    path: "m/0",
+    label: "Receive addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
   },
-  {
-    path: "m/84'/0'/0'",
-    label: "BIP84 account origin (native SegWit external)",
-  },
-  {
-    path: "m/84'/0'/0'/0",
-    label: "BIP84 external branch (account-level xpub)",
-  },
-  { path: "m/86'/0'/0'", label: "BIP86 account origin (Taproot external)" },
-
-  // ABSOLUTE BIP paths – for xprv or root keys, or to document intent
-  { path: "m/84/0/0", label: 'BIP84 P2WPKH (native SegWit "bc1q…" external)' },
-  { path: "m/84/0/1", label: 'BIP84 P2WPKH (native SegWit "bc1q…" change)' },
-  { path: "m/86/0/0", label: 'BIP86 P2TR (Taproot "bc1p…" external)' },
-  { path: "m/86/0/1", label: 'BIP86 P2TR (Taproot "bc1p…" change)' },
-  {
-    path: "m/49/0/0",
-    label: 'BIP49 P2SH‑P2WPKH (wrapped SegWit "3…" external)',
-  },
-  { path: "m/49/0/1", label: 'BIP49 P2SH‑P2WPKH (wrapped SegWit "3…" change)' },
-  { path: "m/44/0/0", label: 'BIP44 P2PKH (legacy "1…" external)' },
-  { path: "m/44/0/1", label: 'BIP44 P2PKH (legacy "1…" change)' },
+  { path: "m/1", label: "Change addresses" },
+  { path: "m/44'/0'/0'/0", label: "BIP44 legacy receive" },
+  { path: "m/44'/0'/0'/1", label: "BIP44 legacy change" },
+  { path: "m/49'/0'/0'/0", label: "BIP49 wrapped SegWit receive" },
+  { path: "m/49'/0'/0'/1", label: "BIP49 wrapped SegWit change" },
+  { path: "m/84'/0'/0'/0", label: "BIP84 native SegWit receive" },
+  { path: "m/84'/0'/0'/1", label: "BIP84 native SegWit change" },
+  { path: "m/86'/0'/0'/0", label: "BIP86 Taproot receive" },
+  { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
 
 const ExtendedKeyDialog = ({
@@ -211,6 +192,7 @@ const ExtendedKeyDialog = ({
                   handleChange("derivationPath", newInputValue);
                 }}
                 freeSolo
+                forcePopupIcon
                 getOptionLabel={(option) => {
                   if (typeof option === "string") return option;
                   return option.path;
@@ -229,7 +211,17 @@ const ExtendedKeyDialog = ({
                   <TextField
                     {...params}
                     label="Derivation Path"
-                    helperText="Use m/0 or m/1 for account-level keys, or a full hardened account origin such as m/84'/0'/0'"
+                    helperText={
+                      <>
+                        Pick your wallet's receive path, for example m/84'/0'/0'/0
+                        for native SegWit. Then check that the first address
+                        matches your wallet's first receive address.
+                        {formData.derivationPath === "m/0" &&
+                          formData.key.startsWith("xpub") && (
+                            <> A plain xpub with m/0 gives legacy 1… addresses.</>
+                          )}
+                      </>
+                    }
                     fullWidth
                     inputProps={{
                       ...params.inputProps,

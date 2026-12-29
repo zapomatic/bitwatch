@@ -1,6 +1,23 @@
 import { expect } from "@playwright/test";
 import testDb from "../../../server/db.test.json" with { type: 'json' };
 import findAndClick from "../lib/findAndClick.js";
+
+const expectDefaultMonitorSettings = async (page) => {
+  const expected = {
+    "chain-in": testDb.monitor.chain_in,
+    "chain-out": testDb.monitor.chain_out,
+    "mempool-in": testDb.monitor.mempool_in,
+    "mempool-out": testDb.monitor.mempool_out,
+  };
+
+  for (const [field, value] of Object.entries(expected)) {
+    const label = value === "auto-accept" ? "Auto Accept" : "Alert";
+    await expect(
+      page.locator(`[data-testid="address-monitor-${field}"] .MuiSelect-select`)
+    ).toHaveText(label);
+  }
+};
+
 export default async (page) => {
   // Click the settings button
   await findAndClick(page, "settings-button");
@@ -24,6 +41,7 @@ export default async (page) => {
   );
   await expect(page.getByTestId("config-apiDelay")).toHaveValue("2000");
   await expect(page.getByTestId("config-apiParallelLimit")).toHaveValue("1");
+  await expectDefaultMonitorSettings(page);
 
   // Switch to private mode and verify private settings
   await findAndClick(page, "use-local-node");
@@ -33,6 +51,7 @@ export default async (page) => {
   );
   await expect(page.getByTestId("config-apiDelay")).toHaveValue("5000");
   await expect(page.getByTestId("config-apiParallelLimit")).toHaveValue("10");
+  await expectDefaultMonitorSettings(page);
   await findAndClick(page, "config-debugLogging");
   await expect(page.getByTestId("config-debugLogging")).toBeChecked();
 
@@ -56,9 +75,11 @@ export default async (page) => {
   await expect(configNotification).toContainText(
     "Configuration saved successfully"
   );
-  // Dismiss the notification
-  await findAndClick(page, "config-notification", {
-    allowOverlay: true,
-  });
-  console.log("Verified success notification");
+  console.log("Verified success notification after saving a preset");
+
+  // Reload to confirm the preset save preserved the complete monitor config.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await findAndClick(page, "settings-button");
+  await expectDefaultMonitorSettings(page);
 };
