@@ -99,6 +99,17 @@ export const getKeyNetwork = (key) => {
   return networks.xpub;
 };
 
+export const PRIVATE_KEY_ERROR =
+  "This is a private key. Bitwatch only needs the public key (xpub). Never paste a private key into a watching tool.";
+
+// An extended private key (xprv, yprv, zprv, tprv...) anywhere in the text, such
+// as inside a descriptor or after an origin like [fingerprint/84h]. The \b stops
+// a match in the middle of a public key's base58 text.
+const PRIVATE_KEY_PATTERN = /\b[a-z]prv[1-9A-HJ-NP-Za-km-z]{20,}/i;
+
+export const hasPrivateKey = (text) =>
+  typeof text === "string" && PRIVATE_KEY_PATTERN.test(text);
+
 // Get address type for a key
 export const getAddressType = (key, derivationPath = "") => {
   if (key.startsWith("Ypub")) return "p2sh-p2wsh";

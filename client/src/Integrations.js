@@ -27,6 +27,11 @@ function Integrations() {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  // The server never sends the token back. An undefined token keeps the saved
+  // one, and an empty string (the Clear button) removes it.
+  const token = config.telegram?.token;
+  const showSavedToken = token === undefined && !!config.telegram?.hasToken;
+
   const saveConfig = useCallback(() => {
     setSaving(true);
     socketIO.emit("saveIntegrations", config, (response) => {
@@ -46,8 +51,23 @@ function Integrations() {
           : "success",
       });
       setSaving(false);
+
+      if (token === undefined) return;
+      // The server stores the token even when Telegram then fails to start.
+      // Keep what was typed on failure so it can be corrected or re-sent.
+      setConfig((prev) => ({
+        ...prev,
+        telegram: {
+          ...prev.telegram,
+          hasToken: !!token,
+          token:
+            response.success && prev.telegram.token === token
+              ? undefined
+              : prev.telegram.token,
+        },
+      }));
     });
-  }, [config]);
+  }, [config, token]);
 
   const handleChange = (section, field, value) => {
     setConfig((prev) => ({
@@ -99,19 +119,30 @@ function Integrations() {
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="telegram-token"
+                    type="password"
+                    autoComplete="off"
                     className="crystal-input"
-                    value={config.telegram?.token || ""}
+                    value={token || ""}
                     onChange={(e) =>
-                      handleChange("telegram", "token", e.target.value)
+                      // Erasing what was typed is not the same as Clear
+                      handleChange(
+                        "telegram",
+                        "token",
+                        e.target.value || undefined
+                      )
                     }
-                    placeholder="Enter your Telegram bot token"
+                    placeholder={
+                      showSavedToken
+                        ? "Saved. Enter a new token to replace it."
+                        : "Enter your Telegram bot token"
+                    }
                     style={{ flex: 1 }}
                   />
                   <Button
                     variant="outlined"
                     size="small"
                     onClick={() => handleChange("telegram", "token", "")}
-                    disabled={!config.telegram?.token}
+                    disabled={!token && !showSavedToken}
                     className="crystal-button"
                   >
                     Clear
