@@ -35,7 +35,7 @@ const emptyCollection = () => ({ addresses: [], extendedKeys: [], descriptors: [
 test("addAddress acknowledges success with success: true", async () => {
   const collections = { Cold: emptyCollection() };
   await withDb(collections, true, async () => {
-    const result = await handlers.addAddress({
+    const result = await handlers().addAddress({
       data: { collectionName: "Cold", name: "Vault", address },
       io: socketIO.io,
     });
@@ -50,7 +50,7 @@ test("addAddress acknowledges a duplicate with an error and adds nothing", async
     Cold: { ...emptyCollection(), addresses: [{ address, name: "Vault" }] },
   };
   await withDb(collections, true, async () => {
-    const result = await handlers.addAddress({
+    const result = await handlers().addAddress({
       data: { collectionName: "Cold", name: "Again", address },
       io: socketIO.io,
     });
@@ -61,7 +61,7 @@ test("addAddress acknowledges a duplicate with an error and adds nothing", async
 
 test("addAddress reports a failed save as an error", async () => {
   await withDb({ Cold: emptyCollection() }, false, async () => {
-    const result = await handlers.addAddress({
+    const result = await handlers().addAddress({
       data: { collectionName: "Cold", name: "Vault", address },
       io: socketIO.io,
     });
@@ -74,7 +74,7 @@ test("editAddress acknowledges success with success: true", async () => {
     Cold: { ...emptyCollection(), addresses: [{ address, name: "Vault", trackWebsocket: false }] },
   };
   await withDb(collections, true, async () => {
-    const result = await handlers.editAddress({
+    const result = await handlers().editAddress({
       data: { collectionName: "Cold", address, name: "Renamed", monitor: {}, trackWebsocket: false },
       io: socketIO.io,
     });
@@ -85,7 +85,7 @@ test("editAddress acknowledges success with success: true", async () => {
 
 test("editAddress acknowledges an unknown address with an error", async () => {
   await withDb({ Cold: emptyCollection() }, true, async () => {
-    const result = await handlers.editAddress({
+    const result = await handlers().editAddress({
       data: { collectionName: "Cold", address, name: "Renamed", monitor: {}, trackWebsocket: false },
       io: socketIO.io,
     });
