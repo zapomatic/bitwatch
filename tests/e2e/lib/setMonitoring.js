@@ -1,30 +1,10 @@
 export default async (page, monitor) => {
   if (!monitor) return;
-  // Chain In monitoring
-  const chainInSelect = page.getByTestId("address-monitor-chain-in");
-  await chainInSelect.click();
-  await page
-    .getByTestId(`address-monitor-chain-in-${monitor.chain_in}`)
-    .click();
-
-  // Chain Out monitoring
-  const chainOutSelect = page.getByTestId("address-monitor-chain-out");
-  await chainOutSelect.click();
-  await page
-    .getByTestId(`address-monitor-chain-out-${monitor.chain_out}`)
-    .click();
-
-  // Mempool In monitoring
-  const mempoolInSelect = page.getByTestId("address-monitor-mempool-in");
-  await mempoolInSelect.click();
-  await page
-    .getByTestId(`address-monitor-mempool-in-${monitor.mempool_in}`)
-    .click();
-
-  // Mempool Out monitoring
-  const mempoolOutSelect = page.getByTestId("address-monitor-mempool-out");
-  await mempoolOutSelect.click();
-  await page
-    .getByTestId(`address-monitor-mempool-out-${monitor.mempool_out}`)
-    .click();
+  for (const [setting, value] of Object.entries(monitor)) {
+    const testId = `address-monitor-${setting.replace("_", "-")}`;
+    await page.getByTestId(testId).click();
+    await page.getByTestId(`${testId}-${value}`).click();
+    // The closing menu covers the page, so the next click has to wait for it
+    await page.getByRole("listbox").waitFor({ state: "hidden" });
+  }
 };

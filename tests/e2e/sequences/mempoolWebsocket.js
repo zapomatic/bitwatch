@@ -1,15 +1,14 @@
 import { expect } from "@playwright/test";
 import testData from "../../../test-data/keys.json" with { type: "json" };
+import { mockApi } from "../lib/ports.js";
 import verifyBalance from "../lib/verifyBalance.js";
-
-const MOCK_API = "http://localhost:3006";
 
 const waitForTrackedAddress = async (address) => {
   await expect
     .poll(
       async () => {
         const response = await globalThis.fetch(
-          `${MOCK_API}/test/tracked-addresses`
+          `${mockApi}/test/tracked-addresses`
         );
         const { addresses } = await response.json();
         return addresses;
@@ -20,7 +19,7 @@ const waitForTrackedAddress = async (address) => {
 };
 
 const simulateTransaction = async (tx) => {
-  const response = await globalThis.fetch(`${MOCK_API}/test/simulate-transaction`, {
+  const response = await globalThis.fetch(`${mockApi}/test/simulate-transaction`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tx }),

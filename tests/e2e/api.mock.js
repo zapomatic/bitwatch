@@ -3,6 +3,7 @@
 import { WebSocketServer } from "ws";
 import http from "http";
 import { URL } from "url";
+import { apiPort } from "./lib/ports.js";
 
 // State
 let wss = null;
@@ -217,7 +218,7 @@ const handleHttpRequest = async (req, res) => {
 };
 
 // Server lifecycle
-const start = (port = 3006) => {
+const start = (port) => {
   try {
     // Create HTTP server
     httpServer = http.createServer(handleHttpRequest);
@@ -312,7 +313,7 @@ const simulateTransaction = (tx) => {
 };
 
 // Start the server immediately
-start(3006);
+start(apiPort);
 
 // Handle process termination
 process.on("SIGINT", () => {

@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import refreshBalance from "../lib/refreshBalance.js";
 import findAndClick from "../lib/findAndClick.js";
+import setMonitoring from "../lib/setMonitoring.js";
 import testData from "../../../test-data/keys.json" with { type: "json" };
 
 
@@ -26,42 +27,11 @@ const addAddress = async (
   }
 
   // Set monitoring options if provided
-  if (monitor) {
-    // Helper function to handle dropdown selection
-    const selectMonitorOption = async (field, value) => {
-      // Click the select dropdown
-      const select = page.getByTestId(`address-monitor-${field}`);
-      await select.waitFor({ state: "visible" });
-      await page.waitForTimeout(100); // Small delay before clicking
-      await select.click({ force: true });
-
-      // Wait for the menu to be visible
-      await page.waitForSelector('[role="listbox"]', { state: "visible" });
-      await page.waitForTimeout(100); // Small delay before selecting option
-
-      // Click the option
-      const option = page.getByTestId(`address-monitor-${field}-${value}`);
-      await option.waitFor({ state: "visible" });
-      await option.click({ force: true });
-
-      // Wait for the menu to close
-      await page.waitForSelector('[role="listbox"]', { state: "hidden" });
-      await page.waitForTimeout(100); // Small delay after selection
-    };
-
-    // Set each monitoring option
-    await selectMonitorOption("chain-in", monitor.chain_in);
-    await selectMonitorOption("chain-out", monitor.chain_out);
-    await selectMonitorOption("mempool-in", monitor.mempool_in);
-    await selectMonitorOption("mempool-out", monitor.mempool_out);
-  }
-
-  await page.waitForTimeout(100);
+  await setMonitoring(page, monitor);
 
   // Click the save button - allow clicking in overlay since it's in a dialog
   await findAndClick(page, "address-dialog-save", {
     allowOverlay: true,
-    force: true, // Force the click in case there are still invisible overlays
   });
 
   // Wait for the dialog to disappear

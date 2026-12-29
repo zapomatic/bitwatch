@@ -16,7 +16,7 @@
   },
   "scripts": {
     "start": "NODE_OPTIONS='--no-deprecation' PORT=3118 react-scripts start",
-    "start:e2e": "NODE_OPTIONS='--no-deprecation' PORT=3120 react-scripts start",
+    "start:e2e": "NODE_OPTIONS='--no-deprecation' PORT=${PORT:-3120} REACT_APP_SERVER_PORT=${REACT_APP_SERVER_PORT:-3119} react-scripts start",
     "build": "react-scripts build",
     "eject": "react-scripts eject"
   },

@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import testDb from "../../../server/db.test.json" with { type: 'json' };
 import findAndClick from "../lib/findAndClick.js";
+import { mockApi } from "../lib/ports.js";
 
 const expectDefaultMonitorSettings = async (page) => {
   const expected = {
@@ -24,7 +25,7 @@ export default async (page) => {
   console.log("Settings opened");
 
   // Verify default test values first
-  await expect(page.getByTestId("config-api")).toHaveValue(testDb.api);
+  await expect(page.getByTestId("config-api")).toHaveValue(mockApi);
   await expect(page.getByTestId("config-apiDelay")).toHaveValue(
     testDb.apiDelay.toString()
   );
@@ -56,7 +57,7 @@ export default async (page) => {
   await expect(page.getByTestId("config-debugLogging")).toBeChecked();
 
   // Return to test settings
-  await page.getByTestId("config-api").fill(testDb.api);
+  await page.getByTestId("config-api").fill(mockApi);
   await page.getByTestId("config-apiDelay").fill(testDb.apiDelay.toString());
   await page
     .getByTestId("config-apiParallelLimit")

@@ -203,10 +203,9 @@ export default async (page) => {
         }, key.key);
         console.log(`trigger activity update for ${key.name} address ${secondAddressIndex}`);
         // wait for the new addresses to be visible
-        await page.waitForTimeout(1000);
-        // verify number of addresses
-        const newAddressList = await page.locator(`[data-testid="${key.key}-address-list"] tr.address-row`).all();
-        expect(newAddressList.length).toBe(key.initialAddresses+1);
+        await expect(
+          page.locator(`[data-testid="${key.key}-address-list"] tr.address-row`)
+        ).toHaveCount(key.initialAddresses + 1);
 
         // Now test editing the extended key itself
         await findAndClick(page, `${key.key}-edit-button`);
@@ -250,8 +249,6 @@ export default async (page) => {
           chain_in: "0.00010000 ₿"
         }, key.key);
         console.log("Triggered activity on address 54");
-        // Wait for the new address to be derived
-        await page.waitForTimeout(1000);
         // Verify that address 55 was derived (not 105)
         const addr55 = testData.extendedKeys[key.keyId].addresses[55].address;
         await expect(page.getByTestId(`${addr55}-name`)).toBeVisible();

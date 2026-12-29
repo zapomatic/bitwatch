@@ -1,7 +1,7 @@
 import io from "socket.io-client";
 
-// in test mode, we connect to a server running on 3119, in production, it's 3117
-const SERVER_PORT = window.location.port === "3120" ? 3119 : 3117;
+// The browser tests run the server on another port
+const SERVER_PORT = process.env.REACT_APP_SERVER_PORT || 3117;
 const SERVER_HOST = window.location.hostname;
 const SERVER_PROTOCOL = window.location.protocol === "https:" ? "wss:" : "ws:";
 

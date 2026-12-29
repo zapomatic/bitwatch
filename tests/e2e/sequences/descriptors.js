@@ -187,11 +187,9 @@ export default async (page) => {
           chain_in: "0.00010000 ₿"
         }, descriptor.descriptor);
         // Wait for the new address to be derived
-        await page.waitForTimeout(1000);
-
-        let newAddressList;
-        newAddressList = await page.locator(`[data-testid="${descriptor.descriptor}-address-list"] tr.address-row`).all();
-        expect(newAddressList.length).toBe(descriptor.initialAddresses + 1);
+        await expect(
+          page.locator(`[data-testid="${descriptor.descriptor}-address-list"] tr.address-row`)
+        ).toHaveCount(descriptor.initialAddresses + 1);
 
         // Edit the first derived address
         await findAndClick(page, `${firstExpectedAddress}-edit-button`);
