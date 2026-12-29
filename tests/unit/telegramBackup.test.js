@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import TelegramBot from "node-telegram-bot-api";
+import TelegramClient from "../../server/lib/telegramClient.js";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-backup-"));
@@ -36,15 +36,15 @@ test("/backup sends the database without the bot token", async (t) => {
 
   const commands = [];
   const sent = [];
-  t.mock.method(TelegramBot.prototype, "getMe", async () => ({}));
-  t.mock.method(TelegramBot.prototype, "startPolling", async () => {});
-  t.mock.method(TelegramBot.prototype, "isPolling", () => false);
-  t.mock.method(TelegramBot.prototype, "on", () => {});
-  t.mock.method(TelegramBot.prototype, "onText", (pattern, callback) =>
+  t.mock.method(TelegramClient.prototype, "getMe", async () => ({}));
+  t.mock.method(TelegramClient.prototype, "startPolling", async () => {});
+  t.mock.method(TelegramClient.prototype, "isPolling", () => false);
+  t.mock.method(TelegramClient.prototype, "on", () => {});
+  t.mock.method(TelegramClient.prototype, "onText", (pattern, callback) =>
     commands.push({ pattern, callback })
   );
-  t.mock.method(TelegramBot.prototype, "sendMessage", async () => {});
-  t.mock.method(TelegramBot.prototype, "sendDocument", async (...args) =>
+  t.mock.method(TelegramClient.prototype, "sendMessage", async () => {});
+  t.mock.method(TelegramClient.prototype, "sendDocument", async (...args) =>
     sent.push(args)
   );
   const originalEnv = process.env.NODE_ENV;
@@ -60,7 +60,7 @@ test("/backup sends the database without the bot token", async (t) => {
   await backupCommand.callback({ chat: { id: 42 } }, ["/backup"]);
 
   assert.equal(sent.length, 1);
-  const [chatId, document, , fileOptions] = sent[0];
+  const [chatId, document, fileOptions] = sent[0];
   assert.equal(chatId, 42);
   assert.equal(fileOptions.filename, "bitwatch-backup.json");
   const content = document.toString("utf8");

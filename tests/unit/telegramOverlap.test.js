@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 // not mocked below, so it still lets pending promises run
 import { setImmediate as flush } from "node:timers/promises";
-import TelegramBot from "node-telegram-bot-api";
+import TelegramClient from "../../server/lib/telegramClient.js";
 import memory from "../../server/lib/memory.js";
 import telegram from "../../server/lib/telegram.js";
 import saveIntegrations from "../../server/io/saveIntegrations.js";
@@ -42,7 +42,7 @@ beforeEach(() => {
   handlers = {};
   sent = [];
   const fake = (name, impl) =>
-    mock.method(TelegramBot.prototype, name, impl);
+    mock.method(TelegramClient.prototype, name, impl);
   fake("getMe", () => new Promise((resolve) => connecting.push(resolve)));
   fake("startPolling", async function () {
     polling.add(this);
