@@ -149,6 +149,8 @@ const init = async (sendTestMessage = false) => {
       logger.info("Creating new Telegram bot instance");
       const newBot = new TelegramBot(memory.db.telegram.token, {
         polling: false,
+        // Undefined means api.telegram.org; tests point this at a fake.
+        baseApiUrl: process.env.TELEGRAM_API_URL,
         // A stalled send must not hold up balance checks.
         request: { timeout: 30000 },
       });
