@@ -1,10 +1,20 @@
 import memory from "../lib/memory.js";
+import mempool from "../lib/mempool.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 
-export default async ({ data }) => {
+export default async function saveConfig({ data, io }) {
   if (!data?.api || !data?.apiDelay || data?.apiParallelLimit === undefined) {
     logger.error("Missing required config fields");
     return { error: "Missing required config fields" };
+  }
+
+  const previousApi = memory.db.api;
+  const apiChanged = data.api !== previousApi;
+  if (apiChanged) {
+    const endpoint = URL.parse(data.api);
+    if (!endpoint || !["http:", "https:"].includes(endpoint.protocol)) {
+      return { error: "Invalid API Endpoint URL" };
+    }
   }
 
   logger.info(
@@ -51,11 +61,19 @@ export default async ({ data }) => {
     });
   }
 
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("Failed to save config");
+  try {
+    if (!memory.saveDb()) {
+      throw new Error("Database save failed");
+    }
+  } catch (error) {
+    memory.db.api = previousApi;
+    logger.error(`Failed to save config: ${error.message}`);
     return { error: "Failed to save config" };
   }
 
+  if (apiChanged) {
+    mempool.reconnect(io);
+  }
+
   return { success: true };
-};
+}
