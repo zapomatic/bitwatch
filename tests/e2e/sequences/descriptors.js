@@ -57,7 +57,31 @@ const addDescriptor = async (
   });
 };
 
+const failToAddDescriptor = async (page, collection) => {
+  await findAndClick(page, `${collection}-add-descriptor`);
+  const dialog = page.getByTestId("descriptor-dialog");
+  const invalid = "wpkh(xpubNotAKey/0/*)";
+  await page.fill('[data-testid="descriptor-name-input"]', "typo");
+  await page.fill('[data-testid="descriptor-input"]', invalid);
+  await findAndClick(page, "descriptor-submit-button", { allowOverlay: true });
+
+  // The dialog stays open with the error and the typed values
+  await expect(dialog.getByRole("alert")).toContainText("Invalid descriptor");
+  await expect(page.getByTestId("descriptor-name-input")).toHaveValue("typo");
+  await expect(page.getByTestId("descriptor-input")).toHaveValue(invalid);
+
+  // Reopening does not show the old error
+  await findAndClick(page, "descriptor-cancel-button", { allowOverlay: true });
+  await expect(dialog).toBeHidden();
+  await findAndClick(page, `${collection}-add-descriptor`);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await findAndClick(page, "descriptor-cancel-button", { allowOverlay: true });
+  await expect(dialog).toBeHidden();
+};
+
 export default async (page) => {
+  await failToAddDescriptor(page, "Donations");
   
     // Add descriptors (pkh, sh(wpkh), wpkh, wsh(multi), wsh(sortedmulti), wsh(multi-mixed))
     const descriptors = Object.entries(testData.descriptors).map(([id, desc]) => ({

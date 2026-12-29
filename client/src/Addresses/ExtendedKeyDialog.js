@@ -70,6 +70,11 @@ const ExtendedKeyDialog = ({
     }
   }, [extendedKey]);
 
+  // The dialog stays mounted while closed, so drop an earlier attempt's error
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
+
   const handleChange = (field, value) => {
     setFormData((prev) => {
       const newData = {

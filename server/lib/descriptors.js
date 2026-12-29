@@ -243,7 +243,14 @@ function parseDescriptorType(descriptor) {
 
 // Derive a single address from a descriptor
 export const deriveAddress = (descriptor, index) => {
-  const { wrappers, inner } = parseDescriptorType(descriptor);
+  // Wallet exports end in a checksum, which is dropped without being verified
+  const text = descriptor.trim().replace(/#.{8}$/, "");
+  if (text.includes("<") && text.includes(";")) {
+    throw new Error(
+      "Add receive and change as two descriptors: one ending in /0/* and one ending in /1/*."
+    );
+  }
+  const { wrappers, inner } = parseDescriptorType(text);
   let isMulti = wrappers.includes("multi") || wrappers.includes("sortedmulti");
   let isSorted = wrappers.includes("sortedmulti");
   let threshold = 1;
@@ -281,6 +288,9 @@ export const deriveAddress = (descriptor, index) => {
     const ms = bitcoin.payments.p2ms({ m: threshold, pubkeys: usePubs });
     if (wrappers[0] === "wsh") {
       payment = bitcoin.payments.p2wsh({ redeem: ms });
+    } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
+      const p2wsh = bitcoin.payments.p2wsh({ redeem: ms });
+      payment = bitcoin.payments.p2sh({ redeem: p2wsh });
     } else if (wrappers[0] === "sh") {
       payment = bitcoin.payments.p2sh({ redeem: ms });
     } else {
