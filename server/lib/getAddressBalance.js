@@ -56,10 +56,17 @@ const attemptCall = async (addr, testResponse) => {
             return;
           }
 
-          const json = JSON.parse(body);
-          if (!json) {
-            logger.error(`Failed to parse JSON response for ${addr}`);
+          let json;
+          try {
+            json = JSON.parse(body);
+          } catch (e) {
+            logger.error(`Failed to parse JSON response for ${addr}: ${e.message}`);
             reject({ error: true, message: "Invalid JSON response" });
+            return;
+          }
+          if (!json || typeof json.chain_stats !== "object" || !json.chain_stats) {
+            logger.error(`Response for ${addr} is missing chain_stats`);
+            reject({ error: true, message: "Invalid API response: missing chain_stats" });
             return;
           }
 
