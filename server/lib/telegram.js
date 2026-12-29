@@ -23,6 +23,12 @@ let healthCheckInterval = null;
 let reconnectionAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_BACKOFF = 5000;
+let pending = Promise.resolve();
+
+// Telegram allows one poller per token, so connects and cleanups run one at a
+// time: an overlapping connect would leave a bot that nothing can stop. A task
+// must not await serialize() itself, or it would wait on itself forever.
+const serialize = (task) => (pending = pending.catch(() => {}).then(task));
 
 // Collect every chat ID that is allowed to receive notifications: the global
 // default plus any per-collection / per-key / per-descriptor / per-address
@@ -107,7 +113,7 @@ const healthCheck = async () => {
   }
 };
 
-const init = async (sendTestMessage = false) => {
+const connect = async (sendTestMessage) => {
   await cleanup();
 
   if (!memory.db.telegram?.token || !memory.db.telegram?.chatId) {
@@ -319,6 +325,9 @@ const init = async (sendTestMessage = false) => {
   }
 };
 
+const init = (sendTestMessage = false) =>
+  serialize(() => connect(sendTestMessage));
+
 const sendMessage = async (message, chatId) => {
   const targetChatId = chatId || memory.db.telegram?.chatId;
   if (!bot || !isConnected || !targetChatId) {
@@ -391,5 +400,5 @@ export default {
   init,
   sendMessage,
   notifyBalanceChange,
-  cleanup,
+  cleanup: () => serialize(cleanup),
 };
