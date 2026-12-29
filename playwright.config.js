@@ -18,11 +18,12 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command:
-        "mv server/data/db.json server/data/db.backup 2>/dev/null || true && NODE_ENV=test PORT=3119 node server/index.js",
+      command: "node tests/e2e/start-server.js",
+      env: { NODE_ENV: "test", PORT: "3119" },
       port: 3119,
       timeout: 60000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
       stdout: "pipe",
       stderr: "pipe",
     },
