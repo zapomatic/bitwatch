@@ -18,6 +18,16 @@ test.describe("Bitwatch", () => {
   // we don't need to load the page fresh, we want to navigate around it like a real user
   // otherwise we might be masking issues that happen when we move around the app
   test("Bitwatch full test suite", async ({ page }) => {
+    // Everything the app logs, with object arguments expanded
+    const logged = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") return;
+      logged.push(
+        Promise.all(
+          message.args().map((arg) => arg.jsonValue().catch(() => ""))
+        ).then((values) => JSON.stringify(values))
+      );
+    });
     await loadApp(page);
     await configurationPage(page);
     await integrationsPage(page);
@@ -252,6 +262,19 @@ test.describe("Bitwatch", () => {
     await expect(page.getByText(/Delete collection ".*" and all its addresses\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
-    
+
+    // No keys, addresses or integration settings in the browser console
+    const output = (await Promise.all(logged)).join("\n");
+    expect(output).toContain("Connecting to WebSocket"); // capture works
+    const secrets = [
+      "ABCdefGHIjklMNOpqrsTUVwxyz",
+      "test-chat-id",
+      testData.plain.zapomatic,
+      ...Object.values(testData.extendedKeys).map((k) => k.key),
+    ];
+    for (const secret of secrets) {
+      expect(secret).toBeTruthy();
+      expect(output).not.toContain(secret);
+    }
   });
 });
