@@ -70,8 +70,12 @@ const ExtendedKeyDialog = ({
     }
   }, [extendedKey]);
 
+  // The dialog stays mounted while closed, so drop an earlier attempt's error
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
+
   const handleChange = (field, value) => {
-    console.log(`handleChange called for ${field} with value:`, value);
     setFormData((prev) => {
       const newData = {
         ...prev,
@@ -86,27 +90,22 @@ const ExtendedKeyDialog = ({
         newData.derivationPath = "m/0";
       }
 
-      console.log("New form data:", newData);
       return newData;
     });
     setError("");
   };
 
   const handleSubmit = async () => {
-    console.log("Form data at submit:", formData);
     // Ensure all required fields are present
     if (!formData.name || !formData.key || !formData.derivationPath) {
-      console.log("Missing fields:", {
-        name: formData.name,
-        key: formData.key,
-        derivationPath: formData.derivationPath,
-      });
       setError("Name, key, and derivation path are required");
       return;
     }
 
-    console.log("Submitting extended key with data:", formData);
-    const result = await onSave(collectionName, formData);
+    const result = await onSave(
+      collectionName,
+      extendedKey ? { ...formData, originalName: extendedKey.name } : formData
+    );
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -177,18 +176,14 @@ const ExtendedKeyDialog = ({
                 options={DERIVATION_PATH_OPTIONS}
                 value={formData.derivationPath}
                 onChange={(event, newValue) => {
-                  console.log("Autocomplete onChange event:", event);
-                  console.log("Autocomplete onChange newValue:", newValue);
                   // Handle both string input and option selection
                   const path =
                     typeof newValue === "string"
                       ? newValue
                       : newValue?.path || "";
-                  console.log("Setting path to:", path);
                   handleChange("derivationPath", path);
                 }}
                 onInputChange={(event, newInputValue) => {
-                  console.log("Autocomplete onInputChange:", newInputValue);
                   handleChange("derivationPath", newInputValue);
                 }}
                 freeSolo

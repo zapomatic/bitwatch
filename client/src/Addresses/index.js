@@ -18,16 +18,23 @@ import {
 } from "@mui/material";
 import Title from "../Title.js";
 import socketIO from "../io";
-import AddIcon from "@mui/icons-material/Add";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Add as AddIcon,
+  Refresh as RefreshIcon,
+  FileDownload as FileDownloadIcon,
+  FileUpload as FileUploadIcon,
+} from "../components/icons.js";
 import "../theme.css";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
-import FileUploadIcon from "@mui/icons-material/FileUpload";
 import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";
 import { calculateCollectionTotals } from "../utils/collection.js";
-import { defaultMonitorSettings } from "../config";
+import { defaultMonitorSettings, getExplorerUrl } from "../config";
+import {
+  getStoredExpandedState,
+  setStoredExpandedState,
+  removeStoredExpandedState,
+} from "../utils/expandedState";
 
 const STORAGE_KEY = "bitwatch_display_unit";
 
@@ -40,8 +47,7 @@ const getStoredDisplayUnit = () => {
 
 export default function Addresses() {
   const [collections, setCollections] = useState({});
-  const [apiEndpoint, setApiEndpoint] = useState(null);
-  const [mempoolUI, setMempoolUI] = useState(null);
+  const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
   const [justCreatedCollection, setJustCreatedCollection] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({
@@ -131,18 +137,10 @@ export default function Addresses() {
         setLoading(false);
       }
 
-      // Update API endpoint if provided
+      // Only requestState sends the endpoint settings; a blank Mempool UI may
+      // be omitted entirely
       if (updatedState?.api) {
-        setApiEndpoint(updatedState.api);
-      }
-      
-      // Update Mempool UI URL if provided, or use window.location for local
-      if (updatedState?.mempoolUI !== undefined) {
-        const mempoolURL = updatedState.mempoolUI || 
-          (updatedState.api?.includes('10.21.21.26') ? 
-            `http://${window.location.hostname}:3006` : 
-            'https://mempool.space');
-        setMempoolUI(mempoolURL);
+        setExplorerUrl(getExplorerUrl(updatedState, window.location.hostname));
       }
 
       // Update monitor settings if provided
@@ -158,7 +156,6 @@ export default function Addresses() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         console.log("Page became visible, requesting state update...");
-        setLoading(true);
         socketIO.emit("requestState");
       }
     };
@@ -205,48 +202,38 @@ export default function Addresses() {
     );
   };
 
+  // Resolves with the server response so the dialog can stay open on error
   const handleAddAddress = (
     collectionName,
     name,
     address,
     monitor,
     trackWebsocket,
-    setNewAddress,
     notify
-  ) => {
-    console.log("addAddress", {
-      collectionName,
-      name,
-      address,
-      monitor,
-      trackWebsocket,
-    });
-    socketIO.emit(
-      "addAddress",
-      {
-        collectionName,
-        name,
-        address,
-        monitor,
-        trackWebsocket,
-        notify,
-      },
-      (response) => {
-        console.log("add", response);
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else if (response.status === "ok" && response.record) {
-          // The address was added successfully and is in a loading state
-          // The UI will update automatically when the updateState event is received
-          setNewAddress(null);
+  ) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "addAddress",
+        {
+          collectionName,
+          name,
+          address,
+          monitor,
+          trackWebsocket,
+          notify,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address added successfully",
+              severity: "success",
+            });
+          }
+          resolve(response);
         }
-      }
-    );
-  };
+      );
+    });
 
   const saveExpected = useCallback((row) => {
     const updatedRow = {
@@ -370,6 +357,10 @@ export default function Addresses() {
             severity: "error",
           });
         } else if (response.success) {
+          // Only a collection delete names nothing inside the collection
+          if (!address && !extendedKeyName && !descriptorName) {
+            removeStoredExpandedState(collectionName);
+          }
           setNotification({
             open: true,
             message: "Successfully deleted",
@@ -389,8 +380,16 @@ export default function Addresses() {
   }, [deleteDialog]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
+    // Copy before emitting: the server pushes the renamed collection ahead of
+    // its reply, and the new row reads this state as it mounts. Never touch the
+    // entry of a collection that already uses the new name.
+    const expanded = getStoredExpandedState(oldName);
+    const copied = !collections[newName] && typeof expanded === "boolean";
+    if (copied) setStoredExpandedState(newName, expanded);
+
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
       if (response.error) {
+        if (copied) removeStoredExpandedState(newName);
         setNotification({
           open: true,
           message: response.error,
@@ -402,9 +401,10 @@ export default function Addresses() {
           message: "Collection renamed successfully",
           severity: "success",
         });
+        removeStoredExpandedState(oldName);
       }
     });
-  }, []);
+  }, [collections]);
 
   const handleSetCollectionNotify = useCallback((collectionName, chatId) => {
     socketIO.emit(
@@ -600,141 +600,65 @@ export default function Addresses() {
     });
   };
 
-  const handleSaveAddress = (updatedAddress) => {
-    socketIO.emit(
-      "editAddress",
-      {
-        collectionName: editDialog.collectionName,
-        address: editDialog.address.address,
-        name: updatedAddress.name,
-        monitor: updatedAddress.monitor,
-        trackWebsocket: updatedAddress.trackWebsocket,
-        notify: updatedAddress.notify,
-        parentKey: editDialog.address.parentKey,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Address updated successfully",
-            severity: "success",
-          });
-          // Wait for notification to be shown before closing dialog
-          setTimeout(() => {
-            setEditDialog({ open: false, collectionName: null, address: null });
-          }, 100);
+  // Resolves with the server response so the dialog can stay open on error
+  const handleSaveAddress = (updatedAddress) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "editAddress",
+        {
+          collectionName: editDialog.collectionName,
+          address: editDialog.address.address,
+          name: updatedAddress.name,
+          monitor: updatedAddress.monitor,
+          trackWebsocket: updatedAddress.trackWebsocket,
+          notify: updatedAddress.notify,
+          parentKey: editDialog.address.parentKey,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address updated successfully",
+              severity: "success",
+            });
+          }
+          resolve(response);
         }
-      }
-    );
-  };
+      );
+    });
 
-  const handleAddExtendedKey = (collectionName, data) => {
-    console.log("handleAddExtendedKey", { collectionName, data });
-    socketIO.emit(
-      "addExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
+  // Resolves with the server response so the dialog can stay open and show the
+  // error itself
+  const saveFromDialog = (event, successMessage) => (collectionName, data) =>
+    new Promise((resolve) => {
+      socketIO.emit(event, { collectionName, ...data }, (response) => {
+        if (!response.error) {
           setNotification({
             open: true,
-            message: `Error adding extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key added successfully",
+            message: successMessage,
             severity: "success",
           });
         }
-      }
-    );
-  };
+        resolve(response);
+      });
+    });
 
-  const handleAddDescriptor = (collectionName, data) => {
-    socketIO.emit(
-      "addDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error adding descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor added successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditDescriptor = (collectionName, data) => {
-    console.log("handleEditDescriptor", { collectionName, data });
-    socketIO.emit(
-      "editDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditExtendedKey = (collectionName, data) => {
-    socketIO.emit(
-      "editExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
+  const handleAddExtendedKey = saveFromDialog(
+    "addExtendedKey",
+    "Extended key added successfully"
+  );
+  const handleAddDescriptor = saveFromDialog(
+    "addDescriptor",
+    "Descriptor added successfully"
+  );
+  const handleEditDescriptor = saveFromDialog(
+    "editDescriptor",
+    "Descriptor updated successfully"
+  );
+  const handleEditExtendedKey = saveFromDialog(
+    "editExtendedKey",
+    "Extended key updated successfully"
+  );
 
   const handleToggleDisplayUnit = () => {
     const newDisplayBtc = !displayBtc;
@@ -788,7 +712,9 @@ export default function Addresses() {
           <Toolbar
             sx={{
               flexDirection: "row",
+              flexWrap: "wrap",
               gap: 2,
+              rowGap: 1,
               alignItems: "center",
               maxWidth: "1200px",
               margin: "0 auto",
@@ -807,7 +733,15 @@ export default function Addresses() {
             >
               Watch List
             </Typography>
-            <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 2,
+                rowGap: 1,
+                alignItems: "center",
+              }}
+            >
               <Button
                 className="crystal-button"
                 onClick={handleExport}
@@ -1096,7 +1030,7 @@ export default function Addresses() {
                   displayBtc={displayBtc}
                   setNotification={setNotification}
                   autoShowAddForm={justCreatedCollection === name}
-                  apiEndpoint={mempoolUI || apiEndpoint}
+                  apiEndpoint={explorerUrl}
                 />
               ))}
             </TableBody>

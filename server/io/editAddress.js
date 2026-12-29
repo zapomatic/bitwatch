@@ -24,16 +24,6 @@ function updateAddressInParent(
     monitor,
     notify: notify?.chatId ? { chatId: notify.chatId } : undefined,
   };
-  if (oldAddress.trackWebsocket !== trackWebsocket) {
-    logger.info(
-      `Updating tracking for ${address}, trackWebsocket changed from ${oldAddress.trackWebsocket} to ${trackWebsocket}`
-    );
-    if (trackWebsocket) {
-      mempool.trackAddress(address);
-    } else {
-      mempool.untrackAddress(address);
-    }
-  }
   return true;
 }
 
@@ -194,6 +184,8 @@ export default async ({ data, io }) => {
     logger.error("Failed to save address changes");
     return { error: "Failed to save address changes" };
   }
+
+  mempool.updateTrackedAddresses();
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

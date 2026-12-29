@@ -28,10 +28,8 @@ function Integrations() {
   };
 
   const saveConfig = useCallback(() => {
-    console.log("Saving config:", config);
     setSaving(true);
     socketIO.emit("saveIntegrations", config, (response) => {
-      console.log("Save response received:", response);
       if (!response) {
         console.error("No response received from saveIntegrations");
         return;
@@ -39,9 +37,13 @@ function Integrations() {
       setNotification({
         open: true,
         message: response.success
-          ? "Integrations saved successfully!"
-          : "Failed to create telegram bot. Check credentials and try again.",
-        severity: response.success ? "success" : "error",
+          ? response.warning || "Integrations saved successfully!"
+          : response.error || "Failed to save integrations.",
+        severity: !response.success
+          ? "error"
+          : response.warning
+          ? "warning"
+          : "success",
       });
       setSaving(false);
     });
@@ -71,6 +73,12 @@ function Integrations() {
             <div
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
+              <Typography component="ol" variant="body2" sx={{ m: 0, pl: 3 }}>
+                <li>Create a bot with @BotFather and paste its token below.</li>
+                <li>Open your new bot and press Start.</li>
+                <li>Get your chat ID from @userinfobot, paste it, and save.</li>
+              </Typography>
+
               <div>
                 <Typography
                   component="label"
@@ -168,10 +176,20 @@ function Integrations() {
                     handleChange("telegram", "linkTarget", e.target.value)
                   }
                 >
-                  <option value="api">Configured mempool instance</option>
+                  <option value="api">API Endpoint from Settings</option>
                   <option value="public">Public mempool.space</option>
                   <option value="none">No link (plain text)</option>
                 </select>
+                {(config.telegram?.linkTarget || "api") === "api" && (
+                  <Typography
+                    component="p"
+                    variant="caption"
+                    color="text.secondary"
+                  >
+                    On Umbrel this link won&apos;t open from your phone. Choose No
+                    link to keep addresses private, or Public mempool.space.
+                  </Typography>
+                )}
               </div>
 
               <FormControlLabel

@@ -1,4 +1,4 @@
-import { test, expect } from "./test-environment.js";
+import { test, expect } from "@playwright/test";
 
 // Browsers send no change event when the same file is picked twice, but
 // setInputFiles always does, so the cleared input value is what we assert.

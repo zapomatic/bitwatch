@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npm i -g nodemon concurrently && npm i && cd client && npm i",
+    "setup": "npm i && cd client && npm i",
     "test": "eslint . --max-warnings=0 && npm run test:unit && npm run test:e2e",
     "test:generate": "node scripts/generate-test-data.js",
     "test:unit": "node --test tests/unit/*.test.js",
@@ -15,16 +15,15 @@
     "test:e2e:debug": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --debug",
     "test:e2e:ui": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --ui",
     "test:e2e:codegen": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js codegen http://localhost:3119",
-    "dev:server": "nodemon --config nodemon.json server/index.js",
+    "dev:server": "node --watch server/index.js",
     "dev:client": "cd client && npm start",
-    "dev": "rm server/data/db.json 2>/dev/null && concurrently \"DEBUG=1 npm run dev:server\" \"npm run dev:client\"",
+    "dev": "trap 'kill 0' EXIT; DEBUG=1 npm run dev:server & npm run dev:client & wait",
     "start": "node server/index.js"
   },
   "author": "zap-o-matic",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@mempool/mempool.js": "^3.0.0",
-    "async": "^3.2.6",
     "bip32": "^4.0.0",
     "bitcoinjs-lib": "^6.1.7",
     "bs58check": "^4.0.0",
@@ -42,8 +41,6 @@
     "@babel/preset-react": "^7.27.1",
     "@eslint/js": "^9.26.0",
     "@playwright/test": "^1.66.1",
-    "@typescript-eslint/eslint-plugin": "^8.32.0",
-    "@typescript-eslint/parser": "^8.32.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "ws": "^8.18.2"

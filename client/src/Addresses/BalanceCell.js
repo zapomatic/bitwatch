@@ -1,15 +1,19 @@
 import React from "react";
 import { Box, Typography, Tooltip } from "@mui/material";
-import CheckIcon from "@mui/icons-material/Check";
-import WarningIcon from "@mui/icons-material/Warning";
-import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Check as CheckIcon,
+  Warning as WarningIcon,
+  NotificationsActive as NotificationsActiveIcon,
+  CheckCircle as CheckCircleIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import { formatSatoshis } from "../utils/format";
 
 const BalanceCell = ({
+  changed,
   displayBtc,
   error,
+  errorMessage,
   expect,
   label,
   monitor,
@@ -57,11 +61,11 @@ const BalanceCell = ({
       );
     }
 
-    // Collection row - show verification status
-    return value === expect ? (
-      <CheckIcon className="crystal-text-success" sx={{ fontSize: "1rem" }} />
-    ) : (
+    // Summary row - show verification status
+    return changed ? (
       <WarningIcon className="crystal-text-warning" sx={{ fontSize: "1rem" }} />
+    ) : (
+      <CheckIcon className="crystal-text-success" sx={{ fontSize: "1rem" }} />
     );
   };
 
@@ -121,7 +125,13 @@ const BalanceCell = ({
           )}
         </Typography>
         {error && (
-          <Tooltip title="Failed to fetch balance">
+          <Tooltip
+            title={
+              errorMessage
+                ? `Failed to fetch balance: ${errorMessage}`
+                : "Failed to fetch balance"
+            }
+          >
             <WarningIcon
               className="crystal-text-warning"
               sx={{ fontSize: "1rem" }}
