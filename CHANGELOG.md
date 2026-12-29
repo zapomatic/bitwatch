@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Databases from v1.4.5 and earlier no longer poll the API about 1,000 times a second. Bitwatch now uses the default 5000 ms API delay for them, and the Configuration page rejects a blank, zero or non-numeric API delay or parallel request limit with an error instead of saving it.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
 - Stopping or restarting the container, or pressing Ctrl-C, now shuts the server down at once instead of waiting for the stop timeout.
 - Telegram `/address`, `/accept` and `/refresh` now prefer an exact path, address or name, so `cold` can be selected when `cold 2` also exists.
