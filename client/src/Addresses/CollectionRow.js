@@ -36,23 +36,10 @@ import DescriptorDialog from "./DescriptorDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
 import AddressTable from "./AddressTable";
-
-const STORAGE_KEY = "bitwatch_expanded_collections";
-
-const getStoredExpandedState = (collectionName) => {
-  if (typeof window === "undefined") return null;
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  const expandedCollections = stored ? JSON.parse(stored) : {};
-  return expandedCollections[collectionName];
-};
-
-const setStoredExpandedState = (collectionName, isExpanded) => {
-  if (typeof window === "undefined") return;
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  const expandedCollections = stored ? JSON.parse(stored) : {};
-  expandedCollections[collectionName] = isExpanded;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(expandedCollections));
-};
+import {
+  getStoredExpandedState,
+  setStoredExpandedState,
+} from "../utils/expandedState";
 
 const CollectionRow = ({
   collection,
@@ -86,19 +73,6 @@ const CollectionRow = ({
     collection.notify?.chatId || ""
   );
 
-  // Update expanded state when collection name changes
-  useEffect(() => {
-    if (collection.name !== newName) {
-      const oldExpandedState = getStoredExpandedState(collection.name);
-      // Only migrate a real saved preference (true/false); skip when there is
-      // none so we don't pollute the renamed collection with an empty value.
-      if (oldExpandedState !== null && oldExpandedState !== undefined) {
-        setStoredExpandedState(newName, oldExpandedState);
-        setStoredExpandedState(collection.name, null); // Clear old state
-      }
-    }
-  }, [collection.name, newName]);
-
   useEffect(() => {
     const hasContent =
       collection.addresses?.length > 0 ||
@@ -108,10 +82,9 @@ const CollectionRow = ({
     if (hasContent) {
       const storedState = getStoredExpandedState(collection.name);
       // Auto-expand only when the user has no saved preference for this
-      // collection. getStoredExpandedState returns undefined for a collection
-      // that was never toggled and null after a rename clears the old key, so
-      // treat both as "no preference" — otherwise a freshly added address
-      // stays hidden under a collapsed row.
+      // collection. It is undefined for a collection that was never toggled
+      // (older clients could also leave null), so treat both as "no
+      // preference" or a freshly added address stays hidden.
       if (storedState === null || storedState === undefined) {
         setIsExpanded(true);
       }

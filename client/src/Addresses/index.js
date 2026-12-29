@@ -30,6 +30,11 @@ import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";
 import { calculateCollectionTotals } from "../utils/collection.js";
 import { defaultMonitorSettings } from "../config";
+import {
+  getStoredExpandedState,
+  setStoredExpandedState,
+  removeStoredExpandedState,
+} from "../utils/expandedState";
 
 const STORAGE_KEY = "bitwatch_display_unit";
 
@@ -216,13 +221,6 @@ export default function Addresses() {
     setNewAddress,
     notify
   ) => {
-    console.log("addAddress", {
-      collectionName,
-      name,
-      address,
-      monitor,
-      trackWebsocket,
-    });
     socketIO.emit(
       "addAddress",
       {
@@ -234,7 +232,6 @@ export default function Addresses() {
         notify,
       },
       (response) => {
-        console.log("add", response);
         if (response.error) {
           setNotification({
             open: true,
@@ -372,6 +369,10 @@ export default function Addresses() {
             severity: "error",
           });
         } else if (response.success) {
+          // Only a collection delete names nothing inside the collection
+          if (!address && !extendedKeyName && !descriptorName) {
+            removeStoredExpandedState(collectionName);
+          }
           setNotification({
             open: true,
             message: "Successfully deleted",
@@ -391,8 +392,16 @@ export default function Addresses() {
   }, [deleteDialog]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
+    // Copy before emitting: the server pushes the renamed collection ahead of
+    // its reply, and the new row reads this state as it mounts. Never touch the
+    // entry of a collection that already uses the new name.
+    const expanded = getStoredExpandedState(oldName);
+    const copied = !collections[newName] && typeof expanded === "boolean";
+    if (copied) setStoredExpandedState(newName, expanded);
+
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
       if (response.error) {
+        if (copied) removeStoredExpandedState(newName);
         setNotification({
           open: true,
           message: response.error,
@@ -404,9 +413,10 @@ export default function Addresses() {
           message: "Collection renamed successfully",
           severity: "success",
         });
+        removeStoredExpandedState(oldName);
       }
     });
-  }, []);
+  }, [collections]);
 
   const handleSetCollectionNotify = useCallback((collectionName, chatId) => {
     socketIO.emit(
@@ -625,7 +635,6 @@ export default function Addresses() {
   };
 
   const handleAddExtendedKey = (collectionName, data) => {
-    console.log("handleAddExtendedKey", { collectionName, data });
     socketIO.emit(
       "addExtendedKey",
       {
@@ -676,7 +685,6 @@ export default function Addresses() {
   };
 
   const handleEditDescriptor = (collectionName, data) => {
-    console.log("handleEditDescriptor", { collectionName, data });
     socketIO.emit(
       "editDescriptor",
       {
