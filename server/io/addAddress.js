@@ -2,8 +2,25 @@ import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
+import * as bitcoin from "bitcoinjs-lib";
+import * as ecc from "tiny-secp256k1";
+
+// Initialise ECC so Taproot (bc1p...) addresses can be decoded
+bitcoin.initEccLib(ecc);
+
+// Checks the checksum and encoding by building the output script
+// (default network is mainnet, which is the only network Bitwatch watches)
+const isValidBitcoinAddress = (address) => {
+  try {
+    bitcoin.address.toOutputScript(address);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export default async ({ data, io }) => {
+  const address = typeof data.address === "string" ? data.address.trim() : "";
   const monitor = data.monitor || memory.db.monitor;
   logger.info(
     `Adding address ${data.collectionName}/${data.name}, ${
@@ -12,6 +29,11 @@ export default async ({ data, io }) => {
       data.trackWebsocket ? "trackWebsocket" : "no trackWebsocket"
     }`
   );
+
+  if (!isValidBitcoinAddress(address)) {
+    logger.error("addAddress: Not a valid Bitcoin address");
+    return { error: "Not a valid Bitcoin address" };
+  }
 
   if (!memory.db.collections[data.collectionName]) {
     memory.db.collections[data.collectionName] = {
@@ -27,14 +49,14 @@ export default async ({ data, io }) => {
   }
 
   // Check if address already exists
-  if (collection.addresses.some((addr) => addr.address === data.address)) {
+  if (collection.addresses.some((addr) => addr.address === address)) {
     logger.error("addAddress:Address already exists in this collection");
     return { error: "Address already exists in this collection" };
   }
 
   // Add the new address
   collection.addresses.push({
-    address: data.address,
+    address,
     name: data.name,
     expect: {
       chain_in: data.expect?.chain_in || 0,
@@ -52,7 +74,7 @@ export default async ({ data, io }) => {
 
   enqueue({
     collectionName: data.collectionName,
-    address: data.address,
+    address,
   });
 
   const saveResult = memory.saveDb();

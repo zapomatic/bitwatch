@@ -9,6 +9,7 @@ import {
   Refresh as RefreshIcon,
 } from "../components/icons.js";
 import BalanceCell from "./BalanceCell";
+import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 const AddressCell = ({ address, apiEndpoint }) => {
@@ -176,11 +177,8 @@ const AddressRow = ({
 
   // Helper to check if any balance has changed
   const hasBalanceChanges =
-    address.actual &&
-    (address.actual.chain_in !== address.expect.chain_in ||
-      address.actual.chain_out !== address.expect.chain_out ||
-      address.actual.mempool_in !== address.expect.mempool_in ||
-      address.actual.mempool_out !== address.expect.mempool_out);
+    hasUnacceptedChange(address, "chain") ||
+    hasUnacceptedChange(address, "mempool");
 
   const testId = address.address;
 

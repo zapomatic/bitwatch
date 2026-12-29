@@ -210,6 +210,7 @@ test.describe("Bitwatch", () => {
     // Verify new address dialog defaults
     await findAndClick(page, "Donations-add-address");
     await expect(page.locator('[data-testid="address-dialog"]')).toBeVisible();
+    await expect(page.locator('[data-testid="address-input"]')).toBeEnabled();
     
     // Check monitor settings in dialog
     await expect(page.locator('[data-testid="address-monitor-chain-in"] .MuiSelect-select')).toHaveText('Auto Accept');
@@ -220,6 +221,14 @@ test.describe("Bitwatch", () => {
     // Close dialog
     await findAndClick(page, "address-dialog-cancel", { allowOverlay: true });
     console.log("New address dialog defaults verified");
+
+    // Editing an address keeps its identifier read-only and explains how to change it
+    await findAndClick(page, `${testData.plain.zapomatic}-edit-button`);
+    await expect(page.locator('[data-testid="address-dialog"]')).toBeVisible();
+    await expect(page.locator('[data-testid="address-input"]')).toBeDisabled();
+    await expect(page.getByText("To change the address, delete and re-add it.")).toBeVisible();
+    await findAndClick(page, "address-dialog-cancel", { allowOverlay: true });
+    console.log("Edit address dialog verified");
 
     // Now that we've verified all monitor settings, we can delete everything in a structured way
     console.log("Starting deletion sequence...");

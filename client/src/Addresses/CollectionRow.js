@@ -247,6 +247,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
+              changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -258,6 +259,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
+              changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -356,7 +358,7 @@ const CollectionRow = ({
                     <TableBody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
                         <ExtendedKeyRow
-                          key={extendedKey.key}
+                          key={extendedKey.name}
                           extendedKey={extendedKey}
                           onEdit={() => handleEditExtendedKey(extendedKey)}
                           onDelete={onDelete}
@@ -419,7 +421,6 @@ const CollectionRow = ({
             data.address,
             data.monitor,
             data.trackWebsocket,
-            () => setAddressDialogOpen(false),
             data.notify
           )
         }

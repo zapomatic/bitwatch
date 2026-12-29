@@ -10,6 +10,7 @@ import {
 import { formatSatoshis } from "../utils/format";
 
 const BalanceCell = ({
+  changed,
   displayBtc,
   error,
   errorMessage,
@@ -60,11 +61,11 @@ const BalanceCell = ({
       );
     }
 
-    // Collection row - show verification status
-    return value === expect ? (
-      <CheckIcon className="crystal-text-success" sx={{ fontSize: "1rem" }} />
-    ) : (
+    // Summary row - show verification status
+    return changed ? (
       <WarningIcon className="crystal-text-warning" sx={{ fontSize: "1rem" }} />
+    ) : (
+      <CheckIcon className="crystal-text-success" sx={{ fontSize: "1rem" }} />
     );
   };
 
