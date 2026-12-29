@@ -32,7 +32,7 @@ test("no reply at all settles with a timeout error", async () => {
       // Accept the request and never respond.
     },
     async () => {
-      const r = await getAddressBalance("addr", null, undefined, "test", {
+      const r = await getAddressBalance("addr", null, undefined, {
         timeoutMs: 150,
       });
       assert.equal(r.error, true);
@@ -50,7 +50,7 @@ test("reply stalled mid-body settles with a timeout error", async () => {
       // Never send the rest of the body or end the response.
     },
     async () => {
-      const r = await getAddressBalance("addr", null, undefined, "test", {
+      const r = await getAddressBalance("addr", null, undefined, {
         timeoutMs: 150,
       });
       assert.equal(r.error, true);
@@ -68,7 +68,7 @@ test("timeout settles exactly once with no unhandled rejection", async () => {
     await withServer(
       () => {},
       async () => {
-        const r = await getAddressBalance("addr", null, undefined, "test", {
+        const r = await getAddressBalance("addr", null, undefined, {
           timeoutMs: 100,
         });
         assert.equal(r.error, true);

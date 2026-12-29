@@ -126,7 +126,6 @@ export default async (
   addr,
   onRateLimit,
   testResponse,
-  _caller,
   { timeoutMs = REQUEST_TIMEOUT_MS } = {}
 ) => {
   let retryCount = 0;
