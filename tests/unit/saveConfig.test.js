@@ -75,3 +75,27 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
   assert.deepEqual(original.tracked, ["existing-address"]);
   assert.equal(original.server.clients.size, 0);
 });
+
+test("saveConfig accepts only http and https API endpoints", async (t) => {
+  t.mock.method(memory, "saveDb", () => true);
+  t.mock.method(mempool, "init", async () => {});
+  const io = new EventEmitter();
+  const save = (api) => saveConfig({ io, data: { api, apiDelay: 100, apiParallelLimit: 1 } });
+
+  for (const api of ["10.21.21.26:3006", "localhost:3006", "mempool.space", "ftp://mempool.space"]) {
+    // Rejected whether it is new or already stored from an earlier version
+    for (const stored of ["https://mempool.space", api]) {
+      memory.db = { api: stored, apiDelay: 5, collections: {} };
+      assert.deepEqual(await save(api), {
+        error: "API endpoint must start with http:// or https://",
+      });
+      assert.deepEqual(memory.db, { api: stored, apiDelay: 5, collections: {} });
+    }
+  }
+
+  for (const api of ["http://10.21.21.26:3006", "https://mempool.space"]) {
+    memory.db = { collections: {} };
+    assert.deepEqual(await save(api), { success: true });
+    assert.equal(memory.db.api, api);
+  }
+});
