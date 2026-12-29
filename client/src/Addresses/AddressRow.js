@@ -81,7 +81,10 @@ const AddressRow = ({
     });
     // Get test response from window context if it exists
     let testResponse = undefined;
-    if (window.__TEST_RESPONSE__) {
+    if (window.__TEST_RESPONSES__?.[address.address]) {
+      testResponse = window.__TEST_RESPONSES__[address.address];
+      delete window.__TEST_RESPONSES__[address.address];
+    } else if (window.__TEST_RESPONSE__) {
       testResponse = window.__TEST_RESPONSE__;
       window.__TEST_RESPONSE_USED__ = true;
       window.__TEST_RESPONSE__ = undefined;

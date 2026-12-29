@@ -10,6 +10,7 @@ import mempoolWebsocket from "./sequences/mempoolWebsocket.js";
 import extendedKeys from "./sequences/extendedKeys.js";
 import settings from "./lib/settings.js";
 import descriptors from "./sequences/descriptors.js";
+import collectionRefresh from "./sequences/collectionRefresh.js";
 import ensureCollapsed from "./lib/ensureCollapsed.js";
 import ensureExpanded from "./lib/ensureExpanded.js";
 test.describe("Bitwatch", () => {
@@ -22,6 +23,7 @@ test.describe("Bitwatch", () => {
     await integrationsPage(page);
     await manageCollections(page);
     await singleAddress(page);
+    await collectionRefresh(page);
     await mempoolWebsocket(page);
     await extendedKeys(page);
     await descriptors(page);
