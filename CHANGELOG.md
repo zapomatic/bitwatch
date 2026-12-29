@@ -3,6 +3,12 @@
 ## Unreleased
 
 - On phone-width screens the Watch List toolbar now wraps, so New Collection and the BTC/sats toggle can be reached.
+- Collection, extended key and descriptor rows now show a warning while any of their addresses has a change to accept, including when equal amounts were received and sent. Before, those cancelled out and the row showed a green check.
+- Adding an address now rejects text that is not a valid Bitcoin address, such as a mistyped character, so it is never saved as a watched address. Leading and trailing spaces are ignored. Telegram `/addaddress` uses the same check.
+- Adding the same extended key with a second derivation path (for example `m/0` for receive and `m/1` for change) now creates a second entry instead of replacing the first and its addresses. Adding a name that is already used, or the same key and path twice, now returns an error. If you lost a branch this way, add it again.
+- Telegram now sends each pending balance change once, even after a reconnect or restart, and alerts again when a balance returns to an earlier value. A failed send is retried at the next check. Pending changes are sent once more after upgrading.
+- The address dialog stays open with your entries when Bitwatch rejects an address, such as a duplicate, and shows the reason. Saving with a missing name or address now says what is required, and a successful add shows a confirmation.
+- Descriptors with a hardened step after the xpub, such as `wpkh(xpub/0'/*)`, are now rejected with a message showing where the hardened path belongs. Before, they silently watched a different set of addresses.
 - Telegram setup now says to press Start on your bot before saving, shows why a save failed instead of always blaming the credentials, and says when Telegram is still off because the token or chat ID is missing.
 - Nested SegWit multisig descriptors (`sh(wsh(multi(...)))` and `sh(wsh(sortedmulti(...)))`) now derive the correct addresses. Earlier versions watched addresses that are not part of your wallet, without any error. Delete and re-add any such descriptor, because saved addresses are not updated automatically.
 - A mistyped or truncated extended key no longer stops the server. Adding or editing a key now shows the error, and monitoring keeps running.

@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, afterEach, beforeEach, mock, test } from "node:test";
+import TelegramBot from "node-telegram-bot-api";
+
+// Point the database at a scratch directory before memory.js loads it.
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-alerts-"));
+process.env.DATA_DIR = dataDir;
+
+const { default: memory } = await import("../../server/lib/memory.js");
+const { default: telegram } = await import("../../server/lib/telegram.js");
+const { default: handleBalanceUpdate } = await import(
+  "../../server/lib/handleBalanceUpdate.js"
+);
+const { default: saveExpected } = await import(
+  "../../server/io/saveExpected.js"
+);
+
+const nodeEnv = process.env.NODE_ENV;
+const address = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const zero = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+const record = () => ({ address, name: "Vault", expect: { ...zero } });
+let alerts;
+let send;
+let requestOptions;
+
+const check = (actual, location = {}) =>
+  handleBalanceUpdate({
+    address,
+    balance: { actual: { ...zero, ...actual } },
+    collectionName: "Cold",
+    ...location,
+  });
+
+const accept = (actual) =>
+  saveExpected({
+    data: { collectionName: "Cold", address, actual: { ...zero, ...actual } },
+    io: { emit() {} },
+  });
+
+beforeEach(async () => {
+  delete process.env.NODE_ENV;
+  memory.db = {
+    telegram: { token: "123:fake", chatId: "1" },
+    monitor: {},
+    collections: { Cold: { addresses: [record()] } },
+  };
+  alerts = [];
+  send = async (_chatId, message) => alerts.push(message);
+  mock.method(TelegramBot.prototype, "getMe", async function () {
+    requestOptions = this.options.request;
+    return {};
+  });
+  mock.method(TelegramBot.prototype, "startPolling", async () => {});
+  mock.method(TelegramBot.prototype, "isPolling", () => false);
+  mock.method(TelegramBot.prototype, "on", () => {});
+  mock.method(TelegramBot.prototype, "onText", () => {});
+  mock.method(TelegramBot.prototype, "sendMessage", (...args) => send(...args));
+  await telegram.init();
+});
+
+afterEach(async () => {
+  await telegram.cleanup();
+  mock.restoreAll();
+  process.env.NODE_ENV = nodeEnv;
+});
+
+after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+
+test("sends a pending change once, across a reconnect and a restart", async () => {
+  await check({ chain_in: 1000 });
+  await check({ chain_in: 1000 });
+  await telegram.init();
+  await check({ chain_in: 1000 });
+  memory.db = memory.loadDb();
+  await telegram.init();
+  await check({ chain_in: 1000 });
+
+  assert.equal(alerts.length, 1);
+});
+
+test("alerts for each accepted deposit and spend of the same amount", async () => {
+  for (const chain_in of [1000, 0, 1000, 0]) {
+    // an accepted balance of 0 is reached again after the deposit is accepted
+    await check({ chain_in });
+    await accept({ chain_in });
+  }
+
+  assert.equal(alerts.length, 4);
+});
+
+test("alerts again when a pending balance moves or returns", async () => {
+  await check({ mempool_in: 500 });
+  await check({ mempool_in: 700 });
+  await check({ mempool_in: 700 });
+  assert.equal(alerts.length, 2);
+
+  // the transaction leaves the mempool, then another of the same size arrives
+  await check({});
+  await check({ mempool_in: 700 });
+  assert.equal(alerts.length, 3);
+});
+
+test("retries a failed send, then sends it once", async () => {
+  const delivered = send;
+  send = async () => {
+    throw new Error("network down");
+  };
+  await check({ chain_in: 1000 });
+
+  send = delivered;
+  await telegram.init();
+  await check({ chain_in: 1000 });
+  await check({ chain_in: 1000 });
+
+  assert.equal(alerts.length, 1);
+});
+
+test("does not repeat an alert for a check that lands during its send", async () => {
+  let finish;
+  const delivered = send;
+  send = (...args) =>
+    new Promise((resolve) => {
+      finish = () => resolve(delivered(...args));
+    });
+
+  const first = check({ chain_in: 1000 });
+  const second = check({ chain_in: 1000 });
+  finish();
+  await Promise.all([first, second]);
+
+  assert.equal(alerts.length, 1);
+});
+
+test("tracks delivery on the record being updated", async () => {
+  memory.db.collections.Cold.descriptors = [
+    { name: "Savings", addresses: [{ ...record(), index: 0 }], gapLimit: 0 },
+  ];
+
+  await check({ chain_in: 1000 }, { descriptorName: "Savings" });
+  await check({ chain_in: 1000 }, { descriptorName: "Savings" });
+
+  assert.equal(alerts.length, 1);
+});
+
+test("gives Telegram requests a 30 second timeout", () => {
+  assert.deepEqual(requestOptions, { timeout: 30000 });
+});

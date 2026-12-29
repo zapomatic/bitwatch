@@ -1,3 +1,12 @@
+// True when the actual balance differs from the expected one in either
+// direction. `scope` is "chain" or "mempool". Compared per direction because
+// equal changes in and out cancel in a net balance.
+export const hasUnacceptedChange = (address, scope) =>
+  !!address.actual &&
+  (address.actual[`${scope}_in`] !== address.expect?.[`${scope}_in`] ||
+    address.actual[`${scope}_out`] !== address.expect?.[`${scope}_out`]);
+
+// Also totals a single extended key or descriptor, which has only `addresses`.
 export const calculateCollectionTotals = (collection) => {
   const totals = {
     chain_in: 0,
@@ -10,6 +19,8 @@ export const calculateCollectionTotals = (collection) => {
     expect_mempool_out: 0,
     hasError: false,
     hasPending: false,
+    chainChanged: false,
+    mempoolChanged: false,
   };
 
   const allAddresses = [
@@ -19,6 +30,10 @@ export const calculateCollectionTotals = (collection) => {
   ];
 
   allAddresses.forEach((address) => {
+    // An errored address keeps its last balance and can still be accepted.
+    totals.chainChanged ||= hasUnacceptedChange(address, "chain");
+    totals.mempoolChanged ||= hasUnacceptedChange(address, "mempool");
+
     if (address.error) {
       totals.hasError = true;
     } else if (!address.actual) {
