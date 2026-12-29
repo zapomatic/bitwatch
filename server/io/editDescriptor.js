@@ -3,6 +3,7 @@ import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
+import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 
 export default async ({ data, io }) => {
   logger.info(
@@ -10,7 +11,7 @@ export default async ({ data, io }) => {
       data.gapLimit
     }, initialAddresses ${data.initialAddresses}, skip ${
       data.skip
-    } with ${getMonitorLog(data.monitor)}`
+    } with ${getMonitorLog(data.monitor || {})}`
   );
   if (!data.collectionName || !data.name || !data.descriptor) {
     logger.error("editDescriptor: Missing required fields");
@@ -44,53 +45,44 @@ export default async ({ data, io }) => {
     }
   }
 
-  // Validate by trying to derive the first address
-  try {
-    deriveAddress(data.descriptor, 0);
-  } catch (error) {
-    logger.error(`Invalid descriptor: ${error.message}`);
-    return { error: `Invalid descriptor: ${error.message}` };
+  const skip = (data.skip ?? existingDescriptor.skip) || 0;
+  const count = (data.initialAddresses ?? existingDescriptor.initialAddresses) || 5;
+  const previousCount = existingDescriptor.initialAddresses || 5;
+  const sameSkip = skip === (existingDescriptor.skip || 0);
+
+  let derived;
+  if (!sameSkip || count !== previousCount) {
+    // Validate by trying to derive the first address.
+    try {
+      deriveAddress(data.descriptor, 0);
+    } catch (error) {
+      logger.error(`Invalid descriptor: ${error.message}`);
+      return { error: `Invalid descriptor: ${error.message}` };
+    }
+
+    const result = deriveAddresses(data.descriptor, 0, count, skip);
+    if (!result.success) {
+      logger.error(`Failed to derive addresses: ${result.error}`);
+      return { error: result.error || "Failed to derive addresses" };
+    }
+    derived = result.data;
   }
-  // Get all addresses in one batch
-  const allAddressesResult = await deriveAddresses(
-    data.descriptor,
-    0,
-    data.initialAddresses || 5,
-    data.skip || 0
-  );
 
-  if (!allAddressesResult.success) {
-    logger.error(`Failed to derive addresses: ${allAddressesResult.error}`);
-    return { error: allAddressesResult.error || "Failed to derive addresses" };
-  }
-
-  // Get existing monitor settings or use system defaults
-  const monitor =
-    data.monitor || existingDescriptor.monitor || memory.db.monitor;
-
-  // Update the descriptor
+  const previousMonitor = existingDescriptor.monitor || memory.db.monitor;
+  const monitor = data.monitor || previousMonitor;
   collection.descriptors[descriptorIndex] = {
     ...existingDescriptor,
     ...data,
     derivationPath: descriptorExtractPaths(data.descriptor),
-    monitor: {
-      ...monitor,
-    },
-    addresses: allAddressesResult.data.map((addr) => ({
-      address: addr.address,
-      name: `${data.name} ${addr.index}`,
-      index: addr.index,
-      expect: {
-        chain_in: 0,
-        chain_out: 0,
-        mempool_in: 0,
-        mempool_out: 0,
-      },
-      monitor: { ...monitor },
-      actual: null,
-      error: false,
-      errorMessage: null,
-    })),
+    monitor: { ...monitor },
+    addresses: reconcileDerivedAddresses({
+      existing: existingDescriptor,
+      name: data.name,
+      previousMonitor,
+      monitor,
+      derived,
+      keepTrailing: sameSkip && count > previousCount,
+    }),
   };
 
   // Enqueue addresses for balance checking
