@@ -19,7 +19,15 @@ function Integrations() {
 
   useEffect(() => {
     socketIO.emit("getIntegrations", {}, (response) => {
-      setConfig(response || {});
+      if (!response || response.error) {
+        setNotification({
+          open: true,
+          message: `Could not load integrations${response?.error ? `: ${response.error}` : ""}`,
+          severity: "error",
+        });
+        return;
+      }
+      setConfig(response);
     });
   }, []);
 
