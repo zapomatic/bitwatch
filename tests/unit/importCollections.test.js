@@ -40,33 +40,38 @@ const derived = {
   monitor: monitor("alert"),
 };
 
-const exported = {
-  Cold: {
-    notify: { chatId: "3" },
-    addresses: [address("single")],
-    extendedKeys: [
-      {
-        name: "key",
-        key: "zpub",
-        derivationPath: "m/1",
-        ...derived,
-        addresses: [address("key 1", { index: 1 })],
-      },
-    ],
-    descriptors: [
-      {
-        name: "multisig",
-        descriptor: "wsh(...)",
-        type: "multi",
-        scriptType: "wsh",
-        requiredSignatures: 2,
-        totalSignatures: 3,
-        ...derived,
-        addresses: [address("multisig 1", { index: 1 })],
-      },
-    ],
-  },
-};
+// Two of everything, so keeping only the first of any list fails the test.
+const extendedKey = (name) => ({
+  name,
+  key: `zpub-${name}`,
+  derivationPath: "m/1",
+  ...derived,
+  addresses: [
+    address(`${name} 1`, { index: 1 }),
+    address(`${name} 2`, { index: 2 }),
+  ],
+});
+const descriptor = (name) => ({
+  name,
+  descriptor: `wsh(${name})`,
+  type: "multi",
+  scriptType: "wsh",
+  requiredSignatures: 2,
+  totalSignatures: 3,
+  ...derived,
+  addresses: [
+    address(`${name} 1`, { index: 1 }),
+    address(`${name} 2`, { index: 2 }),
+  ],
+});
+const collection = (name) => ({
+  notify: { chatId: "3" },
+  addresses: [address(`${name} a`), address(`${name} b`)],
+  extendedKeys: [extendedKey(`${name} key a`), extendedKey(`${name} key b`)],
+  descriptors: [descriptor(`${name} multi a`), descriptor(`${name} multi b`)],
+});
+
+const exported = { Cold: collection("cold"), Hot: collection("hot") };
 
 const importData = (collections) =>
   importCollections({
