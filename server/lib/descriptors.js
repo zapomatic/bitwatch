@@ -1,8 +1,8 @@
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
-import * as bitcoin from "bitcoinjs-lib";
 import logger from "./logger.js";
 import { convertExtendedKey, getKeyNetwork } from "./extendedKeyUtils.js";
+import { scriptAddress } from "./scriptAddress.js";
 
 const bip32 = BIP32Factory(ecc);
 
@@ -241,6 +241,17 @@ function parseDescriptorType(descriptor) {
   return { wrappers, inner };
 }
 
+// Script type for each chain of wrappers, outermost first, without multi()
+const SINGLE_KEY_TYPES = {
+  pkh: "p2pkh",
+  wpkh: "p2wpkh",
+  "sh,wpkh": "p2sh-p2wpkh",
+  wsh: "p2wsh",
+  "sh,wsh": "p2sh-p2wsh",
+  tr: "p2tr",
+};
+const MULTISIG_TYPES = { sh: "p2sh", wsh: "p2wsh", "sh,wsh": "p2sh-p2wsh" };
+
 // Derive a single address from a descriptor
 export const deriveAddress = (descriptor, index) => {
   // Wallet exports end in a checksum, which is dropped without being verified
@@ -281,57 +292,28 @@ export const deriveAddress = (descriptor, index) => {
     return node.publicKey;
   });
 
-  // Build the right payment
-  let payment;
-  if (isMulti) {
-    const usePubs = isSorted ? [...pubs].sort(Buffer.compare) : pubs;
-    const ms = bitcoin.payments.p2ms({ m: threshold, pubkeys: usePubs });
-    if (wrappers[0] === "wsh") {
-      payment = bitcoin.payments.p2wsh({ redeem: ms });
-    } else if (wrappers[0] === "sh") {
-      payment = bitcoin.payments.p2sh({ redeem: ms });
-    } else {
-      throw new Error("Unsupported multisig wrapper");
-    }
-  } else if (wrappers[0] === "pkh") {
-    payment = bitcoin.payments.p2pkh({ pubkey: pubs[0] });
-  } else if (wrappers[0] === "wpkh") {
-    payment = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-  } else if (wrappers[0] === "sh" && wrappers[1] === "wpkh") {
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    payment = bitcoin.payments.p2sh({ redeem: p2wpkh });
-  } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
-    // sh(wsh(...))
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    const p2wsh = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-    payment = bitcoin.payments.p2sh({ redeem: p2wsh });
-  } else if (wrappers[0] === "wsh" && wrappers.length === 1) {
-    // wsh(single-key) → wrap P2WPKH in P2WSH
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    payment = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-  } else if (wrappers[0] === "tr") {
-    // Taproot (BIP86) expects x-only pubkey (32 bytes)
-    // Extract the original extended key from the descriptor
-    const keyMatch = inner.match(
-      /^(\[.*\])?([A-Za-z0-9]+[1-9A-HJ-NP-Za-km-z]+)(\/.*)?$/
+  const chain = isMulti ? wrappers.slice(0, -1) : wrappers;
+  const type = (isMulti ? MULTISIG_TYPES : SINGLE_KEY_TYPES)[chain.join()];
+  if (!type) {
+    throw new Error(
+      isMulti
+        ? "Unsupported multisig wrapper"
+        : "Unsupported descriptor type: " + wrappers.join("(")
     );
-    if (!keyMatch) throw new Error("Invalid key format in Taproot descriptor");
-    const xpub = keyMatch[2];
-    const network = getKeyNetwork(xpub);
-    payment = bitcoin.payments.p2tr({
-      pubkey: pubs[0].subarray(1, 33), // Convert 33-byte pubkey to 32-byte x-only
-      network,
-    });
-  } else {
-    throw new Error("Unsupported descriptor type: " + wrappers.join("("));
   }
 
-  if (!payment?.address) {
+  const address = scriptAddress({
+    type,
+    pubkeys: isSorted ? [...pubs].sort(Buffer.compare) : pubs,
+    threshold: isMulti ? threshold : undefined,
+  });
+
+  if (!address) {
     throw new Error("Failed to generate address");
   }
 
   return {
-    address: payment.address,
+    address,
     index,
   };
 };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Taproot addresses (`tr()` descriptors, `vpub` keys and BIP86 paths) are now derived correctly. Earlier versions watched addresses that are not part of your wallet, without any error. Saved Taproot addresses are replaced when Bitwatch starts, keeping their names and settings; their accepted balances reset, so check the new alerts. Nested SegWit multisig (`sh(wsh(multi(...)))`) also derives correctly now, but delete and re-add any such descriptor you already saved.
 - When an address is listed on its own and also under an extended key or descriptor in the same collection, accepting, editing and auto-accept now change only the entry you used.
 - Add Extended Key and Add Descriptor dialogs open empty again instead of showing the previous entry, and typing in them is no longer lost when the page refreshes its data.
 - A failed save, such as a full disk, no longer empties `db.json`. The database is written to a temporary file and then renamed into place, and actions that fail to save report an error instead of appearing to succeed.
