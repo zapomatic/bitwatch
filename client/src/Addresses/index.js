@@ -156,7 +156,6 @@ export default function Addresses() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         console.log("Page became visible, requesting state update...");
-        setLoading(true);
         socketIO.emit("requestState");
       }
     };

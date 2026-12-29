@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import TelegramBot from "node-telegram-bot-api";
 import memory from "../../server/lib/memory.js";
 import telegram from "../../server/lib/telegram.js";
+import saveIntegrations from "../../server/io/saveIntegrations.js";
 
 const nodeEnv = process.env.NODE_ENV;
 let calls;
@@ -48,13 +49,53 @@ test("attaches all handlers before polling, and polls before the test message", 
 
 test("returns an error for a wrong token without polling", async () => {
   TelegramBot.prototype.getMe.mock.mockImplementation(async () => {
-    throw new Error("401 Unauthorized");
+    throw Object.assign(new Error("401 Unauthorized"), {
+      response: { statusCode: 401 },
+    });
   });
 
   const result = await telegram.init(true);
 
   assert.equal(result.success, false);
+  assert.match(result.error, /Invalid Telegram token/);
   assert.ok(!calls.includes("startPolling"));
+});
+
+test("does not blame the token when Telegram is unreachable", async () => {
+  TelegramBot.prototype.getMe.mock.mockImplementation(async () => {
+    throw new Error("ENOTFOUND");
+  });
+
+  const result = await telegram.init(true);
+
+  assert.match(result.error, /Couldn't reach Telegram/);
+});
+
+test("saving reports a refused test message as a bot not started", async () => {
+  mock.method(memory, "saveDb", () => true);
+  TelegramBot.prototype.sendMessage.mock.mockImplementation(async () => {
+    throw new Error("403 Forbidden");
+  });
+
+  const result = await saveIntegrations({
+    data: { telegram: { token: "123:fake", chatId: "1" } },
+  });
+
+  assert.equal(
+    result.error,
+    "Telegram couldn't message that chat. Open your bot, press Start, then save again."
+  );
+});
+
+test("saving only a token or only a chat ID says Telegram is off", async () => {
+  mock.method(memory, "saveDb", () => true);
+
+  for (const config of [{ token: "123:fake" }, { chatId: "1" }]) {
+    const result = await saveIntegrations({ data: { telegram: config } });
+    assert.match(result.warning, /Telegram stays off/);
+  }
+  const cleared = await saveIntegrations({ data: { telegram: {} } });
+  assert.deepEqual(cleared, { success: true });
 });
 
 test("survives a failed reply to /start or a plain message", async () => {
@@ -146,6 +187,7 @@ test("a 403 on the startup test message still fails init", async () => {
 
   assert.deepEqual(await telegram.init(true), {
     success: false,
-    error: "Failed to send test message",
+    error:
+      "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
   });
 });
