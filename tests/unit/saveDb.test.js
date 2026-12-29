@@ -10,37 +10,34 @@ const { default: memory } = await import("../../server/lib/memory.js");
 
 test.after(() => fs.rmSync(process.env.DATA_DIR, { recursive: true }));
 
-test("saveDb writes only changed data and retries failed writes", (t) => {
+test("saveDb writes only when the file differs", (t) => {
+  memory.saveDb();
   const write = t.mock.method(fs, "writeFileSync");
 
   assert.equal(memory.saveDb(), true);
+  assert.equal(write.mock.callCount(), 0);
+
+  memory.db.api = `${memory.db.api}/changed`;
   assert.equal(memory.saveDb(), true);
   assert.equal(write.mock.callCount(), 1);
+  assert.equal(memory.loadDb().api, memory.db.api);
+});
 
-  const original = memory.db.api;
-  memory.db.api = `${original}/changed`;
-  write.mock.mockImplementationOnce(() => {
+test("saveDb retries a write that failed partway", (t) => {
+  memory.db.api = `${memory.db.api}/retry`;
+  const write = t.mock.method(fs, "writeFileSync");
+  write.mock.mockImplementationOnce((file) => {
+    fs.truncateSync(file, 1);
     throw new Error("disk full");
   });
-  assert.throws(() => memory.saveDb(), /disk full/);
-  assert.equal(memory.saveDb(), true);
-  assert.equal(write.mock.callCount(), 3);
-  assert.equal(memory.loadDb().api, `${original}/changed`);
 
-  // A failed write may leave a partial file, so reverting must write again
-  memory.db.api = original;
-  write.mock.mockImplementationOnce(() => {
-    throw new Error("disk full");
-  });
   assert.throws(() => memory.saveDb(), /disk full/);
-  memory.db.api = `${original}/changed`;
   assert.equal(memory.saveDb(), true);
-  assert.equal(write.mock.callCount(), 5);
+  assert.equal(memory.loadDb().api, memory.db.api);
 });
 
 test("saveDb recreates a deleted database file", () => {
-  memory.saveDb();
   fs.rmSync(memory.dbFile);
   assert.equal(memory.saveDb(), true);
-  assert.equal(fs.existsSync(memory.dbFile), true);
+  assert.equal(memory.loadDb().api, memory.db.api);
 });

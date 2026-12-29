@@ -53,9 +53,6 @@ const loadDb = () => {
 const normalizeNotify = (notify) =>
   notify?.chatId ? { chatId: notify.chatId } : undefined;
 
-// Text of the last successful write, so unchanged saves leave the file alone
-let lastWritten = null;
-
 const saveDb = () => {
   // Create a clean copy of the database without ephemeral data
   const cleanDb = {
@@ -172,12 +169,12 @@ const saveDb = () => {
     ),
   };
   const json = JSON.stringify(cleanDb, null, 2);
-  if (json === lastWritten && fs.existsSync(dbFile)) return true;
-
-  // A failed write can leave a partial file, so forget the old text first
-  lastWritten = null;
+  // Compare with the file itself, so an unchanged save leaves it alone while a
+  // missing, partial or replaced file is still written again
+  if (fs.existsSync(dbFile) && fs.readFileSync(dbFile, "utf8") === json) {
+    return true;
+  }
   fs.writeFileSync(dbFile, json);
-  lastWritten = json;
   return true;
 };
 

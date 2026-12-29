@@ -178,7 +178,7 @@ export default async ({
     }
   }
 
-  // saveDb only writes when the persisted data differs from the last write
+  // saveDb only writes when the persisted data differs from the file
   memory.saveDb();
 
   return { success: true };
