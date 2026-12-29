@@ -92,7 +92,7 @@ const DescriptorRow = ({
     onDelete({
       collectionName: collection.name,
       descriptorName: descriptor.name,
-      message: "Delete this descriptor and all its derived addresses?",
+      message: `Delete descriptor "${descriptor.name}" and all its derived addresses?`,
     });
   };
 
@@ -197,6 +197,7 @@ const DescriptorRow = ({
                 icon={<ContentCopyIcon fontSize="small" />}
                 data-testid={`${descriptor.descriptor}-copy-button`}
                 aria-label="Copy descriptor"
+                title="Copy descriptor"
               />
             </Tooltip>
           </Box>
@@ -236,6 +237,7 @@ const DescriptorRow = ({
               icon={<RefreshIcon fontSize="small" />}
               data-testid={`${descriptor.descriptor}-refresh-all-button`}
               aria-label="Refresh all addresses"
+              title="Refresh all addresses"
               disabled={isRefreshing}
             />
             <IconButtonStyled
@@ -244,6 +246,7 @@ const DescriptorRow = ({
               icon={<EditIcon fontSize="small" />}
               data-testid={`${descriptor.descriptor}-edit-button`}
               aria-label="Edit descriptor"
+              title="Edit descriptor"
             />
             <IconButtonStyled
               onClick={handleDeleteClick}
@@ -251,6 +254,7 @@ const DescriptorRow = ({
               icon={<DeleteIcon fontSize="small" />}
               data-testid={`${descriptor.descriptor}-delete-button`}
               aria-label="Delete descriptor"
+              title="Delete descriptor"
             />
           </Box>
         </TableCell>

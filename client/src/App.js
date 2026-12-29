@@ -1,7 +1,7 @@
-import "@fontsource/roboto/300.css";
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
-import "@fontsource/roboto/700.css";
+import "@fontsource/roboto-mono/300.css";
+import "@fontsource/roboto-mono/400.css";
+import "@fontsource/roboto-mono/500.css";
+import "@fontsource/roboto-mono/700.css";
 import { styled } from "@mui/material/styles";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import Addresses from "./Addresses/index.js";
@@ -268,6 +268,7 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Watch List"
+              title="Watch List"
               data-testid="watch-list-button"
             >
               <WatchListIcon />
@@ -278,6 +279,7 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Integrations"
+              title="Integrations"
               data-testid="integrations-button"
             >
               <IntegrationIcon />
@@ -288,6 +290,7 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Settings"
+              title="Settings"
               data-testid="settings-button"
             >
               <SettingsIcon />
@@ -301,7 +304,7 @@ function AppContent() {
           backgroundColor: (theme) =>
             theme.palette.mode === "light"
               ? theme.palette.grey[100]
-              : theme.palette.grey[900],
+              : "var(--theme-background)",
           flexGrow: 1,
           height: "100vh",
           overflow: "auto",
@@ -311,7 +314,7 @@ function AppContent() {
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
           <Grid container spacing={3} justifyContent="center">
-            <Grid xs={12} sx={{ maxWidth: "1200px", width: "100%" }}>
+            <Grid item xs={12} sx={{ maxWidth: "1200px", width: "100%" }}>
               <Paper
                 sx={{
                   p: 0,

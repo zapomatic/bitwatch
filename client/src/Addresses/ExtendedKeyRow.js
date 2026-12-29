@@ -97,7 +97,7 @@ const ExtendedKeyRow = ({
     onDelete({
       collectionName: collection.name,
       extendedKeyName: extendedKey.name,
-      message: "Delete this extended key and all its derived addresses?",
+      message: `Delete extended key "${extendedKey.name}" and all its derived addresses?`,
     });
   };
 
@@ -205,6 +205,7 @@ const ExtendedKeyRow = ({
                 icon={<ContentCopyIcon fontSize="small" />}
                 data-testid={`${extendedKey.key}-copy-button`}
                 aria-label="Copy extended key"
+                title="Copy extended key"
               />
             </Tooltip>
           </Box>
@@ -244,6 +245,7 @@ const ExtendedKeyRow = ({
               icon={<RefreshIcon fontSize="small" />}
               data-testid={`${extendedKey.key}-refresh-all-button`}
               aria-label="Refresh all addresses"
+              title="Refresh all addresses"
               disabled={isRefreshing}
             />
             <IconButtonStyled
@@ -252,6 +254,7 @@ const ExtendedKeyRow = ({
               icon={<EditIcon fontSize="small" />}
               data-testid={`${extendedKey.key}-edit-button`}
               aria-label="Edit extended key"
+              title="Edit extended key"
             />
             <IconButtonStyled
               onClick={handleDeleteClick}
@@ -259,6 +262,7 @@ const ExtendedKeyRow = ({
               icon={<DeleteIcon fontSize="small" />}
               data-testid={`${extendedKey.key}-delete-button`}
               aria-label="Delete extended key"
+              title="Delete extended key"
             />
           </Box>
         </TableCell>
