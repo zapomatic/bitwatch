@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { TableRow, TableCell, Box, Typography, Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckIcon from "@mui/icons-material/Check";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  Check as CheckIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import BalanceCell from "./BalanceCell";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
@@ -261,7 +263,7 @@ const AddressRow = ({
           <Tooltip
             title={
               address.trackWebsocket
-                ? "Real-time balance updates enabled via mempool.space WebSocket"
+                ? "Real-time balance updates enabled via your configured Mempool server WebSocket"
                 : "Real-time balance updates disabled"
             }
             arrow

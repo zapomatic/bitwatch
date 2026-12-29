@@ -15,10 +15,50 @@ import collectionRefresh from "./sequences/collectionRefresh.js";
 import ensureCollapsed from "./lib/ensureCollapsed.js";
 import ensureExpanded from "./lib/ensureExpanded.js";
 test.describe("Bitwatch", () => {
+  test("Back, Forward and reload keep the page", async ({ page }) => {
+    const expectPage = async (path, heading) => {
+      await expect(page).toHaveURL(path);
+      await expect(
+        page.getByRole("heading", { name: heading, exact: true }).first()
+      ).toBeVisible();
+    };
+
+    await page.goto("/");
+    await findAndClick(page, "integrations-button");
+    await expectPage("/integrations", "Integrations");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
+    await page.reload();
+    await expectPage("/config", "Configuration");
+    await page.goBack();
+    await expectPage("/integrations", "Integrations");
+    await page.reload();
+    await expectPage("/integrations", "Integrations");
+    await page.goBack();
+    await expectPage("/", "Watch List");
+    await page.goForward();
+    await expectPage("/integrations", "Integrations");
+    await page.goto("/Config");
+    await expectPage("/Config", "Configuration");
+    await page.goto("/config?x=1#y");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
+  });
+
   // NOTE: we put all of the sequences of events in a single test to make the tests faster
   // we don't need to load the page fresh, we want to navigate around it like a real user
   // otherwise we might be masking issues that happen when we move around the app
   test("Bitwatch full test suite", async ({ page }) => {
+    // Everything the app logs, with object arguments expanded
+    const logged = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") return;
+      logged.push(
+        Promise.all(
+          message.args().map((arg) => arg.jsonValue().catch(() => ""))
+        ).then((values) => JSON.stringify(values))
+      );
+    });
     await loadApp(page);
     await toolbarLayout(page);
     await configurationPage(page);
@@ -242,6 +282,19 @@ test.describe("Bitwatch", () => {
     await expect(page.getByText(/Delete collection ".*" and all its addresses\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
-    
+
+    // No keys, addresses or integration settings in the browser console
+    const output = (await Promise.all(logged)).join("\n");
+    expect(output).toContain("Connecting to WebSocket"); // capture works
+    const secrets = [
+      "ABCdefGHIjklMNOpqrsTUVwxyz",
+      "test-chat-id",
+      testData.plain.zapomatic,
+      ...Object.values(testData.extendedKeys).map((k) => k.key),
+    ];
+    for (const secret of secrets) {
+      expect(secret).toBeTruthy();
+      expect(output).not.toContain(secret);
+    }
   });
 });

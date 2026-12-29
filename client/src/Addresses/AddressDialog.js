@@ -22,7 +22,6 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
 
   useEffect(() => {
     if (address) {
-      console.log("Setting form data from address:", address);
       setFormData({
         ...DEFAULT_ADDRESS_FORM,
         ...address,
@@ -45,7 +44,6 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
     if (!formData.name || !formData.address) {
       return;
     }
-    console.log("Saving form data:", formData);
     onSave({
       ...formData,
       address: formData.address, // Ensure address is passed as unique identifier
@@ -55,15 +53,10 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
   };
 
   const handleFormChange = (field, value) => {
-    console.log(`Changing ${field} to:`, value);
-    setFormData((prev) => {
-      const newData = {
-        ...prev,
-        [field]: value,
-      };
-      console.log("New form data:", newData);
-      return newData;
-    });
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
   };
 
   return (
@@ -105,10 +98,9 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
             control={
               <Switch
                 checked={Boolean(formData.trackWebsocket)}
-                onChange={(e) => {
-                  console.log("Switch changed to:", e.target.checked);
-                  handleFormChange("trackWebsocket", e.target.checked);
-                }}
+                onChange={(e) =>
+                  handleFormChange("trackWebsocket", e.target.checked)
+                }
                 data-testid="track-websocket-switch"
               />
             }
@@ -116,7 +108,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
               <Box>
                 <Typography variant="body2">Track with WebSocket</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Enable real-time balance updates via mempool.space WebSocket
+                  Enable real-time balance updates via your configured Mempool server WebSocket
                 </Typography>
               </Box>
             }

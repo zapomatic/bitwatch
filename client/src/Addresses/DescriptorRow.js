@@ -8,12 +8,15 @@ import {
   Collapse,
   Tooltip,
 } from "@mui/material";
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import {
+  ExpandLess,
+  ExpandMore,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
-import RefreshIcon from "@mui/icons-material/Refresh";
 import socketIO from "../io";
 import AddressTable from "./AddressTable";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
@@ -128,7 +131,6 @@ const DescriptorRow = ({
     let testResponse = undefined;
     if (window.__TEST_RESPONSE__) {
       testResponse = window.__TEST_RESPONSE__;
-      console.log("Using test response for descriptor refresh", testResponse);
       window.__TEST_RESPONSE_USED__ = true;
       window.__TEST_RESPONSE__ = undefined;
     }
