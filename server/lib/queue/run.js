@@ -1,4 +1,4 @@
-import queue from "./index.js";
+import queue, { activeItems } from "./index.js";
 import enqueue from "./enqueue.js";
 import memory from "../memory.js";
 import logger, { shortAddress } from "../logger.js";
@@ -39,7 +39,11 @@ const runQueue = async () => {
 
   for (let i = 0; i < limit; i++) {
     const addrObj = queue.items.shift();
-    tasks.push(async () => {
+    const original = getAddressObj(addrObj)?.address;
+    if (!original) continue;
+
+    activeItems.add(addrObj);
+    const checkAddress = async () => {
       // Ensure minimum delay between API calls
       const timeSinceLastProcess = Date.now() - queue.lastProcessedTime;
       if (timeSinceLastProcess < memory.db.apiDelay) {
@@ -47,6 +51,8 @@ const runQueue = async () => {
           setTimeout(resolve, memory.db.apiDelay - timeSinceLastProcess)
         );
       }
+
+      if (getAddressObj(addrObj)?.address !== original) return;
 
       const balance = await getAddressBalance(
         addrObj.address,
@@ -58,29 +64,24 @@ const runQueue = async () => {
             apiState: "BACKOFF",
           });
         },
-        addrObj.testResponse,
-        "runQueue"
+        addrObj.testResponse
       );
       queue.lastProcessedTime = Date.now();
 
-      // Find the address in collections and clear queued state
+      // An edit or import can replace the record even at the same path.
       const found = getAddressObj(addrObj);
-      if (found) {
-        found.address.queued = false;
-      }
+      const isCurrent = found?.address === original;
+      if (isCurrent) original.queued = false;
 
       if (balance.error) {
         logger.error(
           `Failed to fetch balance for ${shortAddress(addrObj.address)}`
         );
-        // Find the address in collections and set error state
-        const found = getAddressObj(addrObj);
-        if (found) {
-          found.address.error = true;
-          found.address.errorMessage = balance.message;
-          found.address.actual = null;
+        if (isCurrent) {
+          original.error = true;
+          original.errorMessage = balance.message;
+          original.actual = null;
         }
-        // Set appropriate state based on error type
         if (
           balance.message?.includes("429") ||
           balance.message?.includes("Too Many Requests")
@@ -90,9 +91,7 @@ const runQueue = async () => {
           memory.state.apiState = "ERROR";
         }
       } else {
-        // Use centralized balance update handler
-        const found = getAddressObj(addrObj);
-        if (found) {
+        if (isCurrent) {
           await handleBalanceUpdate({
             address: addrObj.address,
             balance,
@@ -100,13 +99,12 @@ const runQueue = async () => {
             extendedKeyName: found.extendedKeyName,
             descriptorName: found.descriptorName,
           });
-          memory.state.apiState = "GOOD";
         } else {
-          logger.error(
-            `runQueue: Address ${shortAddress(addrObj.address)} not found in any collection`
+          logger.debug(
+            `runQueue: Address ${shortAddress(addrObj.address)} was removed or replaced during the balance check`
           );
-          memory.state.apiState = "ERROR";
         }
+        memory.state.apiState = "GOOD";
       }
 
       // Emit updated queue status after each address is processed
@@ -115,7 +113,8 @@ const runQueue = async () => {
         queue,
         apiState: memory.state.apiState,
       });
-    });
+    };
+    tasks.push(() => checkAddress().finally(() => activeItems.delete(addrObj)));
   }
 
   // tasks is already capped at apiParallelLimit
