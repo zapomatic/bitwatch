@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The extended key and descriptor dialogs now stay open when saving fails, keeping what you typed and showing the error, instead of closing as if they had saved.
 - Descriptors pasted with a `#` checksum at the end are now accepted. Combined `<0;1>` descriptors now say to add receive and change separately.
 - "Track with WebSocket" now updates balances as soon as Mempool reports a transaction, instead of waiting for the regular check. Many Mempool servers allow only one live address by default; the others keep updating on the regular check.
 - Address links now follow the API Endpoint when Mempool UI is blank, and Mempool UI is blank by default, so a local node setup no longer opens public mempool.space. If yours shows `https://mempool.space` and you use your own node, clear it and save.
