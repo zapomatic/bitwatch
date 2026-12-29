@@ -103,7 +103,7 @@ test("clearing the settings during a connect leaves no bot running", async () =>
   // no test message, as at startup: its failure would also stop the bot
   const first = telegram.init();
   await flush();
-  const cleared = saveIntegrations({ data: { telegram: {} } });
+  const cleared = saveIntegrations({ data: { telegram: { token: "" } } });
   await answerAll();
   await first;
 

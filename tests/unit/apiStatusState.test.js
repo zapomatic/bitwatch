@@ -4,6 +4,7 @@ import memory from "../../server/lib/memory.js";
 import socketIO from "../../server/io/index.js";
 import clientState from "../../server/io/client.js";
 import runQueue from "../../server/lib/queue/run.js";
+import queue from "../../server/lib/queue/index.js";
 
 const withState = (t, apiState) => {
   const originalDb = memory.db;
@@ -44,4 +45,25 @@ test("queue state updates include apiState, and clear a stale error once no addr
   assert.ok(update, "runQueue emits updateState");
   assert.equal(update.payload.apiState, "UNKNOWN");
   assert.equal(memory.state.apiState, "UNKNOWN");
+});
+
+test("an error is kept while only an extended key has addresses to poll", async (t) => {
+  withState(t, "ERROR");
+  memory.db.collections = {
+    Keys: {
+      addresses: [],
+      extendedKeys: [{ name: "Key", addresses: [{ address: "derived" }] }],
+    },
+  };
+  memory.db.apiDelay = 5000;
+  memory.db.apiParallelLimit = 0; // queue the address without fetching it
+  const originalIo = socketIO.io;
+  socketIO.io = { emit: () => {} };
+  t.after(() => {
+    socketIO.io = originalIo;
+    queue.items = [];
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await runQueue();
+  assert.equal(memory.state.apiState, "ERROR");
 });
