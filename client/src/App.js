@@ -146,6 +146,9 @@ function StatusIndicator({ label, state }) {
             borderRadius: "50%",
             backgroundColor: color,
             animation: isBackoff ? "pulse 1.5s infinite" : "none",
+            "@media (prefers-reduced-motion: reduce)": {
+              animation: "none",
+            },
             "@keyframes pulse": {
               "0%": {
                 boxShadow: `0 0 0 0 ${color}80`,
@@ -429,6 +432,9 @@ function AppContent() {
                   backgroundColor: getStatusColor(apiState),
                   animation:
                     apiState === "BACKOFF" ? "pulse 1.5s infinite" : "none",
+                  "@media (prefers-reduced-motion: reduce)": {
+                    animation: "none",
+                  },
                   "@keyframes pulse": {
                     "0%": {
                       boxShadow: `0 0 0 0 ${getStatusColor(apiState)}80`,
