@@ -59,6 +59,12 @@ docker run --rm --name bitwatch -p 3117:3117 -v ~/.bitwatch:/app/server/data ghc
 docker stop bitwatch
 ```
 
+### Access
+
+Bitwatch has no login, so anyone who can reach port 3117 can use it. Keep it on a network you trust.
+
+The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
+
 ### As an Umbrel App
 
 Umbrel Home or greater hardware is recommended for running a sovereign monitoring node.
