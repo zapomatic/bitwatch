@@ -25,7 +25,6 @@
   "author": "zap-o-matic",
   "license": "MIT",
   "dependencies": {
-    "@mempool/mempool.js": "^3.0.0",
     "bip32": "^4.0.0",
     "bitcoinjs-lib": "^6.1.7",
     "bs58check": "^4.0.0",
