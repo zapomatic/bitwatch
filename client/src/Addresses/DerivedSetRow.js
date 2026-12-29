@@ -22,6 +22,7 @@ import AddressTable from "./AddressTable";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 import BalanceCell from "./BalanceCell";
 import { calculateCollectionTotals } from "../utils/collection";
+import copyWithFallback from "../utils/copyToClipboard";
 
 // Wording and class that differ between the two kinds of derived address set.
 const KINDS = {
@@ -91,23 +92,19 @@ const DerivedSetRow = ({
     });
   };
 
-  const handleCopy = (e) => {
+  const handleCopy = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const textarea = document.createElement("textarea");
-    textarea.value = id;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-
-    textarea.select();
-    const successful = document.execCommand("copy");
+    const successful = await copyWithFallback(id);
     if (successful) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+      setNotification({
+        open: true,
+        message: "Copied to clipboard",
+        severity: "success",
+      });
     }
-
-    document.body.removeChild(textarea);
   };
 
   const handleRefreshAll = (e) => {
