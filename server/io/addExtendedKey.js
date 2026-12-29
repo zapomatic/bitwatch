@@ -1,6 +1,9 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog, maskKey } from "../lib/logger.js";
-import { deriveExtendedKeyAddresses } from "../lib/deriveExtendedKeyAddresses.js";
+import {
+  deriveExtendedKeyAddresses,
+  DERIVE_ERROR,
+} from "../lib/deriveExtendedKeyAddresses.js";
 import editExtendedKey from "./editExtendedKey.js";
 import enqueue from "../lib/queue/enqueue.js";
 
@@ -64,7 +67,7 @@ export default async ({ data, io }) => {
 
   if (!addresses) {
     logger.error("Failed to derive addresses");
-    return { error: "Failed to derive addresses" };
+    return { error: DERIVE_ERROR };
   }
 
   // Add monitor settings to each address

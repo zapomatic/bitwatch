@@ -116,7 +116,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
               <Box>
                 <Typography variant="body2">Track with WebSocket</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Enable real-time balance updates via mempool.space WebSocket
+                  Enable real-time balance updates via your configured Mempool server WebSocket
                 </Typography>
               </Box>
             }
