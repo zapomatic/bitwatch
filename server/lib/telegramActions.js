@@ -2,7 +2,7 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import enqueue from "./queue/enqueue.js";
 import emitState from "./emitState.js";
-import getCollectionItems from "./getCollectionItems.js";
+import listAddresses from "./listAddresses.js";
 import socketIO from "../io/index.js";
 import addAddress from "../io/addAddress.js";
 
@@ -87,7 +87,7 @@ const findMatches = (query) => {
   const normalizedQuery = `${query || ""}`.trim().toLowerCase();
   if (!normalizedQuery) return [];
 
-  const items = getCollectionItems();
+  const items = listAddresses();
 
   // Exact matches win, so a name that starts another name stays selectable.
   for (const getValue of [
@@ -168,7 +168,7 @@ export const getTelegramHelp = () =>
 
 export const getStatusMessage = () => {
   const collections = Object.entries(memory.db.collections || {});
-  const items = getCollectionItems();
+  const items = listAddresses();
   const pendingItems = items.filter(
     (item) => getBalanceChanges(item.address).length
   );
@@ -228,7 +228,7 @@ export const acceptChanges = (query) => {
   }
 
   if (normalizedQuery.toLowerCase() === "all") {
-    const pendingItems = getCollectionItems().filter(
+    const pendingItems = listAddresses().filter(
       (item) => getBalanceChanges(item.address).length
     );
     pendingItems.forEach(acceptItem);
