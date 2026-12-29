@@ -136,7 +136,7 @@ function Integrations() {
                         ? "Saved. Enter a new token to replace it."
                         : "Enter your Telegram bot token"
                     }
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
                     variant="outlined"
@@ -176,7 +176,7 @@ function Integrations() {
                       handleChange("telegram", "chatId", e.target.value)
                     }
                     placeholder="Enter your Telegram chat ID"
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
                     variant="outlined"
@@ -202,6 +202,7 @@ function Integrations() {
                   id="telegram-link-target"
                   className="crystal-input"
                   data-testid="telegram-link-target"
+                  style={{ width: "100%", maxWidth: "100%" }}
                   value={config.telegram?.linkTarget || "api"}
                   onChange={(e) =>
                     handleChange("telegram", "linkTarget", e.target.value)

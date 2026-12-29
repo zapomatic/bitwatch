@@ -87,6 +87,9 @@ export default async ({ data, io }) => {
   mempool.updateTrackedAddresses();
 
   // Emit the updated state to all clients
-  io.emit("updateState", { collections: memory.db.collections, queue });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

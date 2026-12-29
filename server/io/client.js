@@ -8,7 +8,7 @@ export default async () => {
     collections: memory.db.collections,
     websocketState: memory.state.websocketState,
     apiState: memory.state.apiState,
-    queue,
+    queueLength: queue.items.length,
     monitor: memory.db.monitor
   };
 }; 

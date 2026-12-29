@@ -4,10 +4,11 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { afterEach, beforeEach, mock, test } from "node:test";
+import { after, afterEach, beforeEach, mock, test } from "node:test";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-backoff-"));
+after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 process.env.DATA_DIR = dataDir;
 // run.js reads NODE_ENV when it loads: test mode skips enqueueing from the DB.
 process.env.NODE_ENV = "test";
