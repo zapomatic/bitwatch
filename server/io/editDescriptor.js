@@ -5,8 +5,14 @@ import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
+  if (hasPrivateKey(data.descriptor)) {
+    logger.error("editDescriptor: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   logger.info(
     `editDescriptor: ${data.collectionName}/${data.name}, gap ${
       data.gapLimit
