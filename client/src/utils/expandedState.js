@@ -20,3 +20,15 @@ export const removeStoredExpandedState = (collectionName) => {
   delete expandedCollections[collectionName];
   writeStored(expandedCollections);
 };
+
+export const pruneStoredExpandedState = (activeNames) => {
+  const activeNameSet = new Set(activeNames);
+  const expandedCollections = readStored();
+  writeStored(
+    Object.fromEntries(
+      Object.entries(expandedCollections).filter(([name]) =>
+        activeNameSet.has(name)
+      )
+    )
+  );
+};
