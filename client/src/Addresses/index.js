@@ -53,7 +53,6 @@ export default function Addresses() {
     message: "",
   });
   const [displayBtc, setDisplayBtc] = useState(() => getStoredDisplayUnit());
-  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState({
     open: false,
@@ -151,43 +150,6 @@ export default function Addresses() {
         Object.assign(defaultMonitorSettings, updatedState.monitor);
       }
 
-      // If we're in a refresh operation, check for errors
-      if (refreshing) {
-        const hasErrors = Object.values(updatedState.collections || {}).some(
-          (collection) => {
-            // Check regular addresses
-            if (collection.addresses.some((addr) => addr.error)) {
-              return true;
-            }
-            // Check extended key addresses
-            if (
-              collection.extendedKeys?.some((key) =>
-                key.addresses.some((addr) => addr.error)
-              )
-            ) {
-              return true;
-            }
-            // Check descriptor addresses
-            if (
-              collection.descriptors?.some((desc) =>
-                desc.addresses.some((addr) => addr.error)
-              )
-            ) {
-              return true;
-            }
-            return false;
-          }
-        );
-
-        setNotification({
-          open: true,
-          message: hasErrors
-            ? "Some addresses failed to refresh. Perhaps the API is not synced."
-            : "Data refreshed successfully",
-          severity: hasErrors ? "warning" : "success",
-        });
-        setRefreshing(false);
-      }
     };
 
     socketIO.on("updateState", handleStateUpdate);
@@ -207,7 +169,7 @@ export default function Addresses() {
       socketIO.off("updateState", handleStateUpdate);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [refreshing]);
+  }, []);
 
   const handleAddCollection = () => {
     if (!newCollection?.name?.trim()) return;
@@ -470,10 +432,24 @@ export default function Addresses() {
 
   // refresh all collections
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    for (const collection of Object.values(collections)) {
-      socketIO.emit("refreshBalance", {
-        collectionName: collection.name,
+    const collectionNames = Object.keys(collections);
+    if (collectionNames.length === 0) return;
+
+    let pendingAcknowledgements = collectionNames.length;
+    let hasErrors = false;
+    for (const collectionName of collectionNames) {
+      socketIO.emit("refreshBalance", { collectionName }, (response) => {
+        if (response?.error) hasErrors = true;
+        pendingAcknowledgements -= 1;
+        if (pendingAcknowledgements === 0) {
+          setNotification({
+            open: true,
+            message: hasErrors
+              ? "Some balance refreshes could not be queued"
+              : "Balance refresh queued",
+            severity: hasErrors ? "warning" : "success",
+          });
+        }
       });
     }
   }, [collections]);
@@ -861,20 +837,10 @@ export default function Addresses() {
               </label>
               <Button
                 className="crystal-button"
+                data-testid="refresh-all-balances"
                 onClick={handleRefresh}
-                disabled={refreshing}
                 startIcon={
-                  <RefreshIcon
-                    sx={{
-                      animation: refreshing
-                        ? "spin 1s linear infinite"
-                        : "none",
-                      "@keyframes spin": {
-                        "0%": { transform: "rotate(0deg)" },
-                        "100%": { transform: "rotate(360deg)" },
-                      },
-                    }}
-                  />
+                  <RefreshIcon />
                 }
                 sx={{
                   background: "var(--theme-surface)",
@@ -885,7 +851,7 @@ export default function Addresses() {
                   },
                 }}
               >
-                {refreshing ? "Refreshing..." : "Refresh"}
+                Refresh
               </Button>
               <Button
                 className="crystal-button"
