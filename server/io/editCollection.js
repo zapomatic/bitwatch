@@ -50,6 +50,9 @@ export default async ({ data, io }) => {
     return { error: "Failed to save collection changes" };
   }
 
-  io.emit("updateState", { collections: memory.db.collections, queue });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

@@ -11,7 +11,7 @@ export default async ({ socketID, io }) => {
     monitor: memory.db.monitor,
     api: memory.db.api,
     mempoolUI: memory.db.mempoolUI,
-    queue,
+    queueLength: queue.items.length,
   });
 
   return { success: true };

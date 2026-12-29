@@ -8,6 +8,6 @@ export default () => {
   logger.info("Balance queue cleared");
   emitState({
     collections: memory.db.collections,
-    queue,
+    queueLength: queue.items.length,
   });
 };

@@ -182,9 +182,7 @@ function AppContent() {
   const [websocketState, setWebsocketState] = useState("DISCONNECTED");
   const [apiState, setApiState] = useState("UNKNOWN");
   const [serverState, setServerState] = useState("DISCONNECTED");
-  const [queue, setQueue] = useState({
-    items: [],
-  });
+  const [queueLength, setQueueLength] = useState(0);
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
   const Page = PAGES[path.toLowerCase()];
@@ -193,13 +191,13 @@ function AppContent() {
     socketIO.emit(
       "client",
       {},
-      ({ version, websocketState, apiState, queue, monitor }) => {
+      ({ version, websocketState, apiState, queueLength, monitor }) => {
         setVersion(version);
         setWebsocketState(websocketState);
         setApiState(apiState);
         setServerState("CONNECTED");
-        if (queue) {
-          setQueue(queue);
+        if (queueLength !== undefined) {
+          setQueueLength(queueLength);
         }
         if (monitor) {
           Object.assign(defaultMonitorSettings, monitor);
@@ -231,9 +229,9 @@ function AppContent() {
         // console.log("Updating API state to:", state.apiState);
         setApiState(state.apiState);
       }
-      if (state.queue) {
-        // console.log("Updating queue to:", state.queue);
-        setQueue(state.queue);
+      if (state.queueLength !== undefined) {
+        // console.log("Updating queue length to:", state.queueLength);
+        setQueueLength(state.queueLength);
       }
       if (state.monitor) {
         // console.log("Updating monitor settings to:", state.monitor);
@@ -411,7 +409,7 @@ function AppContent() {
           <StatusIndicator label="Mempool Socket" state={websocketState} />
           <Box
             role="status"
-            aria-label={`API Status: ${apiState}, Queue (${queue.items.length})`}
+            aria-label={`API Status: ${apiState}, Queue (${queueLength})`}
             tabIndex={0}
             sx={{
               display: "flex",
@@ -421,7 +419,7 @@ function AppContent() {
             }}
           >
             <Tooltip
-              title={`API Status: ${apiState}, Queue (${queue.items.length})`}
+              title={`API Status: ${apiState}, Queue (${queueLength})`}
               arrow
             >
               <Box
@@ -450,7 +448,7 @@ function AppContent() {
                 aria-hidden="true"
               />
             </Tooltip>
-            API: {apiState} {queue.items.length > 0 && `(${queue.items.length})`}
+            API: {apiState} {queueLength > 0 && `(${queueLength})`}
           </Box>
         </Box>
         <Typography
