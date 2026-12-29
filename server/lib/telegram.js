@@ -1,3 +1,4 @@
+import fs from "fs";
 import memory from "./memory.js";
 import logger from "./logger.js";
 import TelegramBot from "node-telegram-bot-api";
@@ -233,9 +234,15 @@ const init = async (sendTestMessage = false) => {
       : { error: "Usage: /refresh <name|address|path>" }
   );
   onAdminCommand("backup", async (_query, chatId) => {
-    await bot.sendDocument(chatId, memory.dbFile, {
-      caption: "Bitwatch database backup",
-    });
+    // The main chat may be a group, so the bot token must not leave the server.
+    const backup = JSON.parse(fs.readFileSync(memory.dbFile, "utf8"));
+    delete backup.telegram?.token;
+    await bot.sendDocument(
+      chatId,
+      Buffer.from(JSON.stringify(backup, null, 2)),
+      { caption: "Bitwatch database backup. The bot token is not included." },
+      { filename: "bitwatch-backup.json", contentType: "application/json" }
+    );
   });
 
   bot.on("message", async (msg) => {
