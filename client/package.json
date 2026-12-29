@@ -6,11 +6,9 @@
     "@emotion/react": "^11.11.3",
     "@emotion/styled": "^11.11.0",
     "@fontsource/roboto-mono": "^5.2.5",
-    "@mui/icons-material": "^5.15.10",
     "@mui/material": "^5.15.10",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.22.1",
     "react-scripts": "^5.0.1",
     "socket.io-client": "^4.8.1"
   },
