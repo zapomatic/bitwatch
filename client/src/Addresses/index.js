@@ -32,6 +32,7 @@ import { calculateCollectionTotals } from "../utils/collection.js";
 import { defaultMonitorSettings, getExplorerUrl } from "../config";
 import {
   getStoredExpandedState,
+  pruneStoredExpandedState,
   setStoredExpandedState,
   removeStoredExpandedState,
 } from "../utils/expandedState";
@@ -542,6 +543,7 @@ export default function Addresses() {
           severity: "error",
         });
       } else {
+        pruneStoredExpandedState(Object.keys(importDialog.file.collections));
         setNotification({
           open: true,
           message: "Collections imported successfully",
