@@ -5,6 +5,7 @@ import {
   DERIVE_ERROR,
 } from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
+import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
@@ -80,7 +81,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
 
   const previousMonitor = existingKey.monitor || memory.db.monitor;
   const monitor = data.monitor || previousMonitor;
-  collection.extendedKeys[keyIndex] = {
+  const updatedKey = {
     ...existingKey,
     ...data,
     monitor: { ...monitor },
@@ -93,6 +94,13 @@ export default async ({ data: { originalName, ...data }, io }) => {
       keepTrailing: sameDerivation && count > previousCount,
     }),
   };
+
+  remove(existingKey.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    extendedKeyName: existingKey.name,
+  })));
+  collection.extendedKeys[keyIndex] = updatedKey;
 
   // Enqueue addresses for balance checking
   enqueue({
