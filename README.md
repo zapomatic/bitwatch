@@ -109,7 +109,7 @@ If the desire is to run a sovereign monitoring node (for privacy reasons), the f
 
 ### Development Setup
 
-Use Node 22 (the version in `.nvmrc`). On Node 24, `playwright test --list` was still hanging after 40 seconds; on Node 22 it finished.
+Use Node 22 (the version in `.nvmrc`). Playwright hangs when loading the tests on Node 24 and later.
 
 ```bash
 npm run setup
