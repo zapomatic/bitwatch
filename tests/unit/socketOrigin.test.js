@@ -5,40 +5,37 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
+import { listen } from "./helpers/websocket.js";
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "bitwatch-origin-"));
 process.env.DATA_DIR = dataDir;
 const { default: socketIO } = await import("../../server/io/index.js");
 
 const server = http.createServer();
-let port;
+let url;
 
 before(async () => {
   socketIO.init(server);
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  port = server.address().port;
+  url = await listen(server);
 });
 
 after(async () => {
-  await socketIO.io.close();
+  await new Promise((resolve) => server.close(resolve));
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-// Resolves true when the handshake is accepted, false when it is refused
-// (Engine.IO answers a refused upgrade with 400, a refused poll with 403)
 const connects = (headers) =>
   new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/socket.io/?EIO=4&transport=websocket`, {
+    const ws = new WebSocket(url, {
       headers,
+      handshakeTimeout: 5000,
     });
-    ws.on("open", () => {
-      ws.close();
-      resolve(true);
-    });
+    ws.on("open", () => ws.close());
+    ws.on("close", () => resolve(true));
     ws.on("unexpected-response", (req, res) => {
-      req.destroy();
-      if (res.statusCode === 400) resolve(false);
+      if (res.statusCode === 401) resolve(false);
       else reject(new Error(`unexpected status ${res.statusCode}`));
+      req.destroy();
     });
     ws.on("error", reject);
   });
@@ -77,12 +74,4 @@ test("does not let X-Forwarded-Host vouch for an origin", async () => {
     "x-forwarded-host": "example.com",
   };
   assert.equal(await connects(headers), false);
-});
-
-test("refuses other websites over long polling too", async () => {
-  const response = await globalThis.fetch(
-    `http://127.0.0.1:${port}/socket.io/?EIO=4&transport=polling`,
-    { headers: { origin: "https://example.com" } }
-  );
-  assert.equal(response.status, 403);
 });

@@ -28,8 +28,8 @@
     "bip32": "^4.0.0",
     "bitcoinjs-lib": "^6.1.7",
     "bs58check": "^4.0.0",
-    "socket.io": "^4.8.1",
-    "tiny-secp256k1": "^2.2.3"
+    "tiny-secp256k1": "^2.2.3",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@babel/core": "^7.27.1",
@@ -40,7 +40,6 @@
     "@eslint/js": "^9.26.0",
     "@playwright/test": "^1.66.1",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "ws": "^8.18.2"
+    "eslint-plugin-react-hooks": "^5.2.0"
   }
 }

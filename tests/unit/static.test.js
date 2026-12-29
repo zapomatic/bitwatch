@@ -15,7 +15,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { WebSocket } from "ws";
 import serveStatic from "../../server/lib/static.js";
+import { connect, emitWithAck } from "./helpers/websocket.js";
 
 const INDEX = "<!doctype html>index";
 // Far larger than the socket buffers, so a download can be left unfinished
@@ -195,10 +197,16 @@ test("the server serves the page next to an origin-checked socket", { timeout: 3
   assert.ok([200, 404].includes(page.status));
   assert.equal(page.headers["x-powered-by"], undefined);
 
-  const socket = "/socket.io/?EIO=4&transport=polling";
-  const own = await get(socket, { to, headers: { Origin: `http://127.0.0.1:${to}` } });
-  assert.equal(own.status, 200);
-  assert.match(own.body, /"sid"/);
-  const other = await get(socket, { to, headers: { Origin: "http://evil.example" } });
-  assert.equal(other.status, 403);
+  const url = `ws://127.0.0.1:${to}/ws`;
+  const own = await connect(t, url, { origin: `http://127.0.0.1:${to}` });
+  assert.ok("apiDelay" in await emitWithAck(own, 0, "getConfig"));
+
+  const other = new WebSocket(url, { origin: "http://evil.example" });
+  t.after(() => other.terminate());
+  const [error] = await once(other, "error", { signal: globalThis.AbortSignal.timeout(5000) });
+  assert.match(error.message, /Unexpected server response: 401/);
+
+  const legacy = await get("/socket.io/?EIO=4&transport=polling", { to });
+  assert.equal(legacy.status, page.status);
+  assert.equal(legacy.body, page.body);
 });
