@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Other websites open in your browser can no longer connect to Bitwatch and read or change its settings. If you run it behind your own reverse proxy, the proxy must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`), or the page will not connect.
 - The extended key and descriptor dialogs now stay open when saving fails, keeping what you typed and showing the error, instead of closing as if they had saved.
 - Descriptors pasted with a `#` checksum at the end are now accepted. Combined `<0;1>` descriptors now say to add receive and change separately.
 - "Track with WebSocket" now updates balances as soon as Mempool reports a transaction, instead of waiting for the regular check. Many Mempool servers allow only one live address by default; the others keep updating on the regular check.
