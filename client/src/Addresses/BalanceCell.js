@@ -118,6 +118,9 @@ const BalanceCell = ({
                 fontSize: "1rem",
                 visibility: queued ? "visible" : "hidden",
                 animation: queued ? "spin 1s linear infinite" : "none",
+                "@media (prefers-reduced-motion: reduce)": {
+                  animation: "none",
+                },
                 "@keyframes spin": {
                   "0%": { transform: "rotate(0deg)" },
                   "100%": { transform: "rotate(360deg)" },
