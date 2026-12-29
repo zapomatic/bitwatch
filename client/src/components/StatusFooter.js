@@ -94,8 +94,9 @@ export default function StatusFooter({ onVersion }) {
       if (state.monitor) Object.assign(defaultMonitorSettings, state.monitor);
     };
     const onConnect = () => {
-      socketIO.emit("client", {}, ({ version, ...state }) => {
-        onVersion(version);
+      socketIO.emit("client", {}, (state) => {
+        if (!state || state.error) return;
+        onVersion(state.version);
         setServerState("CONNECTED");
         onUpdateState(state);
       });
