@@ -4,7 +4,7 @@ const copyWithFallback = async (text) => {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Local HTTP deployments may expose the API but reject clipboard writes.
+      // Try the legacy copy path when the Clipboard API rejects the write.
     }
   }
 
@@ -14,11 +14,15 @@ const copyWithFallback = async (text) => {
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
   document.body.appendChild(textarea);
-  textarea.select();
-  const successful = document.execCommand("copy");
-  document.body.removeChild(textarea);
-  previousFocus?.focus?.();
-  return successful;
+  try {
+    textarea.select();
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+    previousFocus?.focus?.();
+  }
 };
 
 export default copyWithFallback;

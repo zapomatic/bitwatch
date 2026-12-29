@@ -13,6 +13,7 @@ import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 import copyWithFallback from "../utils/copyToClipboard";
+
 const AddressCell = ({ address, apiEndpoint, setNotification }) => {
   const [copied, setCopied] = useState(false);
 
@@ -53,7 +54,6 @@ const AddressCell = ({ address, apiEndpoint, setNotification }) => {
           onClick={handleCopy}
           icon={<ContentCopyIcon fontSize="small" />}
           aria-label="Copy full address"
-          title="Copy full address"
         />
       </Tooltip>
     </Box>
@@ -269,6 +269,7 @@ const AddressRow = ({
       <TableCell>
         <Box className="crystal-flex crystal-flex-start crystal-gap-1">
           <Tooltip
+            describeChild
             title={
               address.trackWebsocket
                 ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
@@ -280,6 +281,7 @@ const AddressRow = ({
               component="span"
               variant="body2"
               tabIndex={0}
+              role="img"
               aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
               sx={{ color: address.trackWebsocket ? "#4CAF50" : "#777" }}
             >

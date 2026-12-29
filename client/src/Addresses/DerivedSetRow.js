@@ -193,7 +193,6 @@ const DerivedSetRow = ({
                 icon={<ContentCopyIcon fontSize="small" />}
                 data-testid={`${id}-copy-button`}
                 aria-label={copyLabel}
-                title={copyLabel}
               />
             </Tooltip>
           </Box>
