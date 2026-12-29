@@ -193,7 +193,9 @@ function AppContent() {
     socketIO.emit(
       "client",
       {},
-      ({ version, websocketState, apiState, queue, monitor }) => {
+      (response) => {
+        if (!response || response.error) return;
+        const { version, websocketState, apiState, queue, monitor } = response;
         setVersion(version);
         setWebsocketState(websocketState);
         setApiState(apiState);

@@ -59,6 +59,15 @@ function Config() {
 
   useEffect(() => {
     socketIO.emit("getConfig", {}, (response) => {
+      if (!response || response.error) {
+        // Keep the defaults out of sight of a save: tell the user it did not load
+        setNotification({
+          open: true,
+          message: `Could not load configuration${response?.error ? `: ${response.error}` : ""}`,
+          severity: "error",
+        });
+        return;
+      }
       const mergedConfig = { ...DEFAULT_CONFIG, ...response };
       setConfig(mergedConfig);
     });
