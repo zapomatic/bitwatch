@@ -5,6 +5,8 @@ export default async (page) => {
   // Navigate to integrations
   await findAndClick(page, "integrations-button");
   console.log("Integrations opened");
+  await expect(page.getByRole("button", { name: "Save Integrations" })).toBeEnabled();
+
   // Fill in Telegram configuration
   await page.fill(
     "#telegram-token",
