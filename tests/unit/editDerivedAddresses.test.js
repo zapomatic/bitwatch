@@ -105,7 +105,10 @@ for (const { field, edit, input, derive } of cases) {
     assert.deepEqual(chatEdited.notify, { chatId: "222" });
     assert.deepEqual(chatEdited.addresses, originalAddresses);
 
-    const renamed = await save({ name: "Spending" });
+    const renamed = await save({
+      name: "Spending",
+      ...(field === "extendedKeys" && { originalName: "Savings" }),
+    });
     const renamedAddresses = originalAddresses.map((addr) => ({
       ...addr,
       name: addr.index === 0 ? "Rent" : `Spending ${addr.index}`,
