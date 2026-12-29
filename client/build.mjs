@@ -1,7 +1,7 @@
 // `node build.mjs` writes the production client to ./build.
 // `node build.mjs --serve <port>` serves a development copy on 127.0.0.1,
 // rebuilding and reloading the page on changes under src/.
-/* global console, URL */
+/* global console, process, URL */
 import { context } from "esbuild";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
@@ -64,8 +64,13 @@ const ctx = await context({
 });
 
 if (dev) {
-  // A source error is printed by esbuild; keep serving so that fixing it recovers
-  await ctx.rebuild().catch(() => {});
+  // A source error is printed by esbuild; keep serving so that fixing it recovers.
+  // Without reload (the e2e tests) nobody will fix it, so fail before serving.
+  await ctx.rebuild().catch(async () => {
+    if (!args["no-reload"]) return;
+    await ctx.dispose();
+    process.exit(1);
+  });
   await ctx.watch();
   const { port } = await ctx.serve({
     host: "127.0.0.1",
