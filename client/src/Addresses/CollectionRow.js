@@ -373,7 +373,7 @@ const CollectionRow = ({
                       ))}
                       {(collection.descriptors || []).map((descriptor) => (
                         <DerivedSetRow
-                          key={descriptor.descriptor}
+                          key={descriptor.name}
                           item={descriptor}
                           id={descriptor.descriptor}
                           kind="descriptor"

@@ -62,7 +62,10 @@ const DescriptorDialog = ({
   };
 
   const handleSubmit = async () => {
-    const result = await onSave(collectionName, formData);
+    const payload = descriptor
+      ? { ...formData, originalName: descriptor.name }
+      : formData;
+    const result = await onSave(collectionName, payload);
     if (result?.error) {
       setError(result.error.toString());
       return;

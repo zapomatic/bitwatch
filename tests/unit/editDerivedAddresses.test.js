@@ -79,7 +79,7 @@ for (const { field, edit, input, derive } of cases) {
     });
 
     let saved;
-    context.mock.method(memory, "saveDb", () => {
+    const saveDb = context.mock.method(memory, "saveDb", () => {
       saved = globalThis.structuredClone(collection[field][0]);
       return true;
     });
@@ -145,5 +145,55 @@ for (const { field, edit, input, derive } of cases) {
       addresses.slice(1).map((addr) => addr.address)
     );
     assert.deepEqual(shifted.addresses.slice(0, 4), monitored.addresses.slice(1));
+
+    if (field === "descriptors") {
+      const checksummed = await save({
+        originalName: "Spending",
+        name: "Checking",
+        descriptor: `${descriptor}#abcd1234`,
+      });
+      assert.equal(checksummed.name, "Checking");
+      assert.equal(checksummed.descriptor, `${descriptor}#abcd1234`);
+      assert.equal(Object.hasOwn(checksummed, "originalName"), false);
+      assert.deepEqual(checksummed.addresses, shifted.addresses.map((addr) => ({
+        ...addr,
+        name: `Checking ${addr.index}`,
+      })));
+
+      const changeDescriptor = `pkh(${key}/1/*)`;
+      const changed = await save({
+        originalName: "Checking",
+        descriptor: changeDescriptor,
+      });
+      const expected = deriveAddresses(changeDescriptor, 0, 5, 1);
+      assert.equal(expected.success, true);
+      assert.deepEqual(
+        changed.addresses.map((addr) => addr.address),
+        expected.data.map((addr) => addr.address)
+      );
+      assert.equal(changed.addresses.some((addr) => addr.notify?.chatId === "555"), false);
+
+      collection.descriptors.push({ ...parent, name: "Other" });
+      const beforeConflicts = globalThis.structuredClone(memory.db.collections);
+      const saveCount = saveDb.mock.callCount();
+      for (const [changes, error] of [
+        [{ name: "Other" }, "Another descriptor with this name already exists"],
+        [{ descriptor }, "Another descriptor with this descriptor string already exists"],
+      ]) {
+        const result = await editDescriptor({
+          data: {
+            collectionName: "Wallet",
+            originalName: "Checking",
+            name: "Checking",
+            descriptor: changeDescriptor,
+            ...changes,
+          },
+          io,
+        });
+        assert.deepEqual(result, { error });
+        assert.deepEqual(memory.db.collections, beforeConflicts);
+        assert.equal(saveDb.mock.callCount(), saveCount);
+      }
+    }
   });
 }
