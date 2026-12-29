@@ -120,7 +120,21 @@ const findMatches = (query) => {
   const normalizedQuery = `${query || ""}`.trim().toLowerCase();
   if (!normalizedQuery) return [];
 
-  return getCollectionItems().filter((item) => {
+  const items = getCollectionItems();
+
+  // Exact matches win, so a name that starts another name stays selectable.
+  for (const getValue of [
+    getItemPath,
+    (item) => item.address.address,
+    (item) => item.address.name,
+  ]) {
+    const exact = items.filter(
+      (item) => `${getValue(item) || ""}`.toLowerCase() === normalizedQuery
+    );
+    if (exact.length) return exact;
+  }
+
+  return items.filter((item) => {
     const searchable = [
       item.address.address,
       item.address.name,
