@@ -12,27 +12,24 @@ import BalanceCell from "./BalanceCell";
 import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
-const AddressCell = ({ address, apiEndpoint }) => {
+import copyWithFallback from "../utils/copyToClipboard";
+const AddressCell = ({ address, apiEndpoint, setNotification }) => {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = (e) => {
+  const handleCopy = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const textarea = document.createElement("textarea");
-    textarea.value = address;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-
-    textarea.select();
-    const successful = document.execCommand("copy");
+    const successful = await copyWithFallback(address);
     if (successful) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+      setNotification({
+        open: true,
+        message: "Copied to clipboard",
+        severity: "success",
+      });
     }
-
-    document.body.removeChild(textarea);
   };
 
   return (
@@ -50,12 +47,15 @@ const AddressCell = ({ address, apiEndpoint }) => {
       >
         {`${address.slice(0, ADDRESS_DISPLAY_LENGTH)}...`}
       </Box>
-      <IconButtonStyled
-        size="small"
-        onClick={handleCopy}
-        icon={<ContentCopyIcon fontSize="small" />}
-        title={copied ? "Copied!" : "Copy full address"}
-      />
+      <Tooltip title={copied ? "Copied!" : "Copy full address"}>
+        <IconButtonStyled
+          size="small"
+          onClick={handleCopy}
+          icon={<ContentCopyIcon fontSize="small" />}
+          aria-label="Copy full address"
+          title="Copy full address"
+        />
+      </Tooltip>
     </Box>
   );
 };
@@ -196,7 +196,11 @@ const AddressRow = ({
         </Box>
       </TableCell>
       <TableCell>
-        <AddressCell address={address.address} apiEndpoint={apiEndpoint} />
+        <AddressCell
+          address={address.address}
+          apiEndpoint={apiEndpoint}
+          setNotification={setNotification}
+        />
       </TableCell>
       <TableCell className="crystal-table-cell">
         <Box className="crystal-flex crystal-flex-start">
@@ -272,26 +276,14 @@ const AddressRow = ({
             }
             arrow
           >
-            <Typography variant="body2">
-              {address.trackWebsocket ? (
-                <span
-                  role="img"
-                  aria-label="WebSocket tracking enabled"
-                  title="WebSocket tracking enabled"
-                  style={{ color: "#4CAF50" }}
-                >
-                  ●
-                </span>
-              ) : (
-                <span
-                  role="img"
-                  aria-label="WebSocket tracking disabled"
-                  title="WebSocket tracking disabled"
-                  style={{ color: "#AAA" }}
-                >
-                  ●
-                </span>
-              )}
+            <Typography
+              component="span"
+              variant="body2"
+              tabIndex={0}
+              aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
+              sx={{ color: address.trackWebsocket ? "#4CAF50" : "#777" }}
+            >
+              {address.trackWebsocket ? "● On" : "○ Off"}
             </Typography>
           </Tooltip>
         </Box>
