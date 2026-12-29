@@ -53,7 +53,7 @@ const AddressTable = ({
               </Tooltip>
             </Box>
           </TableCell>
-          <TableCell></TableCell>
+          <TableCell aria-label="Actions" />
         </TableRow>
       </TableHead>
       <TableBody data-testid={dataTestId}>

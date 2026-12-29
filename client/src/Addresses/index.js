@@ -8,7 +8,6 @@ import {
   TableSortLabel,
   TableRow,
   Toolbar,
-  Typography,
   Box,
   Dialog,
   DialogActions,
@@ -641,8 +640,7 @@ export default function Addresses() {
   if (loading) {
     return (
       <div className="crystal-panel">
-        <Title>
-          <Toolbar
+        <Toolbar
             sx={{
               flexDirection: "row",
               gap: 2,
@@ -652,20 +650,10 @@ export default function Addresses() {
               width: "100%",
             }}
           >
-            <Typography
-              component="h1"
-              variant="h6"
-              color="inherit"
-              noWrap
-              sx={{
-                flexGrow: 1,
-                color: "var(--theme-secondary)",
-              }}
-            >
+            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
               Loading...
-            </Typography>
-          </Toolbar>
-        </Title>
+            </Title>
+        </Toolbar>
       </div>
     );
   }
@@ -673,8 +661,7 @@ export default function Addresses() {
   return (
     <>
       <div className="crystal-panel">
-        <Title>
-          <Toolbar
+        <Toolbar
             sx={{
               flexDirection: "row",
               flexWrap: "wrap",
@@ -686,18 +673,9 @@ export default function Addresses() {
               width: "100%",
             }}
           >
-            <Typography
-              component="h1"
-              variant="h6"
-              color="inherit"
-              noWrap
-              sx={{
-                flexGrow: 1,
-                color: "var(--theme-secondary)",
-              }}
-            >
+            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
               Watch List
-            </Typography>
+            </Title>
             <Box
               sx={{
                 display: "flex",
@@ -767,6 +745,8 @@ export default function Addresses() {
               <Button
                 className="crystal-button"
                 onClick={handleToggleDisplayUnit}
+                aria-label={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
+                title={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
                 sx={{
                   background: "var(--theme-surface)",
                   color: "var(--theme-text)",
@@ -804,7 +784,6 @@ export default function Addresses() {
               </Button>
             </Box>
           </Toolbar>
-        </Title>
         <Box
           className="scrollable-container"
           sx={{
@@ -900,7 +879,7 @@ export default function Addresses() {
                     Mempool
                   </TableSortLabel>
                 </TableCell>
-                <TableCell className="crystal-table-header"></TableCell>
+                <TableCell className="crystal-table-header" aria-label="Actions" />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -920,9 +899,11 @@ export default function Addresses() {
                       aria-label="Collection Name"
                       placeholder="Collection Name"
                       style={{ width: "100%" }}
-                      onKeyPress={(e) => {
+                      onKeyDown={(e) => {
                         if (e.key === "Enter" && newCollection.name.trim()) {
                           handleAddCollection();
+                        } else if (e.key === "Escape") {
+                          setNewCollection(null);
                         }
                       }}
                       autoFocus
