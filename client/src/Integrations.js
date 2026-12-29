@@ -3,12 +3,14 @@ import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Title from "./Title";
 import socketIO from "./io";
+import { loadSettings } from "./utils/loadSettings.js";
 import CrystalNotification from "./components/CrystalNotification";
 import "./theme.css";
 import Box from "@mui/material/Box";
 import { FormControlLabel, Switch } from "@mui/material";
 
 function Integrations() {
+  const [loaded, setLoaded] = useState(false);
   const [config, setConfig] = useState({});
   const [saving, setSaving] = useState(false);
   const [notification, setNotification] = useState({
@@ -18,7 +20,7 @@ function Integrations() {
   });
 
   useEffect(() => {
-    socketIO.emit("getIntegrations", {}, (response) => {
+    return loadSettings("getIntegrations", (response) => {
       if (!response || response.error) {
         setNotification({
           open: true,
@@ -28,6 +30,8 @@ function Integrations() {
         return;
       }
       setConfig(response);
+      setLoaded(true);
+      setNotification((previous) => ({ ...previous, open: false }));
     });
   }, []);
 
@@ -41,6 +45,7 @@ function Integrations() {
   const showSavedToken = token === undefined && !!config.telegram?.hasToken;
 
   const saveConfig = useCallback(() => {
+    if (!loaded || saving) return;
     setSaving(true);
     socketIO.emit("saveIntegrations", config, (response) => {
       if (!response) {
@@ -75,7 +80,7 @@ function Integrations() {
         },
       }));
     });
-  }, [config, token]);
+  }, [config, loaded, saving, token]);
 
   const handleChange = (section, field, value) => {
     setConfig((prev) => ({
@@ -254,7 +259,7 @@ function Integrations() {
             <Button
               className="crystal-button crystal-button-primary"
               onClick={saveConfig}
-              disabled={saving}
+              disabled={!loaded || saving}
               data-testid="save-integrations"
               aria-label="Save Integrations"
             >
