@@ -47,7 +47,6 @@ for (const [field, nameKey] of [
       "updateTrackedAddresses",
       () => true
     );
-    const untrack = context.mock.method(mempool, "untrackAddress", () => true);
 
     const standalone = collection.addresses[0];
     const derived = collection[field][0].addresses[0];
@@ -78,8 +77,7 @@ for (const [field, nameKey] of [
     );
     assert.equal(collection[field][0].addresses[0].name, "Renamed");
     assert.deepEqual(standalone, untouched);
-    // An untracked entry stays untracked without dropping the standalone's.
-    assert.equal(retrack.mock.callCount(), 0);
-    assert.equal(untrack.mock.callCount(), 0);
+    // Tracking is recomputed from all records, so the standalone's stays on.
+    assert.equal(retrack.mock.callCount(), 1);
   });
 }

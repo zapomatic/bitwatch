@@ -7,7 +7,7 @@ import logger from "./logger.js";
 
 // Socket inactivity limit: a reply that sends nothing (or stalls mid-body) for
 // this long is abandoned so the queue can move on to the next address.
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 30000;
 
 const attemptCall = async (addr, testResponse, timeoutMs = REQUEST_TIMEOUT_MS) => {
   return new Promise((resolve, reject) => {
