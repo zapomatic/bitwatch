@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Bitwatch now refuses private extended keys (`xprv`, `yprv`, `zprv`), including inside descriptors, when you add or edit an entry or import a file. Before, they were accepted, saved in plain text in the database and written to the server log. Bitwatch only needs public keys (`xpub`). If you added a private key, move those funds to a new wallet, then delete the entry. Backups and exports made earlier still contain it.
 - Collection, extended key and descriptor rows now show a warning while any of their addresses has a change to accept, including when equal amounts were received and sent. Before, those cancelled out and the row showed a green check.
 - Adding an address now rejects text that is not a valid Bitcoin address, such as a mistyped character, so it is never saved as a watched address. Leading and trailing spaces are ignored. Telegram `/addaddress` uses the same check.
 - Adding the same extended key with a second derivation path (for example `m/0` for receive and `m/1` for change) now creates a second entry instead of replacing the first and its addresses. Adding a name that is already used, or the same key and path twice, now returns an error. If you lost a branch this way, add it again.
