@@ -254,9 +254,8 @@ export const acceptChanges = (query) => {
       (item) => getBalanceChanges(item.address).length
     );
     const skipped = items.filter((item) => !item.address.actual).length;
-    pendingItems.forEach(acceptItem);
     if (pendingItems.length) {
-      if (!memory.saveDb()) {
+      if (!memory.commit(() => pendingItems.forEach(acceptItem))) {
         logger.error("Failed to save accepted Telegram balance changes");
         return {
           message:
@@ -297,8 +296,7 @@ export const acceptChanges = (query) => {
     };
   }
 
-  acceptItem(item);
-  if (!memory.saveDb()) {
+  if (!memory.commit(() => acceptItem(item))) {
     logger.error(
       `Failed to save accepted Telegram balance for ${getItemPath(item)}`
     );

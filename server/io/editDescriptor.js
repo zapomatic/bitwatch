@@ -97,25 +97,26 @@ export default async ({ data: { originalName, ...data }, io }) => {
     }),
   };
 
+  const saved = memory.commit(() => {
+    collection.descriptors[descriptorIndex] = updatedDescriptor;
+  });
+  if (!saved) {
+    logger.error("Failed to save descriptor changes");
+    return { error: "Failed to save descriptor changes" };
+  }
+
   remove(existingDescriptor.addresses.map(({ address }) => ({
     address,
     collectionName: data.collectionName,
     descriptorName: existingDescriptor.name,
   })));
-  collection.descriptors[descriptorIndex] = updatedDescriptor;
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     descriptorName: data.name,
   });
-
-  const saveResult = memory.saveDb();
   mempool.updateTrackedAddresses();
-  if (!saveResult) {
-    logger.error("Failed to save descriptor changes");
-    return { error: "Failed to save descriptor changes" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

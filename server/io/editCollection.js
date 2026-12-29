@@ -21,33 +21,37 @@ export default async ({ data, io }) => {
     return { error: "Collection not found" };
   }
 
-  // Rename only when the name actually changes
-  if (newName !== oldName) {
-    if (memory.db.collections[newName]) {
-      logger.error("editCollection: Collection with new name already exists");
-      return { error: "Collection with new name already exists" };
+  if (newName !== oldName && memory.db.collections[newName]) {
+    logger.error("editCollection: Collection with new name already exists");
+    return { error: "Collection with new name already exists" };
+  }
+
+  const saved = memory.commit(() => {
+    // Rename only when the name actually changes
+    if (newName !== oldName) {
+      memory.db.collections[newName] = memory.db.collections[oldName];
+      delete memory.db.collections[oldName];
     }
-    memory.db.collections[newName] = memory.db.collections[oldName];
-    delete memory.db.collections[oldName];
+
+    // Apply a notification chat ID override when provided (blank clears it)
+    if (notify !== undefined) {
+      const collection = memory.db.collections[newName];
+      if (notify?.chatId) {
+        collection.notify = { chatId: notify.chatId };
+      } else {
+        delete collection.notify;
+      }
+    }
+  });
+  if (!saved) {
+    logger.error("Failed to save collection changes");
+    return { error: "Failed to save collection changes" };
+  }
+
+  if (newName !== oldName) {
     for (const item of [...queue.items, ...activeItems]) {
       if (item.collectionName === oldName) item.collectionName = newName;
     }
-  }
-
-  // Apply a notification chat ID override when provided (blank clears it)
-  if (notify !== undefined) {
-    const collection = memory.db.collections[newName];
-    if (notify?.chatId) {
-      collection.notify = { chatId: notify.chatId };
-    } else {
-      delete collection.notify;
-    }
-  }
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("Failed to save collection changes");
-    return { error: "Failed to save collection changes" };
   }
 
   io.emit("updateState", { collections: memory.db.collections, queue });

@@ -22,23 +22,9 @@ export default async ({ data, io }) => {
     return { error: "Missing required fields" };
   }
 
-  // Create collection if it doesn't exist
-  if (!memory.db.collections[data.collectionName]) {
-    memory.db.collections[data.collectionName] = {
-      addresses: [],
-      extendedKeys: [],
-      descriptors: [],
-    };
-  }
-
   // Check if descriptor already exists
-  const collection = memory.db.collections[data.collectionName];
-  // upgrade old db versions
-  if (!collection.descriptors) {
-    collection.descriptors = [];
-  }
   if (
-    collection.descriptors.some(
+    memory.db.collections[data.collectionName]?.descriptors?.some(
       (d) => d.name === data.name || d.descriptor === data.descriptor
     )
   ) {
@@ -115,20 +101,22 @@ export default async ({ data, io }) => {
     })),
   };
 
-  // Add descriptor to collection
-  collection.descriptors.push(desc);
+  const saved = memory.commit(() => {
+    const collection = memory.ensureCollection(data.collectionName);
+    // upgrade old db versions
+    collection.descriptors ||= [];
+    collection.descriptors.push(desc);
+  });
+  if (!saved) {
+    logger.error("Failed to save descriptor");
+    return { error: "Failed to save descriptor" };
+  }
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     descriptorName: data.name,
   });
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("Failed to save descriptor");
-    return { error: "Failed to save descriptor" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

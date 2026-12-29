@@ -19,14 +19,14 @@ export default async ({ data, io }) => {
     return { error: "Collection already exists" };
   }
 
-  memory.db.collections[data.collectionName] = {
-    addresses: data.addresses || [],
-    extendedKeys: data.extendedKeys || [],
-    descriptors: data.descriptors || [],
-  };
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
+  const saved = memory.commit(() => {
+    memory.db.collections[data.collectionName] = {
+      addresses: data.addresses || [],
+      extendedKeys: data.extendedKeys || [],
+      descriptors: data.descriptors || [],
+    };
+  });
+  if (!saved) {
     logger.error("Failed to save collection");
     return { error: "Failed to save collection" };
   }

@@ -95,25 +95,26 @@ export default async ({ data: { originalName, ...data }, io }) => {
     }),
   };
 
+  const saved = memory.commit(() => {
+    collection.extendedKeys[keyIndex] = updatedKey;
+  });
+  if (!saved) {
+    logger.error("Failed to save extended key changes");
+    return { error: "Failed to save extended key changes" };
+  }
+
   remove(existingKey.addresses.map(({ address }) => ({
     address,
     collectionName: data.collectionName,
     extendedKeyName: existingKey.name,
   })));
-  collection.extendedKeys[keyIndex] = updatedKey;
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     extendedKeyName: data.name,
   });
-
-  const saveResult = memory.saveDb();
   mempool.updateTrackedAddresses();
-  if (!saveResult) {
-    logger.error("Failed to save extended key changes");
-    return { error: "Failed to save extended key changes" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
