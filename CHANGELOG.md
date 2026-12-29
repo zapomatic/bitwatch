@@ -18,3 +18,4 @@
 - Development no longer needs global `nodemon` or `concurrently` installs: the server reloads with `node --watch`. Removed the redundant `async` and TypeScript-ESLint packages.
 - The Docker instructions now run the container in the background without `--rm`, so monitoring survives closing the terminal and reboots. They also cover Linux data folder ownership, keeping port 3117, upgrading, and the lack of a login.
 - Corrected the development and testing instructions (Node 22, the Chromium install, port 3118) and the license (MIT, matching `LICENSE`). Removed the unedited Create React App `client/README.md`.
+- Switching to another tab and back no longer closes open dialogs or discards text you typed in them. Balances stay on screen while the page refreshes its state.
