@@ -33,7 +33,7 @@ const AddressTable = ({
           <TableCell>Mempool</TableCell>
           <TableCell>
             <Box className="crystal-flex crystal-flex-start crystal-gap-1">
-              <Tooltip title="Live tracking via mempool.space WebSocket" arrow>
+              <Tooltip title="Live tracking via your configured Mempool server WebSocket" arrow>
                 <Typography
                   variant="body2"
                   sx={{
