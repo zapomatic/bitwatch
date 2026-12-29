@@ -2,6 +2,7 @@ import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import repairTaprootAddresses from "../lib/repairTaprootAddresses.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
   logger.info("Importing collections");
@@ -40,6 +41,12 @@ export default async ({ data, io }) => {
             error: `Invalid extended key structure in collection ${name}`,
           };
         }
+        if (hasPrivateKey(extKey.key)) {
+          logger.error(`Private key in extended key ${extKey.name} in collection ${name}`);
+          return {
+            error: `${PRIVATE_KEY_ERROR} (extended key "${extKey.name}" in collection "${name}")`,
+          };
+        }
       }
     }
 
@@ -50,6 +57,12 @@ export default async ({ data, io }) => {
           logger.error(`Invalid descriptor structure in collection ${name}`);
           return {
             error: `Invalid descriptor structure in collection ${name}`,
+          };
+        }
+        if (hasPrivateKey(desc.descriptor)) {
+          logger.error(`Private key in descriptor ${desc.name} in collection ${name}`);
+          return {
+            error: `${PRIVATE_KEY_ERROR} (descriptor "${desc.name}" in collection "${name}")`,
           };
         }
       }

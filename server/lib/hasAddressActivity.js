@@ -7,7 +7,8 @@ export default (addr) => {
     (addr.actual.chain_in > 0 ||
       addr.actual.chain_out > 0 ||
       addr.actual.mempool_in > 0 ||
-      addr.actual.mempool_out > 0);
+      addr.actual.mempool_out > 0 ||
+      addr.actual.tx_count > 0);
 
   // Check expected balances
   const hasExpectedActivity =

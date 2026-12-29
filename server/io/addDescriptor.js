@@ -3,8 +3,14 @@ import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
+  if (hasPrivateKey(data.descriptor)) {
+    logger.error("addDescriptor: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   logger.info(
     `Adding descriptor ${data.collectionName}/${data.name}, gap: ${data.gapLimit}, skip: ${data.skip}, initial: ${
       data.initialAddresses

@@ -2,19 +2,20 @@
 
 ## Unreleased
 
-- Taproot addresses (`tr()` descriptors, `vpub` keys and BIP86 paths) are now derived correctly. Earlier versions watched addresses that are not part of your wallet, without any error. Saved Taproot addresses are replaced when Bitwatch starts, keeping their names and settings; their accepted balances reset, so check the new alerts.
-- When an address is listed on its own and also under an extended key or descriptor in the same collection, accepting, editing and auto-accept now change only the entry you used.
-- Add Extended Key and Add Descriptor dialogs open empty again instead of showing the previous entry, and typing in them is no longer lost when the page refreshes its data.
-- A failed save, such as a full disk, no longer empties `db.json`. The database is written to a temporary file and then renamed into place, and actions that fail to save report an error instead of appearing to succeed.
-- The Docker image now installs exactly the dependency versions recorded in the lockfiles, so rebuilding a release gives the same packages.
 - The warning icon on a failed address now shows why the balance check failed, and saving an API endpoint that does not start with `http://` or `https://` is rejected.
 - On phone-width screens the Watch List toolbar now wraps, so New Collection and the BTC/sats toggle can be reached.
+- The Mempool socket now retries every 10 seconds for as long as Bitwatch runs, so it comes back after your Mempool server restarts. Before, it gave up after about 10 attempts and stayed down until Bitwatch was restarted.
+- Watching a wallet on a Fulcrum-based Mempool server now keeps deriving receive addresses after early addresses have been spent. Before, Bitwatch stopped at the first batch and never watched or alerted on later addresses, with no warning shown. Existing wallets pick up the missing addresses at the next balance check.
+- Bitwatch now refuses private extended keys (`xprv`, `yprv`, `zprv`), including inside descriptors, when you add or edit an entry or import a file. Before, they were accepted, saved in plain text in the database and written to the server log. Bitwatch only needs public keys (`xpub`). If you added a private key, move those funds to a new wallet, then delete the entry. Backups and exports made earlier still contain it.
+- The Integrations page no longer receives the saved Telegram bot token, so other devices that open Bitwatch can't read it. The field stays empty and keeps the saved token unless you enter a new one or press Clear. Earlier versions sent it to every browser that could connect, so if others can reach your Bitwatch, consider replacing the token with @BotFather.
+- Saving Telegram settings while the bot is still connecting or reconnecting no longer leaves two bots running, which made each command reply twice and stopped balance alerts until Bitwatch was restarted.
 - Collection, extended key and descriptor rows now show a warning while any of their addresses has a change to accept, including when equal amounts were received and sent. Before, those cancelled out and the row showed a green check.
 - Adding an address now rejects text that is not a valid Bitcoin address, such as a mistyped character, so it is never saved as a watched address. Leading and trailing spaces are ignored. Telegram `/addaddress` uses the same check.
 - Adding the same extended key with a second derivation path (for example `m/0` for receive and `m/1` for change) now creates a second entry instead of replacing the first and its addresses. Adding a name that is already used, or the same key and path twice, now returns an error. If you lost a branch this way, add it again.
 - Telegram now sends each pending balance change once, even after a reconnect or restart, and alerts again when a balance returns to an earlier value. A failed send is retried at the next check. Pending changes are sent once more after upgrading.
 - The address dialog stays open with your entries when Bitwatch rejects an address, such as a duplicate, and shows the reason. Saving with a missing name or address now says what is required, and a successful add shows a confirmation.
 - Descriptors with a hardened step after the xpub, such as `wpkh(xpub/0'/*)`, are now rejected with a message showing where the hardened path belongs. Before, they silently watched a different set of addresses.
+- The footer API status light now follows the real API state: it turns red when requests fail and green again on recovery, and it is correct for collections that only have extended keys or descriptors, including right after the page loads.
 - Telegram setup now says to press Start on your bot before saving, shows why a save failed instead of always blaming the credentials, and says when Telegram is still off because the token or chat ID is missing.
 - Nested SegWit multisig descriptors (`sh(wsh(multi(...)))` and `sh(wsh(sortedmulti(...)))`) now derive the correct addresses. Earlier versions watched addresses that are not part of your wallet, without any error. Delete and re-add any such descriptor, because saved addresses are not updated automatically.
 - A mistyped or truncated extended key no longer stops the server. Adding or editing a key now shows the error, and monitoring keeps running.
@@ -40,7 +41,6 @@
 - Extended key presets now select a receive or change branch. If you used a removed preset, edit the saved derivation path to include the branch your wallet uses and verify the first derived address. For example, use `m/84'/0'/0'/0` for native SegWit receive addresses from the first account.
 - `npm run dev` no longer deletes `server/data/db.json`, and no longer fails when that file is missing.
 - Development no longer needs global `nodemon` or `concurrently` installs: the server reloads with `node --watch`. Removed the redundant `async` and TypeScript-ESLint packages.
-- A balance request that gets no reply, or stalls partway through its reply, now fails after 30 seconds and the address shows an error. Balance checks for the other addresses keep running instead of stopping.
 - The Docker instructions now run the container in the background without `--rm`, so monitoring survives closing the terminal and reboots. They also cover Linux data folder ownership, keeping port 3117, upgrading, and the lack of a login.
 - Corrected the development and testing instructions (Node 22, the Chromium install, port 3118) and the license (MIT, matching `LICENSE`). Removed the unedited Create React App `client/README.md`.
 - Switching to another tab and back no longer closes open dialogs or discards text you typed in them. Balances stay on screen while the page refreshes its state.

@@ -1,5 +1,7 @@
 import logger from "./logger.js";
 
+const BALANCE_TYPES = ["chain_in", "chain_out", "mempool_in", "mempool_out"];
+
 // Returns the balances in addr.actual that still need an alert, or null.
 // addr.alerted[type] holds the last value that was delivered, or false.
 export default (addr, collectionName) => {
@@ -13,8 +15,10 @@ export default (addr, collectionName) => {
     };
   }
 
+  // tx_count is stored in actual but is not a balance, so it never alerts.
   const changes = {};
   for (const [type, value] of Object.entries(addr.actual)) {
+    if (!BALANCE_TYPES.includes(type)) continue;
     if (value !== addr.expect[type] && addr.monitor?.[type] === "auto-accept") {
       logger.info(
         `auto-accept ${type} (${value}) for ${addr.address} (${collectionName}/${addr.name})`
