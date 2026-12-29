@@ -335,6 +335,17 @@ const sendMessage = async (message, chatId) => {
     );
     return !!result;
   } catch (error) {
+    // Telegram answered 400/403 for this chat only (bot blocked, chat ID wrong).
+    // The connection is fine, so keep the bot up for every other chat.
+    const status =
+      error.code === "ETELEGRAM" ? error.response?.statusCode : undefined;
+    if (status === 400 || status === 403) {
+      const reason = error.response?.body?.description || error.message;
+      logger.error(
+        `Telegram rejected message to chat ${targetChatId} (${status}): ${reason}`
+      );
+      return false;
+    }
     logger.error(`Failed to send Telegram message: ${error.message}`);
     if (error.code === "ETELEGRAM" && error.response && error.response.body) {
       logger.error(`Telegram API error: ${error.response.body.description}`);
