@@ -265,8 +265,17 @@ export const deriveAddress = (descriptor, index) => {
     let node = bip32.fromBase58(xpub, getKeyNetwork(xpub));
     if (path) {
       for (const seg of path.split("/")) {
-        node =
-          seg === "*" ? node.derive(index) : node.derive(parseInt(seg, 10));
+        if (seg === "*") {
+          node = node.derive(index);
+        } else if (/^\d+$/.test(seg)) {
+          node = node.derive(parseInt(seg, 10));
+        } else {
+          // An xpub cannot derive hardened children, and parseInt would
+          // silently turn "0'" or "0h" into "0", watching the wrong branch.
+          throw new Error(
+            `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+          );
+        }
       }
     } else {
       node = node.derive(index);
