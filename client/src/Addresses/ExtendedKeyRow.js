@@ -86,12 +86,7 @@ const ExtendedKeyRow = ({
   const handleEditClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    onEdit({
-      ...extendedKey,
-      keyIndex: collection.extendedKeys.findIndex(
-        (k) => k.key === extendedKey.key
-      ),
-    });
+    onEdit();
   };
 
   const handleDeleteClick = (e) => {
