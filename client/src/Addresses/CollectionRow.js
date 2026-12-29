@@ -138,20 +138,22 @@ const CollectionRow = ({
   };
 
   const handleRenameCollection = () => {
-    if (!newName) {
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
       setNotification({
+        open: true,
         message: "Please provide a name for the collection",
         severity: "error",
       });
       return;
     }
 
-    if (newName === collection.name) {
+    if (trimmedName === collection.name) {
       setIsEditing(false);
       return;
     }
 
-    onRenameCollection(collection.name, newName);
+    onRenameCollection(collection.name, trimmedName);
     setIsEditing(false);
   };
 
