@@ -827,9 +827,9 @@ export default function Addresses() {
                   sortDirection={
                     sortConfig.field === "name" ? sortConfig.direction : false
                   }
-                  data-testid="sort-by-name"
                 >
                   <TableSortLabel
+                    data-testid="sort-by-name"
                     active={sortConfig.field === "name"}
                     direction={
                       sortConfig.field === "name" ? sortConfig.direction : "asc"
@@ -846,9 +846,9 @@ export default function Addresses() {
                       ? sortConfig.direction
                       : false
                   }
-                  data-testid="sort-by-addresses"
                 >
                   <TableSortLabel
+                    data-testid="sort-by-addresses"
                     active={sortConfig.field === "addresses"}
                     direction={
                       sortConfig.field === "addresses"
@@ -865,9 +865,9 @@ export default function Addresses() {
                   sortDirection={
                     sortConfig.field === "chain_in" ? sortConfig.direction : false
                   }
-                  data-testid="sort-by-chain"
                 >
                   <TableSortLabel
+                    data-testid="sort-by-chain"
                     active={sortConfig.field === "chain_in"}
                     direction={
                       sortConfig.field === "chain_in"
@@ -886,9 +886,9 @@ export default function Addresses() {
                       ? sortConfig.direction
                       : false
                   }
-                  data-testid="sort-by-mempool"
                 >
                   <TableSortLabel
+                    data-testid="sort-by-mempool"
                     active={sortConfig.field === "mempool_in"}
                     direction={
                       sortConfig.field === "mempool_in"
