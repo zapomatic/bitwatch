@@ -357,7 +357,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: { xs: 12, sm: 7 },
+          pb: { xs: 14, sm: 12, md: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
@@ -392,8 +392,8 @@ function AppContent() {
           py: 1,
           px: 2,
           display: "flex",
-          flexWrap: { xs: "wrap", sm: "nowrap" },
-          gap: { xs: 0.5, sm: 0 },
+          flexWrap: { xs: "wrap", md: "nowrap" },
+          gap: { xs: 0.5, md: 0 },
           justifyContent: "space-between",
           alignItems: "center",
         }}
@@ -401,10 +401,10 @@ function AppContent() {
         <Box
           sx={{
             display: "flex",
-            flexWrap: { xs: "wrap", sm: "nowrap" },
+            flexWrap: { xs: "wrap", md: "nowrap" },
             alignItems: "center",
-            gap: { xs: 1, sm: 2 },
-            width: { xs: "100%", sm: "auto" },
+            gap: { xs: 1, sm: 2, md: 1, lg: 2 },
+            width: { xs: "100%", md: "auto" },
           }}
         >
           <StatusIndicator label="Bitwatch Socket" state={serverState} />
