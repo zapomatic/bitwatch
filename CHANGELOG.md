@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A failed save, such as a full disk, no longer empties `db.json`. The database is written to a temporary file and then renamed into place, and actions that fail to save report an error instead of appearing to succeed.
 - The Docker image now installs exactly the dependency versions recorded in the lockfiles, so rebuilding a release gives the same packages.
 - Screen readers now announce whether an extended key or descriptor section is expanded.
 - Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.

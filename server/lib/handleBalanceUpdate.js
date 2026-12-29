@@ -179,7 +179,10 @@ export default async ({
   }
 
   // Save the database if changes were detected
-  memory.saveDb();
+  if (!memory.saveDb()) {
+    logger.error(`Failed to save balance update for ${address}`);
+    return { error: "Failed to save balance update" };
+  }
 
   return { success: true };
 };

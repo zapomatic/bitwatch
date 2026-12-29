@@ -137,7 +137,9 @@ Actual: chain_in=${newBalance.chain_in}, chain_out=${newBalance.chain_out}, memp
 Previous: chain_in=${oldBalance.chain_in}, chain_out=${oldBalance.chain_out}, mempool_in=${oldBalance.mempool_in}, mempool_out=${oldBalance.mempool_out}`);
 
     // Save the database if changes were detected
-    memory.saveDb();
+    if (!memory.saveDb()) {
+      logger.error(`Failed to save detected balance changes for ${address}`);
+    }
   }
 
   // Only return changes that need alerts and haven't been alerted yet
