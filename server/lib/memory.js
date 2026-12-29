@@ -12,10 +12,27 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const dbFile = path.join(dataDir, "db.json");
+const dbTmpFile = `${dbFile}.tmp`;
 const sampleDbFile = path.join(
   __dirname,
   process.env.NODE_ENV === "test" ? "../db.test.json" : "../db.sample.json"
 );
+
+// Write to a temporary file and rename it over db.json, so a failed write
+// (full disk, power cut) leaves the previous db.json intact. Throws on failure.
+const writeDbFile = (contents) => {
+  try {
+    fs.writeFileSync(dbTmpFile, contents, { flush: true });
+    fs.renameSync(dbTmpFile, dbFile);
+  } catch (err) {
+    try {
+      fs.rmSync(dbTmpFile, { force: true });
+    } catch {
+      // Best effort: the temporary file may not be removable
+    }
+    throw err;
+  }
+};
 
 // Initialize db.json if it doesn't exist
 if (!fs.existsSync(dbFile)) {
@@ -28,7 +45,7 @@ if (!fs.existsSync(dbFile)) {
   }
 
   // Write the initialized database
-  fs.writeFileSync(dbFile, JSON.stringify(sampleDb, null, 2));
+  writeDbFile(JSON.stringify(sampleDb, null, 2));
 }
 
 // Returns the value as a number when it is a positive number (or numeric
@@ -69,6 +86,24 @@ const loadDb = () => {
 const normalizeNotify = (notify) =>
   notify?.chatId ? { chatId: notify.chatId } : undefined;
 
+const pickMonitor = (monitor) => ({
+  chain_in: monitor.chain_in,
+  chain_out: monitor.chain_out,
+  mempool_in: monitor.mempool_in,
+  mempool_out: monitor.mempool_out,
+});
+
+const serializeAddress = (addr, fallbackMonitor, index) => ({
+  address: addr.address,
+  name: addr.name,
+  index,
+  expect: addr.expect,
+  alerted: addr.alerted,
+  trackWebsocket: addr.trackWebsocket,
+  notify: normalizeNotify(addr.notify),
+  monitor: addr.monitor ? pickMonitor(addr.monitor) : fallbackMonitor,
+});
+
 const saveDb = () => {
   // Create a clean copy of the database without ephemeral data
   const cleanDb = {
@@ -79,119 +114,64 @@ const saveDb = () => {
         {
           ...collection,
           notify: normalizeNotify(collection.notify),
-          addresses: collection.addresses.map((addr) => ({
-            address: addr.address,
-            name: addr.name,
-            expect: addr.expect,
-            alerted: addr.alerted,
-            trackWebsocket: addr.trackWebsocket,
-            notify: normalizeNotify(addr.notify),
-            monitor: addr.monitor
-              ? {
-                  chain_in: addr.monitor.chain_in,
-                  chain_out: addr.monitor.chain_out,
-                  mempool_in: addr.monitor.mempool_in,
-                  mempool_out: addr.monitor.mempool_out,
-                }
-              : memory.db.monitor,
-          })),
-          extendedKeys: collection.extendedKeys?.map((extKey) => ({
-            key: extKey.key,
-            name: extKey.name,
-            derivationPath: extKey.derivationPath,
-            gapLimit: extKey.gapLimit,
-            skip: extKey.skip,
-            initialAddresses: extKey.initialAddresses,
-            notify: normalizeNotify(extKey.notify),
-            monitor: extKey.monitor
-              ? {
-                  chain_in: extKey.monitor.chain_in,
-                  chain_out: extKey.monitor.chain_out,
-                  mempool_in: extKey.monitor.mempool_in,
-                  mempool_out: extKey.monitor.mempool_out,
-                }
-              : memory.db.monitor,
-            addresses: extKey.addresses.map((addr) => ({
-              address: addr.address,
-              name: addr.name,
-              index: addr.index,
-              expect: addr.expect,
-              alerted: addr.alerted,
-              trackWebsocket: addr.trackWebsocket,
-              notify: normalizeNotify(addr.notify),
-              monitor: addr.monitor
-                ? {
-                    chain_in: addr.monitor.chain_in,
-                    chain_out: addr.monitor.chain_out,
-                    mempool_in: addr.monitor.mempool_in,
-                    mempool_out: addr.monitor.mempool_out,
-                  }
-                : extKey.monitor
-                ? {
-                    chain_in: extKey.monitor.chain_in,
-                    chain_out: extKey.monitor.chain_out,
-                    mempool_in: extKey.monitor.mempool_in,
-                    mempool_out: extKey.monitor.mempool_out,
-                  }
-                : memory.db.monitor,
-            })),
-          })),
-          descriptors: collection.descriptors?.map((desc) => ({
-            descriptor: desc.descriptor,
-            name: desc.name,
-            gapLimit: desc.gapLimit,
-            skip: desc.skip,
-            initialAddresses: desc.initialAddresses,
-            type: desc.type,
-            scriptType: desc.scriptType,
-            requiredSignatures: desc.requiredSignatures,
-            totalSignatures: desc.totalSignatures,
-            notify: normalizeNotify(desc.notify),
-            monitor: desc.monitor
-              ? {
-                  chain_in: desc.monitor.chain_in,
-                  chain_out: desc.monitor.chain_out,
-                  mempool_in: desc.monitor.mempool_in,
-                  mempool_out: desc.monitor.mempool_out,
-                }
-              : memory.db.monitor,
-            addresses: desc.addresses.map((addr) => ({
-              address: addr.address,
-              name: addr.name,
-              index: addr.index,
-              expect: addr.expect,
-              alerted: addr.alerted,
-              trackWebsocket: addr.trackWebsocket,
-              notify: normalizeNotify(addr.notify),
-              monitor: addr.monitor
-                ? {
-                    chain_in: addr.monitor.chain_in,
-                    chain_out: addr.monitor.chain_out,
-                    mempool_in: addr.monitor.mempool_in,
-                    mempool_out: addr.monitor.mempool_out,
-                  }
-                : desc.monitor
-                ? {
-                    chain_in: desc.monitor.chain_in,
-                    chain_out: desc.monitor.chain_out,
-                    mempool_in: desc.monitor.mempool_in,
-                    mempool_out: desc.monitor.mempool_out,
-                  }
-                : memory.db.monitor,
-            })),
-          })),
+          addresses: collection.addresses.map((addr) =>
+            serializeAddress(addr, memory.db.monitor)
+          ),
+          extendedKeys: collection.extendedKeys?.map((extKey) => {
+            const fallbackMonitor = extKey.monitor
+              ? pickMonitor(extKey.monitor)
+              : memory.db.monitor;
+            return {
+              key: extKey.key,
+              name: extKey.name,
+              derivationPath: extKey.derivationPath,
+              gapLimit: extKey.gapLimit,
+              skip: extKey.skip,
+              initialAddresses: extKey.initialAddresses,
+              notify: normalizeNotify(extKey.notify),
+              monitor: fallbackMonitor,
+              addresses: extKey.addresses.map((addr) =>
+                serializeAddress(addr, fallbackMonitor, addr.index)
+              ),
+            };
+          }),
+          descriptors: collection.descriptors?.map((desc) => {
+            const fallbackMonitor = desc.monitor
+              ? pickMonitor(desc.monitor)
+              : memory.db.monitor;
+            return {
+              descriptor: desc.descriptor,
+              name: desc.name,
+              gapLimit: desc.gapLimit,
+              skip: desc.skip,
+              initialAddresses: desc.initialAddresses,
+              type: desc.type,
+              scriptType: desc.scriptType,
+              requiredSignatures: desc.requiredSignatures,
+              totalSignatures: desc.totalSignatures,
+              notify: normalizeNotify(desc.notify),
+              monitor: fallbackMonitor,
+              addresses: desc.addresses.map((addr) =>
+                serializeAddress(addr, fallbackMonitor, addr.index)
+              ),
+            };
+          }),
         },
       ])
     ),
   };
   const json = JSON.stringify(cleanDb, null, 2);
-  // Compare with the file itself, so an unchanged save leaves it alone while a
-  // missing, partial or replaced file is still written again
-  if (fs.existsSync(dbFile) && fs.readFileSync(dbFile, "utf8") === json) {
+  try {
+    // Compare with the file itself, so an unchanged save leaves it alone while a
+    // missing, partial or replaced file is still written again
+    if (!fs.existsSync(dbFile) || fs.readFileSync(dbFile, "utf8") !== json) {
+      writeDbFile(json);
+    }
     return true;
+  } catch (err) {
+    console.error(`Failed to save ${dbFile}: ${err.message}`);
+    return false;
   }
-  fs.writeFileSync(dbFile, json);
-  return true;
 };
 
 const memory = {

@@ -3,6 +3,7 @@ import memory from "../memory.js";
 import logger, { shortAddress } from "../logger.js";
 import emitState from "../emitState.js";
 import getAddressObj from "../getAddressObj.js";
+import listAddresses from "../listAddresses.js";
 const isSameItem = (a, b) =>
   a.address === b.address &&
   a.collectionName === b.collectionName &&
@@ -29,81 +30,24 @@ export default (
     descriptorName,
     testResponse,
   };
-  const addresses = [];
   logger.debug(
     `Enqueuing address ${collectionName}/${
       extendedKeyName || descriptorName || "root"
     }/${address} to queue: ${queue.items.length}`
   );
-  // construct the list of addresses to enqueue
-  // if address is provided, add it to the list
-  // if collectionName is provided, add all addresses in the collection to the list
-  // if extendedKeyName is provided, add all addresses in the extended key to the list
-  // if descriptorName is provided, add all addresses in the descriptor to the list
+  let addresses = [];
   if (address) {
-    addresses.push({ ...baseData, address });
-  } else {
-    const collection = memory.db.collections[collectionName];
-
-    if (extendedKeyName) {
-      const extendedKey = collection.extendedKeys.find(
-        (k) => k.name === extendedKeyName
-      );
-      if (extendedKey) {
-        addresses.push(
-          ...extendedKey.addresses.map((a) => ({
-            ...baseData,
-            address: a.address,
-          }))
-        );
-      }
-    } else if (descriptorName) {
-      const descriptor = collection.descriptors.find(
-        (d) => d.name === descriptorName
-      );
-      if (descriptor) {
-        addresses.push(
-          ...descriptor.addresses.map((a) => ({
-            ...baseData,
-            address: a.address,
-          }))
-        );
-      }
-    } else if (collectionName) {
-      // Add main collection addresses
-      addresses.push(
-        ...collection.addresses.map((a) => ({
-          ...baseData,
-          address: a.address,
-        }))
-      );
-
-      // Add all addresses from extended keys
-      if (collection.extendedKeys) {
-        collection.extendedKeys.forEach((extKey) => {
-          addresses.push(
-            ...extKey.addresses.map((a) => ({
-              ...baseData,
-              extendedKeyName: extKey.name,
-              address: a.address,
-            }))
-          );
-        });
-      }
-
-      // Add all addresses from descriptors
-      if (collection.descriptors) {
-        collection.descriptors.forEach((desc) => {
-          addresses.push(
-            ...desc.addresses.map((a) => ({
-              ...baseData,
-              descriptorName: desc.name,
-              address: a.address,
-            }))
-          );
-        });
-      }
-    }
+    addresses = [{ ...baseData, address }];
+  } else if (collectionName) {
+    addresses = listAddresses({
+      collectionName,
+      extendedKeyName,
+      descriptorName,
+    }).map(({ address: record, ...location }) => ({
+      ...baseData,
+      ...location,
+      address: record.address,
+    }));
   }
 
   // Mark addresses as queued in collections memory

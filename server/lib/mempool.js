@@ -1,6 +1,6 @@
 import memory from "./memory.js";
 import logger from "./logger.js";
-import getCollectionItems from "./getCollectionItems.js";
+import listAddresses from "./listAddresses.js";
 import enqueue from "./queue/enqueue.js";
 import { URL } from "url";
 import { isDeepStrictEqual } from "util";
@@ -38,7 +38,7 @@ const updateTrackedAddresses = () => {
 
   const addresses = [
     ...new Set(
-      getCollectionItems()
+      listAddresses()
         .filter(({ address }) => address.trackWebsocket)
         .map(({ address }) => address.address)
     ),
@@ -67,7 +67,7 @@ const handleTrackingError = (message) => {
 // The server only sends new transactions, which cannot be added up into a
 // balance, so re-check each named address ahead of the rest of the queue
 const recheckAddresses = (named) => {
-  for (const { address, ...location } of getCollectionItems()) {
+  for (const { address, ...location } of listAddresses()) {
     if (Object.hasOwn(named, address.address)) {
       enqueue({ ...location, address: address.address }, { first: true });
     }

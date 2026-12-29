@@ -5,7 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, URL, URLSearchParams } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { WebSocketServer } from "ws";
 
 // Runs the real server (no NODE_ENV=test) against a fake mempool API and a fake
@@ -37,7 +37,7 @@ const telegram = http.createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const method = req.url.split("?")[0].split("/").pop();
   if (method === "sendMessage") {
-    sent.push(Object.fromEntries(new URLSearchParams(body)));
+    sent.push(JSON.parse(body));
   }
   if (method === "sendDocument") documents.push(req.url + body);
   if (method === "getUpdates") {
@@ -198,7 +198,7 @@ test("only the main chat can accept balances or download the backup", async () =
   const before = sent.length;
   say(100, "/status");
   await until("the status reply", () =>
-    sent.slice(before).some((m) => m.chat_id === "100")
+    sent.slice(before).some((m) => m.chat_id === 100)
   );
   await pollRounds(2);
   await until("a readable database", () => accepted("Cold", "vault") === 0);

@@ -442,10 +442,22 @@ export default function Addresses() {
   const handleImport = (event) => {
     const file = event.target.files[0];
     if (!file) return;
+    // Clear the input so picking the same file again fires a change event
+    event.target.value = "";
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const parseResult = JSON.parse(e.target.result);
+      let parseResult;
+      try {
+        parseResult = JSON.parse(e.target.result);
+      } catch {
+        setImportDialog({
+          open: true,
+          file: null,
+          error: "This file is not valid JSON.",
+        });
+        return;
+      }
 
       if (
         !parseResult ||
@@ -544,10 +556,7 @@ export default function Addresses() {
     setEditDialog({
       open: true,
       collectionName,
-      address: {
-        ...address,
-        parentKey: address.parentKey || null, // Preserve parentKey if it exists
-      },
+      address,
     });
   };
 
@@ -563,7 +572,8 @@ export default function Addresses() {
           monitor: updatedAddress.monitor,
           trackWebsocket: updatedAddress.trackWebsocket,
           notify: updatedAddress.notify,
-          parentKey: editDialog.address.parentKey,
+          extendedKeyName: editDialog.address.extendedKeyName,
+          descriptorName: editDialog.address.descriptorName,
         },
         (response) => {
           if (response.success) {
