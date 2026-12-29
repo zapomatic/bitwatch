@@ -27,7 +27,7 @@ import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";
 import { calculateCollectionTotals } from "../utils/collection.js";
-import { defaultMonitorSettings } from "../config";
+import { defaultMonitorSettings, getExplorerUrl } from "../config";
 
 const STORAGE_KEY = "bitwatch_display_unit";
 
@@ -40,8 +40,7 @@ const getStoredDisplayUnit = () => {
 
 export default function Addresses() {
   const [collections, setCollections] = useState({});
-  const [apiEndpoint, setApiEndpoint] = useState(null);
-  const [mempoolUI, setMempoolUI] = useState(null);
+  const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
   const [justCreatedCollection, setJustCreatedCollection] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState({
@@ -131,18 +130,10 @@ export default function Addresses() {
         setLoading(false);
       }
 
-      // Update API endpoint if provided
+      // Only requestState sends the endpoint settings; a blank Mempool UI may
+      // be omitted entirely
       if (updatedState?.api) {
-        setApiEndpoint(updatedState.api);
-      }
-      
-      // Update Mempool UI URL if provided, or use window.location for local
-      if (updatedState?.mempoolUI !== undefined) {
-        const mempoolURL = updatedState.mempoolUI || 
-          (updatedState.api?.includes('10.21.21.26') ? 
-            `http://${window.location.hostname}:3006` : 
-            'https://mempool.space');
-        setMempoolUI(mempoolURL);
+        setExplorerUrl(getExplorerUrl(updatedState, window.location.hostname));
       }
 
       // Update monitor settings if provided
@@ -1084,7 +1075,7 @@ export default function Addresses() {
                   displayBtc={displayBtc}
                   setNotification={setNotification}
                   autoShowAddForm={justCreatedCollection === name}
-                  apiEndpoint={mempoolUI || apiEndpoint}
+                  apiEndpoint={explorerUrl}
                 />
               ))}
             </TableBody>

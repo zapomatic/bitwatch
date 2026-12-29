@@ -4,7 +4,7 @@ export const DEFAULT_SKIP_ADDRESSES = 0;
 
 export const DEFAULT_CONFIG = {
   api: "https://mempool.space",
-  mempoolUI: "https://mempool.space",
+  mempoolUI: "",
   apiParallelLimit: 1,
   apiDelay: 2000,
   debugLogging: false,
@@ -12,10 +12,18 @@ export const DEFAULT_CONFIG = {
 
 export const PRIVATE_CONFIG = {
   api: "http://10.21.21.26:3006",
-  mempoolUI: "", // Will default to window.location.hostname
+  mempoolUI: "", // Blank: this hostname on port 3006
   apiParallelLimit: 10,
   apiDelay: 5000,
   debugLogging: false,
+};
+
+// Base URL for address links. A blank Mempool UI follows the API Endpoint,
+// except for Umbrel's internal address, which a browser cannot reach.
+export const getExplorerUrl = ({ api, mempoolUI }, hostname) => {
+  if (mempoolUI) return mempoolUI;
+  if (api?.includes("10.21.21.26")) return `http://${hostname}:3006`;
+  return api || DEFAULT_CONFIG.api;
 };
 
 export const DEFAULT_EXPECTED_BALANCES = {

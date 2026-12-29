@@ -24,7 +24,7 @@ const Configs = {
   },
   mempoolUI: {
     label: "Mempool UI",
-    help: "URL for linking to mempool explorer. Leave blank for local installs to use current hostname. Defaults to https://mempool.space",
+    help: "Where address links open. Leave blank to use the API Endpoint (on Umbrel, this hostname on port 3006).",
     default: DEFAULT_CONFIG.mempoolUI,
   },
   apiParallelLimit: {

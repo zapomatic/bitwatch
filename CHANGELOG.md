@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Address links now follow the API Endpoint when Mempool UI is blank, and Mempool UI is blank by default, so a local node setup no longer opens public mempool.space. If yours shows `https://mempool.space` and you use your own node, clear it and save.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
 - Stopping or restarting the container, or pressing Ctrl-C, now shuts the server down at once instead of waiting for the stop timeout.
 - Telegram `/address`, `/accept` and `/refresh` now prefer an exact path, address or name, so `cold` can be selected when `cold 2` also exists.
