@@ -2,6 +2,7 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import enqueue from "./queue/enqueue.js";
 import emitState from "./emitState.js";
+import getCollectionItems from "./getCollectionItems.js";
 import socketIO from "../io/index.js";
 import addAddress from "../io/addAddress.js";
 
@@ -51,40 +52,6 @@ export const formatSats = (sats) => {
   const numericSats = Number(sats) || 0;
   return `${numericSats.toLocaleString()} sats`;
 };
-
-const getCollectionItems = () =>
-  Object.entries(memory.db.collections || {}).flatMap(
-    ([collectionName, collection]) => {
-      const rootAddresses = (collection.addresses || []).map((address) => ({
-        collectionName,
-        address,
-      }));
-
-      const extendedKeyAddresses = (collection.extendedKeys || []).flatMap(
-        (extendedKey) =>
-          (extendedKey.addresses || []).map((address) => ({
-            collectionName,
-            extendedKeyName: extendedKey.name,
-            address,
-          }))
-      );
-
-      const descriptorAddresses = (collection.descriptors || []).flatMap(
-        (descriptor) =>
-          (descriptor.addresses || []).map((address) => ({
-            collectionName,
-            descriptorName: descriptor.name,
-            address,
-          }))
-      );
-
-      return [
-        ...rootAddresses,
-        ...extendedKeyAddresses,
-        ...descriptorAddresses,
-      ];
-    }
-  );
 
 const getItemPath = (item) =>
   [

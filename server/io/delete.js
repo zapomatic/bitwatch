@@ -38,8 +38,6 @@ export default async ({ data, io }) => {
         logger.error("delete: Address not found in extended key");
         return { error: "Address not found in extended key" };
       }
-      // Untrack the address before removing it
-      mempool.untrackAddress(address);
       targetCollection.extendedKeys[keyIndex].addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
@@ -62,8 +60,6 @@ export default async ({ data, io }) => {
         logger.error("Address not found in descriptor");
         return { error: "Address not found in descriptor" };
       }
-      // Untrack the address before removing it
-      mempool.untrackAddress(address);
       targetCollection.descriptors[descIndex].addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
@@ -79,8 +75,6 @@ export default async ({ data, io }) => {
         logger.error("delete: Address not found");
         return { error: "Address not found" };
       }
-      // Untrack the address before removing it
-      mempool.untrackAddress(address);
       targetCollection.addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
@@ -97,9 +91,7 @@ export default async ({ data, io }) => {
       logger.error("delete: Extended key not found");
       return { error: "Extended key not found" };
     }
-    // Untrack all addresses in the extended key before removing it
     targetCollection.extendedKeys[keyIndex].addresses.forEach((addr) => {
-      mempool.untrackAddress(addr.address);
       addressesToRemove.push({
         address: addr.address,
         collectionName,
@@ -116,9 +108,7 @@ export default async ({ data, io }) => {
       logger.error("delete: Descriptor not found");
       return { error: "Descriptor not found" };
     }
-    // Untrack all addresses in the descriptor before removing it
     targetCollection.descriptors[descIndex].addresses.forEach((addr) => {
-      mempool.untrackAddress(addr.address);
       addressesToRemove.push({
         address: addr.address,
         collectionName,
@@ -128,9 +118,8 @@ export default async ({ data, io }) => {
     });
     targetCollection.descriptors.splice(descIndex, 1);
   } else {
-    // When deleting a collection, untrack all addresses in it
+    // Deleting a whole collection
     targetCollection.addresses.forEach((addr) => {
-      mempool.untrackAddress(addr.address);
       addressesToRemove.push({
         address: addr.address,
         collectionName,
@@ -141,7 +130,6 @@ export default async ({ data, io }) => {
     if (targetCollection.extendedKeys) {
       targetCollection.extendedKeys.forEach((key) => {
         key.addresses.forEach((addr) => {
-          mempool.untrackAddress(addr.address);
           addressesToRemove.push({
             address: addr.address,
             collectionName,
@@ -154,7 +142,6 @@ export default async ({ data, io }) => {
     if (targetCollection.descriptors) {
       targetCollection.descriptors.forEach((desc) => {
         desc.addresses.forEach((addr) => {
-          mempool.untrackAddress(addr.address);
           addressesToRemove.push({
             address: addr.address,
             collectionName,
@@ -173,6 +160,7 @@ export default async ({ data, io }) => {
   }
 
   memory.saveDb();
+  mempool.updateTrackedAddresses();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };
