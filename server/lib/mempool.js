@@ -56,7 +56,7 @@ const updateTrackedAddresses = () => {
 // Over its limit, the server tracks nothing: resend as many as it allows.
 // The rest keep updating through the polling queue.
 const handleTrackingError = (message) => {
-  logger.warning(`Error tracking addresses: ${message}`);
+  logger.warning("Mempool websocket reported an address tracking error");
   const max = Number(/maximum of (\d+)/.exec(message)?.[1]);
   if (!(max < subscribedAddresses.length)) return;
   maxTrackedAddresses = max;

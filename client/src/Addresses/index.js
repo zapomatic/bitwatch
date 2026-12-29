@@ -235,43 +235,6 @@ export default function Addresses() {
       );
     });
 
-  const saveExpected = useCallback((row) => {
-    const updatedRow = {
-      ...row,
-      expect: row.actual,
-    };
-    socketIO.emit("saveExpected", updatedRow, (response) => {
-      if (response?.error) {
-        console.error("Error saving expected state:", response.error);
-        setNotification({
-          open: true,
-          message: `Failed to save expected balance: ${response.error}`,
-          severity: "error",
-        });
-      } else {
-        // Update local state to reflect the new expected values
-        setCollections((prevCollections) => {
-          const newCollections = { ...prevCollections };
-          const collection = newCollections[row.collection];
-          if (collection) {
-            const address = collection.addresses.find(
-              (addr) => addr.address === row.address
-            );
-            if (address) {
-              address.expect = { ...address.actual };
-            }
-          }
-          return newCollections;
-        });
-        setNotification({
-          open: true,
-          message: "Expected balance saved",
-          severity: "success",
-        });
-      }
-    });
-  }, []);
-
   const handleDelete = useCallback(
     ({ address, collectionName, extendedKeyName, descriptorName, message }) => {
       if (message) {
@@ -1005,7 +968,6 @@ export default function Addresses() {
                 <CollectionRow
                   key={name}
                   collection={{ ...collection, name }}
-                  onSaveExpected={saveExpected}
                   onDelete={handleDelete}
                   onAddAddress={handleAddAddress}
                   onAddExtendedKey={handleAddExtendedKey}

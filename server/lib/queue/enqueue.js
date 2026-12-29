@@ -1,6 +1,6 @@
 import queue from "./index.js";
 import memory from "../memory.js";
-import logger from "../logger.js";
+import logger, { shortAddress } from "../logger.js";
 import emitState from "../emitState.js";
 import getAddressObj from "../getAddressObj.js";
 import listAddresses from "../listAddresses.js";
@@ -30,7 +30,7 @@ export default (
     descriptorName,
     testResponse,
   };
-  logger.info(
+  logger.debug(
     `Enqueuing address ${collectionName}/${
       extendedKeyName || descriptorName || "root"
     }/${address} to queue: ${queue.items.length}`
@@ -56,7 +56,7 @@ export default (
     if (found) {
       found.address.queued = true;
     } else {
-      logger.error(`Address ${addr.address} not found in collections memory`);
+      logger.error(`Address ${shortAddress(addr.address)} not found in collections memory`);
     }
   });
 

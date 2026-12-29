@@ -183,7 +183,11 @@ const ExtendedKeyDialog = ({
                       : newValue?.path || "";
                   handleChange("derivationPath", path);
                 }}
-                onInputChange={(event, newInputValue) => {
+                onInputChange={(event, newInputValue, reason) => {
+                  // "reset" fires when the saved value is loaded into the
+                  // field (e.g. opening Edit); it must not overwrite the form.
+                  // "input" (typing) and "clear" (X button) still update it.
+                  if (reason === "reset") return;
                   handleChange("derivationPath", newInputValue);
                 }}
                 freeSolo
