@@ -176,6 +176,7 @@ const DescriptorRow = ({
               onClick={handleExpandClick}
               sx={{ mr: 1 }}
               data-testid={`${descriptor.descriptor}-expand-button`}
+              aria-expanded={isExpanded}
               aria-label={
                 isExpanded
                   ? "Collapse descriptor details"
