@@ -90,7 +90,7 @@ export default function StatusFooter({ onVersion }) {
     const onUpdateState = (state) => {
       if (state.websocketState) setWebsocketState(state.websocketState);
       if (state.apiState) setApiState(state.apiState);
-      if (state.queue) setQueueLength(state.queue.items.length);
+      if (state.queueLength !== undefined) setQueueLength(state.queueLength);
       if (state.monitor) Object.assign(defaultMonitorSettings, state.monitor);
     };
     const onConnect = () => {
@@ -128,8 +128,8 @@ export default function StatusFooter({ onVersion }) {
         py: 1,
         px: 2,
         display: "flex",
-        flexWrap: { xs: "wrap", sm: "nowrap" },
-        gap: { xs: 0.5, sm: 0 },
+        flexWrap: { xs: "wrap", md: "nowrap" },
+        gap: { xs: 0.5, md: 0 },
         justifyContent: "space-between",
         alignItems: "center",
       }}
@@ -137,10 +137,10 @@ export default function StatusFooter({ onVersion }) {
       <Box
         sx={{
           display: "flex",
-          flexWrap: { xs: "wrap", sm: "nowrap" },
+          flexWrap: { xs: "wrap", md: "nowrap" },
           alignItems: "center",
-          gap: { xs: 1, sm: 2 },
-          width: { xs: "100%", sm: "auto" },
+          gap: { xs: 1, sm: 2, md: 1, lg: 2 },
+          width: { xs: "100%", md: "auto" },
         }}
       >
         <StatusIndicator label="Bitwatch Socket" state={serverState} />

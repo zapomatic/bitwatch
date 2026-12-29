@@ -235,7 +235,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: { xs: 12, sm: 7 },
+          pb: { xs: 14, sm: 12, md: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
