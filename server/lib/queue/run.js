@@ -6,7 +6,6 @@ import emitState from "../emitState.js";
 import getAddressBalance from "../getAddressBalance.js";
 import getAddressObj from "../getAddressObj.js";
 import handleBalanceUpdate from "../handleBalanceUpdate.js";
-import parallelLimit from "async/parallelLimit.js";
 const testMode = process.env.NODE_ENV === "test";
 const runQueue = async () => {
   const delay = memory.db.apiDelay * (testMode ? 0.5 : 1);
@@ -107,8 +106,8 @@ const runQueue = async () => {
     });
   }
 
-  // Process the queue with parallelLimit
-  await parallelLimit(tasks, memory.db.apiParallelLimit);
+  // tasks is already capped at apiParallelLimit
+  await Promise.all(tasks.map((task) => task()));
 
   setTimeout(() => {
     runQueue();
