@@ -2,13 +2,13 @@
 
 > Monitor Bitcoin addresses in the mempool and on-chain using the mempool.space API. Run your own node and monitor your own addresses privately. Get Telegram notifications for onchain and mempool activity relating to addresses.
 
-![Bitwatch](./client/public/app.png)
+![Bitwatch](./docs/screenshots/app.png)
 
-![Bitwatch](./client/public/app_1.png)
-![Bitwatch](./client/public/app_2.png)
-![Bitwatch](./client/public/app_3.png)
-![Bitwatch](./client/public/app_4.png)
-![Bitwatch](./client/public/app_5.png)
+![Bitwatch](./docs/screenshots/app_1.png)
+![Bitwatch](./docs/screenshots/app_2.png)
+![Bitwatch](./docs/screenshots/app_3.png)
+![Bitwatch](./docs/screenshots/app_4.png)
+![Bitwatch](./docs/screenshots/app_5.png)
 
 ## Features
 
