@@ -16,14 +16,17 @@ const startMempool = async (t) => {
   const tracked = [];
   server.on("connection", (socket) => {
     socket.on("message", (data) => {
-      const addresses = JSON.parse(data)["track-addresses"];
+      const message = JSON.parse(data);
+      if (message.action === "init") {
+        socket.send(JSON.stringify({ mempoolInfo: {} }));
+      }
+      const addresses = message["track-addresses"];
       if (addresses) {
         tracked.push(addresses);
         server.emit("tracked", addresses);
       }
     });
     socket.on("close", () => server.emit("clientClosed"));
-    socket.send(JSON.stringify({ mempoolInfo: {} }));
   });
 
   await once(server, "listening");
@@ -78,7 +81,7 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
 
 test("saveConfig accepts only http and https API endpoints", async (t) => {
   t.mock.method(memory, "saveDb", () => true);
-  t.mock.method(mempool, "init", async () => {});
+  t.mock.method(mempool, "reconnect", () => {});
   const io = new EventEmitter();
   const save = (api) => saveConfig({ io, data: { api, apiDelay: 100, apiParallelLimit: 1 } });
 

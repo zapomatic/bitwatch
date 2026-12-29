@@ -185,7 +185,7 @@ export default async ({
     }
   }
 
-  // Save the database if changes were detected
+  // saveDb only writes when the persisted data differs from the file
   if (!memory.saveDb()) {
     logger.error(`Failed to save balance update for ${address}`);
     return { error: "Failed to save balance update" };

@@ -29,6 +29,8 @@ export default [
         beforeEach: "readonly",
         afterEach: "readonly",
         URL: "readonly",
+        WebSocket: "readonly",
+        AbortController: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
         setInterval: "readonly",

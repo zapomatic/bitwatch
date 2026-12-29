@@ -201,8 +201,13 @@ const saveDb = () => {
       ])
     ),
   };
+  const json = JSON.stringify(cleanDb, null, 2);
   try {
-    writeDbFile(JSON.stringify(cleanDb, null, 2));
+    // Compare with the file itself, so an unchanged save leaves it alone while a
+    // missing, partial or replaced file is still written again
+    if (!fs.existsSync(dbFile) || fs.readFileSync(dbFile, "utf8") !== json) {
+      writeDbFile(json);
+    }
     return true;
   } catch (err) {
     console.error(`Failed to save ${dbFile}: ${err.message}`);
