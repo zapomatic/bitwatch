@@ -7,6 +7,7 @@
 - Add Extended Key and Add Descriptor dialogs open empty again instead of showing the previous entry, and typing in them is no longer lost when the page refreshes its data.
 - A failed save, such as a full disk, no longer empties `db.json`. The database is written to a temporary file and then renamed into place, and actions that fail to save report an error instead of appearing to succeed.
 - The Docker image now installs exactly the dependency versions recorded in the lockfiles, so rebuilding a release gives the same packages.
+- The warning icon on a failed address now shows why the balance check failed, and saving an API endpoint that does not start with `http://` or `https://` is rejected.
 - On phone-width screens the Watch List toolbar now wraps, so New Collection and the BTC/sats toggle can be reached.
 - Collection, extended key and descriptor rows now show a warning while any of their addresses has a change to accept, including when equal amounts were received and sent. Before, those cancelled out and the row showed a green check.
 - Adding an address now rejects text that is not a valid Bitcoin address, such as a mistyped character, so it is never saved as a watched address. Leading and trailing spaces are ignored. Telegram `/addaddress` uses the same check.

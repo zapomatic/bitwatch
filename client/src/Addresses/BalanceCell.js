@@ -13,6 +13,7 @@ const BalanceCell = ({
   changed,
   displayBtc,
   error,
+  errorMessage,
   expect,
   label,
   monitor,
@@ -124,7 +125,13 @@ const BalanceCell = ({
           )}
         </Typography>
         {error && (
-          <Tooltip title="Failed to fetch balance">
+          <Tooltip
+            title={
+              errorMessage
+                ? `Failed to fetch balance: ${errorMessage}`
+                : "Failed to fetch balance"
+            }
+          >
             <WarningIcon
               className="crystal-text-warning"
               sx={{ fontSize: "1rem" }}
