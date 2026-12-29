@@ -479,10 +479,22 @@ export default function Addresses() {
   const handleImport = (event) => {
     const file = event.target.files[0];
     if (!file) return;
+    // Clear the input so picking the same file again fires a change event
+    event.target.value = "";
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const parseResult = JSON.parse(e.target.result);
+      let parseResult;
+      try {
+        parseResult = JSON.parse(e.target.result);
+      } catch {
+        setImportDialog({
+          open: true,
+          file: null,
+          error: "This file is not valid JSON.",
+        });
+        return;
+      }
 
       if (
         !parseResult ||
