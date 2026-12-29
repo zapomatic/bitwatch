@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
+- Telegram `/address`, `/accept` and `/refresh` now prefer an exact path, address or name, so `cold` can be selected when `cold 2` also exists.
 - The server log no longer contains full extended keys, descriptors or the Telegram bot token. Logs written by earlier versions may still contain them, so check before sharing one.
 - Telegram no longer drops commands sent just after it connects, and saving the integration is faster.
 - A failed Telegram reply to `/start` or an ordinary message no longer stops the server.
