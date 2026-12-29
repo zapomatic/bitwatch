@@ -1,12 +1,14 @@
 import memory from "./memory.js";
 import logger from "./logger.js";
-import handleBalanceUpdate from "./handleBalanceUpdate.js";
-import getAddressObj from "./getAddressObj.js";
+import getCollectionItems from "./getCollectionItems.js";
+import enqueue from "./queue/enqueue.js";
 import mempoolJS from "@mempool/mempool.js";
 import { URL } from "url";
+import { isDeepStrictEqual } from "util";
 
 let mempoolClient = null;
-const trackedAddresses = new Set();
+let subscribedAddresses = []; // list last sent on this connection
+let maxTrackedAddresses = Infinity; // learned from the server's error reply
 let ws = null;
 let reconnectAttempts = 0;
 let reconnectTimeout;
@@ -32,257 +34,45 @@ const getWebSocketState = (ws) => {
   }
 };
 
-const trackAddress = (address) => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot track address - no websocket connection");
-    return false;
-  }
-
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot track address - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
-
-  if (!isReady) {
-    logger.warning("Cannot track address - connection not ready");
-    return false;
-  }
-
-  if (trackedAddresses.has(address)) {
-    logger.info(`Address already tracked: ${address}`);
-    return true;
-  }
-
-  logger.network(`Tracking address: ${address}`);
-  mempoolClient.bitcoin.websocket.wsTrackAddress(ws, address);
-  trackedAddresses.add(address);
-  return true;
-};
-
-const untrackAddress = (address) => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot untrack address - no websocket connection");
-    return false;
-  }
-
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot untrack address - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
-
-  if (!trackedAddresses.has(address)) {
-    // logger.info(`Address not tracked: ${address}`);
-    return true;
-  }
-
-  logger.network(`Untracking address: ${address}`);
-  mempoolClient.bitcoin.websocket.wsStopTrackingAddress(ws, address);
-  trackedAddresses.delete(address);
-  return true;
-};
-
+// Call after any change to which addresses have live tracking turned on
 const updateTrackedAddresses = () => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot update tracked addresses - no websocket connection");
-    return false;
-  }
+  // A new connection subscribes once it is ready
+  if (!isReady || ws?.readyState !== 1) return false;
 
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot update tracked addresses - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
+  const addresses = [
+    ...new Set(
+      getCollectionItems()
+        .filter(({ address }) => address.trackWebsocket)
+        .map(({ address }) => address.address)
+    ),
+  ].slice(0, maxTrackedAddresses);
 
-  if (!isReady) {
-    logger.warning("Cannot update tracked addresses - connection not ready");
-    return false;
-  }
+  if (isDeepStrictEqual(addresses, subscribedAddresses)) return true;
 
-  const newAddresses = new Set();
-  Object.values(memory.db.collections).forEach((collection) => {
-    // Add regular addresses that have websocket tracking enabled
-    collection.addresses.forEach((addr) => {
-      if (addr.trackWebsocket) {
-        newAddresses.add(addr.address);
-      }
-    });
-
-    // Add extended key addresses that have websocket tracking enabled
-    if (collection.extendedKeys) {
-      collection.extendedKeys.forEach((extendedKey) => {
-        extendedKey.addresses.forEach((addr) => {
-          if (addr.trackWebsocket) {
-            newAddresses.add(addr.address);
-          }
-        });
-      });
-    }
-
-    // Add descriptor addresses that have websocket tracking enabled
-    if (collection.descriptors) {
-      collection.descriptors.forEach((descriptor) => {
-        descriptor.addresses.forEach((addr) => {
-          if (addr.trackWebsocket) {
-            newAddresses.add(addr.address);
-          }
-        });
-      });
-    }
-  });
-
-  // Get addresses to track
-  const addressesToTrack = [...newAddresses].filter(
-    (addr) => !trackedAddresses.has(addr)
-  );
-
-  // Get addresses to untrack
-  const addressesToUntrack = [...trackedAddresses].filter(
-    (addr) => !newAddresses.has(addr)
-  );
-
-  // Update tracking
-  addressesToTrack.forEach((address) => {
-    trackAddress(address);
-  });
-
-  addressesToUntrack.forEach((address) => {
-    untrackAddress(address);
-  });
-
+  logger.network(`Tracking ${addresses.length} address(es) over websocket`);
+  // Each message replaces the server's previous list
+  mempoolClient.bitcoin.websocket.wsTrackAddresses(ws, addresses);
+  subscribedAddresses = addresses;
   return true;
 };
 
-const calculateAddressBalance = (transactions, address) => {
-  const inAmount = transactions.reduce((sum, tx) => {
-    return (
-      sum +
-      (tx.vout?.reduce((voutSum, output) => {
-        return (
-          voutSum + (output.scriptpubkey_address === address ? output.value : 0)
-        );
-      }, 0) || 0)
-    );
-  }, 0);
-
-  const outAmount = transactions.reduce((sum, tx) => {
-    return (
-      sum +
-      (tx.vin?.reduce((vinSum, input) => {
-        return (
-          vinSum +
-          (input.prevout?.scriptpubkey_address === address
-            ? input.prevout.value
-            : 0)
-        );
-      }, 0) || 0)
-    );
-  }, 0);
-
-  return { in: inAmount, out: outAmount };
+// Over its limit, the server tracks nothing: resend as many as it allows.
+// The rest keep updating through the polling queue.
+const handleTrackingError = (message) => {
+  logger.warning(`Error tracking addresses: ${message}`);
+  const max = Number(/maximum of (\d+)/.exec(message)?.[1]);
+  if (!(max < subscribedAddresses.length)) return;
+  maxTrackedAddresses = max;
+  subscribedAddresses = [];
+  updateTrackedAddresses();
 };
 
-const updateAddressBalance = async (address, balance, io) => {
-  const found = getAddressObj({ address });
-  if (!found) {
-    logger.error(`Failed to update balance for ${address}: Address not found`);
-    return false;
-  }
-
-  const previousBalance = found.address.actual || {
-    chain_in: 0,
-    chain_out: 0,
-    mempool_in: 0,
-    mempool_out: 0,
-  };
-  const nextBalance = {
-    ...previousBalance,
-    ...balance,
-  };
-
-  // Use centralized balance update handler
-  const result = await handleBalanceUpdate({
-    address,
-    balance: { actual: nextBalance },
-    collectionName: found.collectionName,
-    extendedKeyName: found.extendedKeyName,
-    descriptorName: found.descriptorName,
-  });
-  if (result.error) {
-    logger.error(`Failed to update balance for ${address}: ${result.error}`);
-    return false;
-  }
-
-  const balanceChanged =
-    previousBalance.chain_in !== nextBalance.chain_in ||
-    previousBalance.chain_out !== nextBalance.chain_out ||
-    previousBalance.mempool_in !== nextBalance.mempool_in ||
-    previousBalance.mempool_out !== nextBalance.mempool_out;
-
-  if (balanceChanged) {
-    io.emit("updateState", { collections: memory.db.collections });
-  }
-
-  return true;
-};
-
-const processTransaction = async (tx, io) => {
-  if (!tx || typeof tx !== "object") return;
-
-  // Check inputs and outputs for tracked addresses
-  const relevantAddresses = new Set();
-
-  // Check inputs
-  if (Array.isArray(tx.vin)) {
-    tx.vin.forEach((input) => {
-      if (
-        input?.prevout?.scriptpubkey_address &&
-        trackedAddresses.has(input.prevout.scriptpubkey_address)
-      ) {
-        relevantAddresses.add(input.prevout.scriptpubkey_address);
-      }
-    });
-  }
-
-  // Check outputs
-  if (Array.isArray(tx.vout)) {
-    tx.vout.forEach((output) => {
-      if (
-        output?.scriptpubkey_address &&
-        trackedAddresses.has(output.scriptpubkey_address)
-      ) {
-        relevantAddresses.add(output.scriptpubkey_address);
-      }
-    });
-  }
-
-  // If we found relevant addresses, update their balances
-  if (relevantAddresses.size > 0) {
-    logger.info(
-      `Found transaction affecting ${relevantAddresses.size} tracked addresses`
-    );
-
-    // Update each affected address
-    for (const address of relevantAddresses) {
-      const mempoolBalance = calculateAddressBalance([tx], address);
-      await updateAddressBalance(
-        address,
-        {
-          mempool_in: mempoolBalance.in,
-          mempool_out: mempoolBalance.out,
-        },
-        io
-      );
+// The server only sends new transactions, which cannot be added up into a
+// balance, so re-check each named address ahead of the rest of the queue
+const recheckAddresses = (named) => {
+  for (const { address, ...location } of getCollectionItems()) {
+    if (Object.hasOwn(named, address.address)) {
+      enqueue({ ...location, address: address.address }, { first: true });
     }
   }
 };
@@ -301,6 +91,8 @@ const closeWebSocket = () => {
   clearTimeout(connectionTimeout);
   isConnecting = false;
   isReady = false;
+  subscribedAddresses = [];
+  maxTrackedAddresses = Infinity;
 
   const socket = ws;
   ws = null;
@@ -372,9 +164,7 @@ const setupWebSocket = (io) => {
 
     // Handle track-addresses-error message
     if (data["track-addresses-error"]) {
-      logger.error(
-        `Error tracking addresses: ${data["track-addresses-error"]}`
-      );
+      handleTrackingError(data["track-addresses-error"]);
       return;
     }
 
@@ -388,44 +178,9 @@ const setupWebSocket = (io) => {
       return;
     }
 
-    // Handle multi-address-transactions response after track-addresses
+    // New or newly confirmed transactions for tracked addresses
     if (data["multi-address-transactions"]) {
-      const addressData = data["multi-address-transactions"];
-      logger.mempool(
-        `Processing transactions for ${
-          Object.keys(addressData).length
-        } addresses`
-      );
-
-      // Process each address's transactions
-      for (const [address, txData] of Object.entries(addressData)) {
-        if (!txData) continue;
-        logger.mempool(`Processing transactions for address: ${address}`);
-
-        // Calculate chain (confirmed) transactions
-        const chainBalance = calculateAddressBalance(
-          txData.confirmed || [],
-          address
-        );
-
-        // Calculate mempool transactions
-        const mempoolBalance = calculateAddressBalance(
-          txData.mempool || [],
-          address
-        );
-
-        // Update the address with both chain and mempool values
-        await updateAddressBalance(
-          address,
-          {
-            chain_in: chainBalance.in,
-            chain_out: chainBalance.out,
-            mempool_in: mempoolBalance.in,
-            mempool_out: mempoolBalance.out,
-          },
-          io
-        );
-      }
+      recheckAddresses(data["multi-address-transactions"]);
       return;
     }
 
@@ -433,15 +188,6 @@ const setupWebSocket = (io) => {
     if (data.block) {
       logger.block(`New block: ${JSON.stringify(data.block)}`);
       io.emit("updateState", { collections: memory.db.collections });
-      return;
-    }
-
-    // Handle mempool updates
-    if (data.transactions) {
-      logger.mempool(`Processing ${data.transactions.length} new transactions`);
-      await Promise.all(
-        data.transactions.map((tx) => processTransaction(tx, io))
-      );
       return;
     }
 
@@ -481,7 +227,6 @@ const handleDisconnect = (io) => {
     `Attempting to reconnect (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
   );
 
-  trackedAddresses.clear(); // Clear tracked addresses to force resubscription
   reconnectTimeout = setTimeout(() => {
     setupWebSocket(io);
   }, RECONNECT_DELAY);
@@ -508,7 +253,6 @@ const buildClient = () => {
 const reconnect = (io) => {
   clearTimeout(reconnectTimeout);
   closeWebSocket();
-  trackedAddresses.clear();
   reconnectAttempts = 0;
   mempoolClient = buildClient();
   return setupWebSocket(io);
@@ -533,11 +277,6 @@ const init = async (io) => {
     return null;
   }
 
-  // Update tracked addresses when collections change
-  io.on("updateState", () => {
-    updateTrackedAddresses();
-  });
-
   return mempoolClient;
 };
 
@@ -545,6 +284,4 @@ export default {
   init,
   reconnect,
   updateTrackedAddresses,
-  trackAddress,
-  untrackAddress,
 };

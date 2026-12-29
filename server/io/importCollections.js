@@ -1,5 +1,6 @@
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
+import mempool from "../lib/mempool.js";
 
 export default async ({ data, io }) => {
   logger.info("Importing collections");
@@ -63,6 +64,8 @@ export default async ({ data, io }) => {
     logger.error("Failed to save imported collections");
     return { error: "Failed to save imported collections" };
   }
+
+  mempool.updateTrackedAddresses();
 
   // Emit the updated state to all clients
   io.emit("updateState", { collections: memory.db.collections });

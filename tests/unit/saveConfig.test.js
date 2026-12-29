@@ -16,10 +16,10 @@ const startMempool = async (t) => {
   const tracked = [];
   server.on("connection", (socket) => {
     socket.on("message", (data) => {
-      const address = JSON.parse(data)["track-address"];
-      if (address) {
-        tracked.push(address);
-        server.emit("tracked", address);
+      const addresses = JSON.parse(data)["track-addresses"];
+      if (addresses) {
+        tracked.push(addresses);
+        server.emit("tracked", addresses);
       }
     });
     socket.on("close", () => server.emit("clientClosed"));
@@ -43,7 +43,7 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
 
   const originalTracking = waitFor(original.server, "tracked");
   await mempool.init(io);
-  assert.deepEqual(await originalTracking, ["existing-address"]);
+  assert.deepEqual(await originalTracking, [["existing-address"]]);
   const [originalSocket] = original.server.clients;
 
   assert.deepEqual(await saveConfig({ io, data: { ...data, apiDelay: 200 } }), {
@@ -66,12 +66,12 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
     saveConfig(replacementConfig),
   ]);
   assert.deepEqual(result, { success: true });
-  assert.deepEqual(replacementTracking, ["existing-address"]);
+  assert.deepEqual(replacementTracking, [["existing-address"]]);
 
   const newTracking = waitFor(replacement.server, "tracked");
   addresses.push({ address: "new-address", trackWebsocket: true });
   assert.equal(mempool.updateTrackedAddresses(), true);
-  assert.deepEqual(await newTracking, ["new-address"]);
-  assert.deepEqual(original.tracked, ["existing-address"]);
+  assert.deepEqual(await newTracking, [["existing-address", "new-address"]]);
+  assert.deepEqual(original.tracked, [["existing-address"]]);
   assert.equal(original.server.clients.size, 0);
 });

@@ -108,7 +108,9 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
               <Box>
                 <Typography variant="body2">Track with WebSocket</Typography>
                 <Typography variant="caption" color="text.secondary">
-                  Enable real-time balance updates via mempool.space WebSocket
+                  Off by default. Re-checks this address as soon as Mempool
+                  reports a transaction. A server may allow only one live
+                  address; the others update on the regular check.
                 </Typography>
               </Box>
             }

@@ -263,8 +263,8 @@ const AddressRow = ({
           <Tooltip
             title={
               address.trackWebsocket
-                ? "Real-time balance updates enabled via mempool.space WebSocket"
-                : "Real-time balance updates disabled"
+                ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
+                : "Live tracking off. This address updates on the regular check."
             }
             arrow
           >
