@@ -201,7 +201,7 @@ const AddressRow = ({
       <TableCell className="crystal-table-cell">
         <Box className="crystal-flex crystal-flex-start">
           <BalanceCell
-            label="⬅️"
+            label="In:"
             value={address.actual?.chain_in}
             expect={address.expect?.chain_in}
             displayBtc={displayBtc}
@@ -216,7 +216,7 @@ const AddressRow = ({
         </Box>
         <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
           <BalanceCell
-            label="➡️"
+            label="Out:"
             value={address.actual?.chain_out}
             expect={address.expect?.chain_out}
             displayBtc={displayBtc}
@@ -233,6 +233,7 @@ const AddressRow = ({
       <TableCell className="crystal-table-cell">
         <Box className="crystal-flex crystal-flex-start">
           <BalanceCell
+            label="In:"
             value={address.actual?.mempool_in}
             expect={address.expect?.mempool_in}
             displayBtc={displayBtc}
@@ -247,6 +248,7 @@ const AddressRow = ({
         </Box>
         <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
           <BalanceCell
+            label="Out:"
             value={address.actual?.mempool_out}
             expect={address.expect?.mempool_out}
             displayBtc={displayBtc}
