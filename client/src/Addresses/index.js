@@ -698,7 +698,9 @@ export default function Addresses() {
           <Toolbar
             sx={{
               flexDirection: "row",
+              flexWrap: "wrap",
               gap: 2,
+              rowGap: 1,
               alignItems: "center",
               maxWidth: "1200px",
               margin: "0 auto",
@@ -717,7 +719,15 @@ export default function Addresses() {
             >
               Watch List
             </Typography>
-            <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 2,
+                rowGap: 1,
+                alignItems: "center",
+              }}
+            >
               <Button
                 className="crystal-button"
                 onClick={handleExport}

@@ -104,7 +104,12 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
             label="Address"
             value={formData.address}
             onChange={(e) => handleFormChange("address", e.target.value)}
-            helperText="The single address to watch (bc1..., 1..., 3..., etc.)"
+            disabled={Boolean(address)}
+            helperText={
+              address
+                ? "To change the address, delete and re-add it."
+                : "The single address to watch (bc1..., 1..., 3..., etc.)"
+            }
             fullWidth
             inputProps={{
               "data-testid": "address-input",
