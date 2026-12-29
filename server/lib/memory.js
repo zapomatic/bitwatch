@@ -48,15 +48,31 @@ if (!fs.existsSync(dbFile)) {
   writeDbFile(JSON.stringify(sampleDb, null, 2));
 }
 
+// Returns the value as a number when it is a positive number (or numeric
+// string), otherwise undefined.
+export const toPositiveNumber = (value) => {
+  const number =
+    typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof number === "number" && Number.isFinite(number) && number > 0
+    ? number
+    : undefined;
+};
+
 const loadDb = () => {
   const data = fs.readFileSync(dbFile, "utf8");
   const db = JSON.parse(data);
+  const sampleDb = JSON.parse(fs.readFileSync(sampleDbFile, "utf8"));
 
   // If monitor settings are missing, get them from sample db
   if (!db.monitor) {
-    const sampleDb = JSON.parse(fs.readFileSync(sampleDbFile, "utf8"));
     db.monitor = sampleDb.monitor;
   }
+
+  // Databases from before v1.5.0 have no apiDelay, and a blank limit can be
+  // saved; use the sample value for anything that is not a positive number.
+  db.apiDelay = toPositiveNumber(db.apiDelay) ?? sampleDb.apiDelay;
+  db.apiParallelLimit =
+    toPositiveNumber(db.apiParallelLimit) ?? sampleDb.apiParallelLimit;
 
   if (process.env.DEBUG) {
     db.debugLogging = true;

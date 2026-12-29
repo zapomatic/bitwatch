@@ -2,11 +2,15 @@
 
 ## Unreleased
 
-- Taproot addresses (`tr()` descriptors, `vpub` keys and BIP86 paths) are now derived correctly. Earlier versions watched addresses that are not part of your wallet, without any error. Saved Taproot addresses are replaced when Bitwatch starts, keeping their names and settings; their accepted balances reset, so check the new alerts. Nested SegWit multisig (`sh(wsh(multi(...)))`) also derives correctly now, but delete and re-add any such descriptor you already saved.
+- Taproot addresses (`tr()` descriptors, `vpub` keys and BIP86 paths) are now derived correctly. Earlier versions watched addresses that are not part of your wallet, without any error. Saved Taproot addresses are replaced when Bitwatch starts, keeping their names and settings; their accepted balances reset, so check the new alerts.
 - When an address is listed on its own and also under an extended key or descriptor in the same collection, accepting, editing and auto-accept now change only the entry you used.
 - Add Extended Key and Add Descriptor dialogs open empty again instead of showing the previous entry, and typing in them is no longer lost when the page refreshes its data.
 - A failed save, such as a full disk, no longer empties `db.json`. The database is written to a temporary file and then renamed into place, and actions that fail to save report an error instead of appearing to succeed.
 - The Docker image now installs exactly the dependency versions recorded in the lockfiles, so rebuilding a release gives the same packages.
+- Telegram setup now says to press Start on your bot before saving, shows why a save failed instead of always blaming the credentials, and says when Telegram is still off because the token or chat ID is missing.
+- Nested SegWit multisig descriptors (`sh(wsh(multi(...)))` and `sh(wsh(sortedmulti(...)))`) now derive the correct addresses. Earlier versions watched addresses that are not part of your wallet, without any error. Delete and re-add any such descriptor, because saved addresses are not updated automatically.
+- A mistyped or truncated extended key no longer stops the server. Adding or editing a key now shows the error, and monitoring keeps running.
+- Databases from v1.4.5 and earlier no longer poll the API about 1,000 times a second. Bitwatch now uses the default 5000 ms API delay for them, and the Configuration page rejects a blank, zero or non-numeric API delay or parallel request limit with an error instead of saving it.
 - Screen readers now announce whether an extended key or descriptor section is expanded.
 - Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.
 - Other websites open in your browser can no longer connect to Bitwatch and read or change its settings. If you run it behind your own reverse proxy, the proxy must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`), or the page will not connect.
@@ -29,3 +33,6 @@
 - `npm run dev` no longer deletes `server/data/db.json`, and no longer fails when that file is missing.
 - Development no longer needs global `nodemon` or `concurrently` installs: the server reloads with `node --watch`. Removed the redundant `async` and TypeScript-ESLint packages.
 - A balance request that gets no reply, or stalls partway through its reply, now fails after 30 seconds and the address shows an error. Balance checks for the other addresses keep running instead of stopping.
+- The Docker instructions now run the container in the background without `--rm`, so monitoring survives closing the terminal and reboots. They also cover Linux data folder ownership, keeping port 3117, upgrading, and the lack of a login.
+- Corrected the development and testing instructions (Node 22, the Chromium install, port 3118) and the license (MIT, matching `LICENSE`). Removed the unedited Create React App `client/README.md`.
+- Switching to another tab and back no longer closes open dialogs or discards text you typed in them. Balances stay on screen while the page refreshes its state.
