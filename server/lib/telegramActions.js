@@ -173,6 +173,11 @@ const acceptItem = (item) => {
   return true;
 };
 
+// The reason can hold the API's whole error page, so cut it before escaping
+// (cutting afterwards could split an HTML entity).
+const formatFailureReason = (address) =>
+  escapeHtml(`${address.errorMessage || "Unknown error"}`.slice(0, 200));
+
 export const getTelegramHelp = () =>
   [
     "<b>Bitwatch Telegram commands</b>",
@@ -195,6 +200,8 @@ export const getStatusMessage = () => {
     .slice(0, 10)
     .map((item) => `- ${escapeHtml(getItemPath(item))}`);
 
+  const failedItems = items.filter((item) => item.address.error);
+
   return [
     "<b>Bitwatch Status</b>",
     `Collections: ${collections.length}`,
@@ -205,6 +212,13 @@ export const getStatusMessage = () => {
     pendingItems.length > pendingLines.length
       ? `...and ${pendingItems.length - pendingLines.length} more`
       : null,
+    ...(failedItems.length
+      ? [
+          "",
+          `⚠️ Failed checks: ${failedItems.length} of ${items.length}`,
+          formatFailureReason(failedItems[0].address),
+        ]
+      : []),
   ]
     .filter((line) => line !== null)
     .join("\n");
@@ -215,6 +229,18 @@ export const getAddressMessage = (query) => {
   if (error) return { error };
 
   const actual = { ...emptyBalance, ...item.address.actual };
+  const actualLines = item.address.actual
+    ? [
+        "<b>Actual</b>",
+        ...BALANCE_TYPES.map(
+          ([type, label]) => `${label}: ${formatSats(actual[type])}`
+        ),
+      ]
+    : [
+        item.address.error
+          ? `Last check failed: ${formatFailureReason(item.address)}`
+          : "Not checked yet",
+      ];
   const expected = { ...emptyBalance, ...item.address.expect };
   const changes = getBalanceChanges(item.address);
 
@@ -222,10 +248,7 @@ export const getAddressMessage = (query) => {
     `<b>${escapeHtml(getItemPath(item))}</b>`,
     formatAddressLink(item.address.address),
     "",
-    "<b>Actual</b>",
-    ...BALANCE_TYPES.map(
-      ([type, label]) => `${label}: ${formatSats(actual[type])}`
-    ),
+    ...actualLines,
     "",
     "<b>Expected</b>",
     ...BALANCE_TYPES.map(
@@ -247,24 +270,42 @@ export const acceptChanges = (query) => {
   }
 
   if (normalizedQuery.toLowerCase() === "all") {
-    const pendingItems = getCollectionItems().filter(
+    const items = getCollectionItems();
+    const pendingItems = items.filter(
       (item) => getBalanceChanges(item.address).length
     );
+    const skipped = items.filter((item) => !item.address.actual).length;
     pendingItems.forEach(acceptItem);
     if (pendingItems.length) {
       memory.saveDb();
       emitState({ collections: memory.db.collections });
     }
     logger.telegram(`Accepted ${pendingItems.length} Telegram balance changes`);
-    return {
-      message: `Accepted ${pendingItems.length} pending balance change${
+    const lines = [
+      `Accepted ${pendingItems.length} pending balance change${
         pendingItems.length === 1 ? "" : "s"
       }.`,
-    };
+    ];
+    if (skipped) {
+      lines.push(
+        `Skipped ${skipped} address${
+          skipped === 1 ? "" : "es"
+        } whose balance could not be checked.`
+      );
+    }
+    return { message: lines.join("\n") };
   }
 
   const { item, error } = resolveSingleMatch(normalizedQuery);
   if (error) return { error };
+
+  if (!item.address.actual) {
+    return {
+      message: `${escapeHtml(
+        getItemPath(item)
+      )}: balance could not be checked, so nothing was accepted.`,
+    };
+  }
 
   const changes = getBalanceChanges(item.address);
   if (!changes.length) {
