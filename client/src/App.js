@@ -105,6 +105,75 @@ const PAGES = {
   "/config": Configuration,
 };
 
+const getStatusColor = (state) => {
+  switch (state) {
+    case "CONNECTED":
+    case "GOOD":
+      return "var(--theme-success)";
+    case "BACKOFF":
+      return "var(--theme-warning)";
+    case "ERROR":
+    case "FAILED":
+    case "DISCONNECTED":
+      return "var(--theme-danger)";
+    default:
+      return "var(--theme-text)";
+  }
+};
+
+function StatusIndicator({ label, state }) {
+  const color = getStatusColor(state);
+  const isBackoff = state === "BACKOFF";
+
+  return (
+    <Box
+      role="status"
+      aria-label={`${label} status: ${state}`}
+      tabIndex={0}
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Tooltip title={state} arrow>
+        <Box
+          aria-hidden="true"
+          sx={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            backgroundColor: color,
+            animation: isBackoff ? "pulse 1.5s infinite" : "none",
+            "@keyframes pulse": {
+              "0%": {
+                boxShadow: `0 0 0 0 ${color}80`,
+              },
+              "70%": {
+                boxShadow: `0 0 0 6px ${color}00`,
+              },
+              "100%": {
+                boxShadow: `0 0 0 0 ${color}00`,
+              },
+            },
+          }}
+        />
+      </Tooltip>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          fontSize: { xs: "0.75rem", sm: "0.875rem" },
+        }}
+        data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}
+      >
+        {label}: {state}
+      </Typography>
+    </Box>
+  );
+}
+
 function AppContent() {
   const [version, setVersion] = useState("");
   const [websocketState, setWebsocketState] = useState("DISCONNECTED");
@@ -178,62 +247,6 @@ function AppContent() {
     };
   }, [onSocketConnect]);
 
-  const getStatusColor = (state) => {
-    switch (state) {
-      case "CONNECTED":
-      case "GOOD":
-        return "var(--theme-success)";
-      case "BACKOFF":
-        return "var(--theme-warning)";
-      case "ERROR":
-      case "FAILED":
-      case "DISCONNECTED":
-        return "var(--theme-danger)";
-      default:
-        return "var(--theme-text)";
-    }
-  };
-
-  const StatusIndicator = ({ label, state }) => {
-    const color = getStatusColor(state);
-    const isBackoff = state === "BACKOFF";
-
-    return (
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Tooltip title={state} arrow>
-          <Box
-            aria-label={`${label} status: ${state}`}
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              backgroundColor: color,
-              animation: isBackoff ? "pulse 1.5s infinite" : "none",
-              "@keyframes pulse": {
-                "0%": {
-                  boxShadow: `0 0 0 0 ${color}80`,
-                },
-                "70%": {
-                  boxShadow: `0 0 0 6px ${color}00`,
-                },
-                "100%": {
-                  boxShadow: `0 0 0 0 ${color}00`,
-                },
-              },
-            }}
-          />
-        </Tooltip>
-        <Typography
-          variant="body2"
-          sx={{ color: "text.secondary" }}
-          data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}
-        >
-          {label}
-        </Typography>
-      </Box>
-    );
-  };
-
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <CssBaseline />
@@ -241,10 +254,9 @@ function AppContent() {
         <Toolbar sx={{ pr: "24px", minHeight: "48px !important" }}>
           <img
             src="/bitwatch-512-transparent.png"
-            alt="favicon"
+            alt=""
             width="32"
             height="32"
-            sx={{}}
           />
           <Typography
             component="h1"
@@ -253,22 +265,48 @@ function AppContent() {
             noWrap
             sx={{
               flexGrow: 1,
-              cursor: "pointer",
-              "&:hover": {
-                textShadow: "0 0 8px var(--theme-glow-secondary)",
-              },
             }}
-            onClick={() => navigate("/")}
           >
-            itwatch {version}
+            <Link
+              component="a"
+              href="/"
+              color="inherit"
+              underline="none"
+              aria-label={`Bitwatch ${version}`}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                navigate("/");
+              }}
+              sx={{
+                "&:hover": {
+                  textShadow: "0 0 8px var(--theme-glow-secondary)",
+                },
+              }}
+            >
+              Bitwatch {version}
+            </Link>
           </Typography>
-          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+          <Box
+            component="nav"
+            aria-label="Primary"
+            sx={{ display: "flex", gap: 1, alignItems: "center" }}
+          >
             <IconButton
               color="inherit"
               onClick={() => navigate("/")}
               className="header-nav-icon"
               size="small"
               aria-label="Watch List"
+              aria-current={path.toLowerCase() === "/" ? "page" : undefined}
               title="Watch List"
               data-testid="watch-list-button"
             >
@@ -280,6 +318,9 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Integrations"
+              aria-current={
+                path.toLowerCase() === "/integrations" ? "page" : undefined
+              }
               title="Integrations"
               data-testid="integrations-button"
             >
@@ -291,6 +332,9 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Settings"
+              aria-current={
+                path.toLowerCase() === "/config" ? "page" : undefined
+              }
               title="Settings"
               data-testid="settings-button"
             >
@@ -310,7 +354,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: 7,
+          pb: { xs: 12, sm: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
@@ -345,14 +389,34 @@ function AppContent() {
           py: 1,
           px: 2,
           display: "flex",
+          flexWrap: { xs: "wrap", sm: "nowrap" },
+          gap: { xs: 0.5, sm: 0 },
           justifyContent: "space-between",
           alignItems: "center",
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: { xs: "wrap", sm: "nowrap" },
+            alignItems: "center",
+            gap: { xs: 1, sm: 2 },
+            width: { xs: "100%", sm: "auto" },
+          }}
+        >
           <StatusIndicator label="Bitwatch Socket" state={serverState} />
           <StatusIndicator label="Mempool Socket" state={websocketState} />
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box
+            role="status"
+            aria-label={`API Status: ${apiState}, Queue (${queue.items.length})`}
+            tabIndex={0}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              whiteSpace: "nowrap",
+            }}
+          >
             <Tooltip
               title={`API Status: ${apiState}, Queue (${queue.items.length})`}
               arrow
@@ -377,9 +441,10 @@ function AppContent() {
                     },
                   },
                 }}
+                aria-hidden="true"
               />
             </Tooltip>
-            API {queue.items.length > 0 && `(${queue.items.length})`}
+            API: {apiState} {queue.items.length > 0 && `(${queue.items.length})`}
           </Box>
         </Box>
         <Typography
