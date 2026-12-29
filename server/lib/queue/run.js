@@ -8,25 +8,41 @@ import getAddressObj from "../getAddressObj.js";
 import listAddresses from "../listAddresses.js";
 import handleBalanceUpdate from "../handleBalanceUpdate.js";
 const testMode = process.env.NODE_ENV === "test";
+const emitQueueState = () =>
+  emitState({
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+    apiState: memory.state.apiState,
+  });
+// Set while there is nothing to poll, so that it is only announced once
+let isIdle = false;
 const runQueue = async () => {
   const delay = memory.db.apiDelay * (testMode ? 0.5 : 1);
   // With nothing to poll, a stale error would never be cleared from the footer light
-  if (listAddresses().length === 0) {
+  const hasAddresses = listAddresses().length > 0;
+  if (!hasAddresses) {
     memory.state.apiState = "UNKNOWN";
   }
+  if (!hasAddresses && queue.items.length === 0) {
+    if (!isIdle) {
+      isIdle = true;
+      emitQueueState();
+    }
+    // No need to look again as often as the API may be called
+    setTimeout(() => {
+      runQueue();
+    }, Math.max(delay, 1000));
+    return;
+  }
+  isIdle = false;
   if (queue.items.length === 0 && !testMode) {
     for (const collectionName of Object.keys(memory.db.collections)) {
       logger.debug(`Enqueuing collection ${collectionName}`);
-      enqueue({
-        collectionName,
-      });
+      // One update for all collections follows below
+      enqueue({ collectionName }, { emit: false });
     }
   }
-  emitState({
-    collections: memory.db.collections,
-    queue,
-    apiState: memory.state.apiState,
-  });
+  emitQueueState();
 
   !testMode &&
     logger.processing(
@@ -58,11 +74,7 @@ const runQueue = async () => {
         addrObj.address,
         () => {
           memory.state.apiState = "BACKOFF";
-          emitState({
-            collections: memory.db.collections,
-            queue,
-            apiState: "BACKOFF",
-          });
+          emitQueueState();
         },
         addrObj.testResponse
       );
@@ -106,19 +118,17 @@ const runQueue = async () => {
         }
         memory.state.apiState = "GOOD";
       }
-
-      // Emit updated queue status after each address is processed
-      emitState({
-        collections: memory.db.collections,
-        queue,
-        apiState: memory.state.apiState,
-      });
     };
     tasks.push(() => checkAddress().finally(() => activeItems.delete(addrObj)));
   }
 
   // tasks is already capped at apiParallelLimit
   await Promise.all(tasks.map((task) => task()));
+
+  // One update for the whole batch: each one carries the entire database
+  if (tasks.length) {
+    emitQueueState();
+  }
 
   setTimeout(() => {
     runQueue();

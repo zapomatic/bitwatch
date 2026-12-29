@@ -62,6 +62,11 @@ export default (server, { maxPayload, verifyClient, onConnection }) => {
 
   return {
     emit(event, data) {
+      // The payload can be the whole database: don't serialize it for nobody
+      const listening = [...sockets.values()].some(
+        (socket) => socket.readyState === WebSocket.OPEN
+      );
+      if (!listening) return;
       const message = JSON.stringify({ event, data });
       for (const socket of sockets.values()) send(socket, message);
     },
