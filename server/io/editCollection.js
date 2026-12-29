@@ -1,4 +1,5 @@
 import memory from "../lib/memory.js";
+import queue, { activeItems } from "../lib/queue/index.js";
 import logger from "../lib/logger.js";
 
 export default async ({ data, io }) => {
@@ -28,6 +29,9 @@ export default async ({ data, io }) => {
     }
     memory.db.collections[newName] = memory.db.collections[oldName];
     delete memory.db.collections[oldName];
+    for (const item of [...queue.items, ...activeItems]) {
+      if (item.collectionName === oldName) item.collectionName = newName;
+    }
   }
 
   // Apply a notification chat ID override when provided (blank clears it)
@@ -46,6 +50,6 @@ export default async ({ data, io }) => {
     return { error: "Failed to save collection changes" };
   }
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", { collections: memory.db.collections, queue });
   return { success: true };
 };

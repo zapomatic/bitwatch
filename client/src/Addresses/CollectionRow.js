@@ -167,7 +167,13 @@ const CollectionRow = ({
       >
         <TableCell>
           <Box sx={{ display: "flex", alignItems: "center" }}>
-            <IconButton size="small" onClick={handleExpandClick} sx={{ mr: 1 }}>
+            <IconButton
+              size="small"
+              onClick={handleExpandClick}
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${collection.name} collection`}
+              sx={{ mr: 1 }}
+            >
               {isExpanded ? <ExpandLess /> : <ExpandMore />}
             </IconButton>
             {isEditing ? (
@@ -193,6 +199,7 @@ const CollectionRow = ({
                   }}
                   autoFocus
                   className="crystal-input"
+                  aria-label="Collection name"
                   data-testid={`${collection.name}-edit-input`}
                   style={{
                     flex: 1,
@@ -352,7 +359,7 @@ const CollectionRow = ({
                         <TableCell>Addresses</TableCell>
                         <TableCell>Chain Balance</TableCell>
                         <TableCell>Mempool Balance</TableCell>
-                        <TableCell></TableCell>
+                        <TableCell aria-label="Actions" />
                       </TableRow>
                     </TableHead>
                     <TableBody>

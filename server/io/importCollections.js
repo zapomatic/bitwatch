@@ -1,4 +1,5 @@
 import memory from "../lib/memory.js";
+import queue from "../lib/queue/index.js";
 import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import repairTaprootAddresses from "../lib/repairTaprootAddresses.js";
@@ -74,6 +75,7 @@ export default async ({ data, io }) => {
 
   // Replace the existing collections with the imported ones
   memory.db.collections = data.collections;
+  queue.items.length = 0;
 
   // Save to disk
   const saveResult = memory.saveDb();
@@ -85,6 +87,6 @@ export default async ({ data, io }) => {
   mempool.updateTrackedAddresses();
 
   // Emit the updated state to all clients
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", { collections: memory.db.collections, queue });
   return { success: true };
 };

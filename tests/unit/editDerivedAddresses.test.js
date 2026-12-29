@@ -105,6 +105,15 @@ for (const { field, edit, input, derive } of cases) {
     assert.deepEqual(chatEdited.notify, { chatId: "222" });
     assert.deepEqual(chatEdited.addresses, originalAddresses);
 
+    const queueName = field === "extendedKeys" ? "extendedKeyName" : "descriptorName";
+    const assertQueued = (name, addresses) => {
+      assert.deepEqual(
+        queue.items.map((item) => [item.collectionName, item[queueName], item.address]),
+        addresses.map(({ address }) => ["Wallet", name, address])
+      );
+    };
+    assertQueued("Savings", chatEdited.addresses);
+
     const renamed = await save({
       name: "Spending",
       ...(field === "extendedKeys" && { originalName: "Savings" }),
@@ -114,6 +123,7 @@ for (const { field, edit, input, derive } of cases) {
       name: addr.index === 0 ? "Rent" : `Spending ${addr.index}`,
     }));
     assert.deepEqual(renamed.addresses, renamedAddresses);
+    assertQueued("Spending", renamed.addresses);
 
     // Increasing the minimum within the existing range retains gap-limit addresses.
     const increased = await save({ initialAddresses: 3 });
@@ -145,6 +155,7 @@ for (const { field, edit, input, derive } of cases) {
       addresses.slice(1).map((addr) => addr.address)
     );
     assert.deepEqual(shifted.addresses.slice(0, 4), monitored.addresses.slice(1));
+    assertQueued("Spending", shifted.addresses);
 
     if (field === "descriptors") {
       const checksummed = await save({

@@ -86,7 +86,7 @@ function Integrations() {
 
         <div className="crystal-panel-content">
           <div className="data-item">
-            <Typography variant="h6" className="crystal-heading">
+            <Typography component="h3" variant="h6" className="crystal-heading">
               Telegram
             </Typography>
 

@@ -3,6 +3,7 @@ import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
+import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
@@ -81,7 +82,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
 
   const previousMonitor = existingDescriptor.monitor || memory.db.monitor;
   const monitor = data.monitor || previousMonitor;
-  collection.descriptors[descriptorIndex] = {
+  const updatedDescriptor = {
     ...existingDescriptor,
     ...data,
     derivationPath: descriptorExtractPaths(data.descriptor),
@@ -95,6 +96,13 @@ export default async ({ data: { originalName, ...data }, io }) => {
       keepTrailing: sameDerivation && count > previousCount,
     }),
   };
+
+  remove(existingDescriptor.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    descriptorName: existingDescriptor.name,
+  })));
+  collection.descriptors[descriptorIndex] = updatedDescriptor;
 
   // Enqueue addresses for balance checking
   enqueue({
