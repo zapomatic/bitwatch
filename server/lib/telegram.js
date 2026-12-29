@@ -342,7 +342,9 @@ const notifyBalanceChange = async (
 ) => {
   const targetChatId = chatId || memory.db.telegram?.chatId;
   if (!bot || !isConnected || !targetChatId) {
-    logger.warning(
+    // Undelivered changes are retried at every check, so stay quiet for
+    // users who never set Telegram up.
+    logger[memory.db.telegram?.token ? "warning" : "debug"](
       `Balance changed on ${collection}/${name} (${address}) but Telegram not configured - ${
         !bot ? "bot not initialized" : "not connected or missing chat ID"
       }`
