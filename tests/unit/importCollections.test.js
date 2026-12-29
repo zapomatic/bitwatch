@@ -86,7 +86,11 @@ test("a rejected import leaves the saved watch list unchanged", async () => {
   memory.saveDb();
   const saved = fs.readFileSync(memory.dbFile, "utf8");
 
-  const result = await importData({ Broken: {} });
+  // A valid collection first: none of an import may be applied if any is bad.
+  const result = await importData({
+    Fine: { addresses: [address("fine")] },
+    Broken: {},
+  });
 
   assert.match(result.error, /Broken/);
   assert.equal(fs.readFileSync(memory.dbFile, "utf8"), saved);
