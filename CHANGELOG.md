@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Balance checks that find nothing to record no longer rewrite the database file, which reduces wear on SD cards and SSDs.
 - The warning icon on a failed address now shows why the balance check failed, and saving an API endpoint that does not start with `http://` or `https://` is rejected.
 - On phone-width screens the Watch List toolbar now wraps, so New Collection and the BTC/sats toggle can be reached.
 - The Mempool socket now retries every 10 seconds for as long as Bitwatch runs, so it comes back after your Mempool server restarts. Before, it gave up after about 10 attempts and stayed down until Bitwatch was restarted.
