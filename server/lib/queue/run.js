@@ -50,7 +50,14 @@ const runQueue = async () => {
 
       const balance = await getAddressBalance(
         addrObj.address,
-        null,
+        () => {
+          memory.state.apiState = "BACKOFF";
+          emitState({
+            collections: memory.db.collections,
+            queue,
+            apiState: "BACKOFF",
+          });
+        },
         addrObj.testResponse,
         "runQueue"
       );

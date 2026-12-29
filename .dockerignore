@@ -1,3 +1,5 @@
 server/data/db.json
 server/node_modules
 client/node_modules
+client/build
+client/.dev
