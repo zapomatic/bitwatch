@@ -9,6 +9,7 @@ process.env.DATA_DIR = dataDir; // must be set before memory.js loads
 const { default: memory } = await import("../../server/lib/memory.js");
 const { default: socketIO } = await import("../../server/io/index.js");
 const { default: handlers } = await import("../../server/io/handlers.js");
+const { default: queue } = await import("../../server/lib/queue/index.js");
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 const address = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
@@ -90,5 +91,54 @@ test("editAddress acknowledges an unknown address with an error", async () => {
       io: socketIO.io,
     });
     assert.equal(result.error, "Address not found");
+  });
+});
+
+test("bulk refresh and deletion keep queue entries scoped to their stored locations", async (t) => {
+  const collections = {
+    Cold: {
+      addresses: [{ address }],
+      extendedKeys: [{ name: "Derived", addresses: [{ address }] }],
+      descriptors: [{ name: "Derived", addresses: [{ address }] }],
+    },
+    Backup: { addresses: [{ address }] },
+  };
+  const originalItems = queue.items;
+  queue.items = [];
+  t.after(() => {
+    queue.items = originalItems;
+  });
+
+  const queuedLocations = () =>
+    queue.items.map(({ collectionName, extendedKeyName, descriptorName }) => [
+      collectionName,
+      extendedKeyName ?? null,
+      descriptorName ?? null,
+    ]);
+  const root = ["Cold", null, null];
+  const key = ["Cold", "Derived", null];
+  const descriptor = ["Cold", null, "Derived"];
+  const backup = ["Backup", null, null];
+
+  await withDb(collections, true, async () => {
+    const refresh = (data) => handlers().refreshBalance({ data });
+    const remove = (data) => handlers().delete({ data, io: socketIO.io });
+    const cold = { collectionName: "Cold" };
+
+    assert.deepEqual(await refresh(cold), { success: true });
+    assert.deepEqual(await refresh({ collectionName: "Backup" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, key, descriptor, backup]);
+
+    assert.deepEqual(await remove({ ...cold, extendedKeyName: "Derived" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, descriptor, backup]);
+    assert.deepEqual(collections.Cold.extendedKeys, []);
+
+    assert.deepEqual(await remove({ ...cold, descriptorName: "Derived" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, backup]);
+    assert.deepEqual(collections.Cold.descriptors, []);
+
+    assert.deepEqual(await remove(cold), { success: true });
+    assert.deepEqual(queuedLocations(), [backup]);
+    assert.deepEqual(Object.keys(collections), ["Backup"]);
   });
 });
