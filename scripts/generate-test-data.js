@@ -6,7 +6,7 @@ import * as bitcoin from "bitcoinjs-lib";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import bs58 from "bs58";
+import bs58check from "bs58check";
 
 import logger from "../server/lib/logger.js";
 import { descriptorExtractPaths } from "../server/lib/descriptorExtractPaths.js";
@@ -48,7 +48,7 @@ const networks = {
 // Improved getKeyNetwork: version-bytes first, then prefix
 const getKeyNetwork = (key) => {
   // 1) Try to detect by version bytes
-  const decoded = bs58.decode(key);
+  const decoded = bs58check.decode(key);
   if (decoded.length >= 4) {
     const version =
       (decoded[0] << 24) | (decoded[1] << 16) | (decoded[2] << 8) | decoded[3];

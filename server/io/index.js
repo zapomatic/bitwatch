@@ -1,6 +1,7 @@
 import { Server as io } from "socket.io";
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
+import isAllowedOrigin from "../lib/isAllowedOrigin.js";
 import handlers from "./handlers.js";
 
 const socketIO = {
@@ -10,11 +11,16 @@ const socketIO = {
 
     socketIO.io = new io(server, {
       maxHttpBufferSize: 100e6,
-      cors: {
-        origin: true,
-        credentials: true,
-        methods: ["GET", "POST"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+      // Refuses other websites. The cors option would not cover WebSockets.
+      allowRequest: (req, callback) => {
+        const allowed = isAllowedOrigin(req.headers);
+        if (!allowed) {
+          const { origin, host } = req.headers;
+          logger.warning(
+            `Refused socket connection from origin ${origin} (host ${host})`
+          );
+        }
+        callback(null, allowed);
       },
     });
 
@@ -30,10 +36,15 @@ const socketIO = {
       });
 
       // Register handlers
-      Object.entries(handlers).forEach(([event, handler]) => {
+      Object.entries(handlers()).forEach(([event, handler]) => {
         // logger.debug(`Registering handler for ${event}`);
         socket.on(event, async (data = {}, cb) => {
-          logger.debug(`socket.on ${event}: ${JSON.stringify(data)}`);
+          // Names only: values can hold extended keys and the Telegram token
+          logger.debug(
+            `socket.on ${event}: collection ${
+              data?.collectionName ?? data?.oldName ?? "-"
+            }, fields ${Object.keys(data || {}).join(", ")}`
+          );
           const handlerData = {
             data: { ...(data || {}) },
             socketID,

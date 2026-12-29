@@ -1,7 +1,11 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
-import { deriveExtendedKeyAddresses } from "../lib/deriveExtendedKeyAddresses.js";
+import {
+  deriveExtendedKeyAddresses,
+  DERIVE_ERROR,
+} from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
+import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 
 export default async ({ data, io }) => {
@@ -59,7 +63,7 @@ export default async ({ data, io }) => {
     });
     if (!derived) {
       logger.error("Failed to derive addresses");
-      return { error: "Failed to derive addresses" };
+      return { error: DERIVE_ERROR };
     }
   }
 
@@ -86,6 +90,7 @@ export default async ({ data, io }) => {
   });
 
   memory.saveDb();
+  mempool.updateTrackedAddresses();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

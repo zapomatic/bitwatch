@@ -14,10 +14,50 @@ import collectionRefresh from "./sequences/collectionRefresh.js";
 import ensureCollapsed from "./lib/ensureCollapsed.js";
 import ensureExpanded from "./lib/ensureExpanded.js";
 test.describe("Bitwatch", () => {
+  test("Back, Forward and reload keep the page", async ({ page }) => {
+    const expectPage = async (path, heading) => {
+      await expect(page).toHaveURL(path);
+      await expect(
+        page.getByRole("heading", { name: heading, exact: true }).first()
+      ).toBeVisible();
+    };
+
+    await page.goto("/");
+    await findAndClick(page, "integrations-button");
+    await expectPage("/integrations", "Integrations");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
+    await page.reload();
+    await expectPage("/config", "Configuration");
+    await page.goBack();
+    await expectPage("/integrations", "Integrations");
+    await page.reload();
+    await expectPage("/integrations", "Integrations");
+    await page.goBack();
+    await expectPage("/", "Watch List");
+    await page.goForward();
+    await expectPage("/integrations", "Integrations");
+    await page.goto("/Config");
+    await expectPage("/Config", "Configuration");
+    await page.goto("/config?x=1#y");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
+  });
+
   // NOTE: we put all of the sequences of events in a single test to make the tests faster
   // we don't need to load the page fresh, we want to navigate around it like a real user
   // otherwise we might be masking issues that happen when we move around the app
   test("Bitwatch full test suite", async ({ page }) => {
+    // Everything the app logs, with object arguments expanded
+    const logged = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") return;
+      logged.push(
+        Promise.all(
+          message.args().map((arg) => arg.jsonValue().catch(() => ""))
+        ).then((values) => JSON.stringify(values))
+      );
+    });
     await loadApp(page);
     await configurationPage(page);
     await integrationsPage(page);
@@ -62,7 +102,12 @@ test.describe("Bitwatch", () => {
     
     // Enable update all addresses
     await page.waitForSelector('[data-testid="config-update-all-addresses"]', { state: 'visible' });
-    await findAndClick(page, "config-update-all-addresses", { force: true });
+    // A forced click can miss on a busy machine, so retry until it is checked
+    await expect(async () => {
+      await page
+        .getByTestId("config-update-all-addresses")
+        .setChecked(true, { force: true, timeout: 2000 });
+    }).toPass({ timeout: 10000 });
     
     // Save configuration
     await findAndClick(page, "save-configuration");
@@ -113,8 +158,12 @@ test.describe("Bitwatch", () => {
       }
     }));
     // Verify extended key address monitor settings (using the first extended key from earlier)
-    const extendedKeyAddresses = await page.locator(`[data-testid="${extKeys[0].key}-address-list"] tr.address-row`).all();
-    for (let i = 1; i < extendedKeyAddresses.length; i++) {
+    await ensureExpanded(page, extKeys[0].key);
+    const extendedKeyRows = page.locator(`[data-testid="${extKeys[0].key}-address-list"] tr.address-row`);
+    // wait for the initial rows to render before taking a snapshot of the list
+    await expect(extendedKeyRows.nth(settings.initialAddresses - 1)).toBeVisible();
+    const extendedKeyAddresses = await extendedKeyRows.all();
+    for (let i = 0; i < extendedKeyAddresses.length; i++) {
       const addressIndex = i + extKeys[0].skip; // Use the skip value from the extended key
       const address = testData.extendedKeys[extKeys[0].keyId].addresses[addressIndex].address;
       await expect(page.locator(`[data-testid="${address}-chain-in-auto-accept-icon"]`)).toBeVisible();
@@ -140,8 +189,11 @@ test.describe("Bitwatch", () => {
     const firstDescriptor = descKeys[1];
     // Verify descriptor address monitor settings (using the first descriptor from earlier)
     await ensureExpanded(page, firstDescriptor.descriptor);
-    const descriptorAddresses = await page.locator(`[data-testid="${firstDescriptor.descriptor}-address-list"] tr.address-row`).all();
-    for (let i = 1; i < descriptorAddresses.length; i++) {
+    const descriptorRows = page.locator(`[data-testid="${firstDescriptor.descriptor}-address-list"] tr.address-row`);
+    // wait for the initial rows to render before taking a snapshot of the list
+    await expect(descriptorRows.nth(settings.initialAddresses - 1)).toBeVisible();
+    const descriptorAddresses = await descriptorRows.all();
+    for (let i = 0; i < descriptorAddresses.length; i++) {
       const address = testData.descriptors[firstDescriptor.name].addresses[i].address;
       await expect(page.locator(`[data-testid="${address}-chain-in-auto-accept-icon"]`)).toBeVisible();
       await expect(page.locator(`[data-testid="${address}-chain-out-auto-accept-icon"]`)).toBeVisible();
@@ -240,6 +292,19 @@ test.describe("Bitwatch", () => {
     await expect(page.getByText(/Delete collection ".*" and all its addresses\?/)).toBeVisible();
     await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
     await expect(page.locator('[data-testid="delete-confirmation-dialog"]')).not.toBeVisible();
-    
+
+    // No keys, addresses or integration settings in the browser console
+    const output = (await Promise.all(logged)).join("\n");
+    expect(output).toContain("Connecting to WebSocket"); // capture works
+    const secrets = [
+      "ABCdefGHIjklMNOpqrsTUVwxyz",
+      "test-chat-id",
+      testData.plain.zapomatic,
+      ...Object.values(testData.extendedKeys).map((k) => k.key),
+    ];
+    for (const secret of secrets) {
+      expect(secret).toBeTruthy();
+      expect(output).not.toContain(secret);
+    }
   });
 });

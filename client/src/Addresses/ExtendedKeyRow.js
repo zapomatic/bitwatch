@@ -8,11 +8,14 @@ import {
   Collapse,
   Tooltip,
 } from "@mui/material";
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  ExpandLess,
+  ExpandMore,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
 import socketIO from "../io";
 import AddressTable from "./AddressTable";
@@ -180,6 +183,7 @@ const ExtendedKeyRow = ({
               onClick={handleExpandClick}
               sx={{ mr: 1 }}
               data-testid={`${extendedKey.key}-expand-button`}
+              aria-expanded={isExpanded}
               aria-label={
                 isExpanded
                   ? "Collapse extended key details"

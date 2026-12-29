@@ -2,6 +2,7 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import enqueue from "./queue/enqueue.js";
 import emitState from "./emitState.js";
+import getCollectionItems from "./getCollectionItems.js";
 import socketIO from "../io/index.js";
 import addAddress from "../io/addAddress.js";
 
@@ -52,40 +53,6 @@ export const formatSats = (sats) => {
   return `${numericSats.toLocaleString()} sats`;
 };
 
-const getCollectionItems = () =>
-  Object.entries(memory.db.collections || {}).flatMap(
-    ([collectionName, collection]) => {
-      const rootAddresses = (collection.addresses || []).map((address) => ({
-        collectionName,
-        address,
-      }));
-
-      const extendedKeyAddresses = (collection.extendedKeys || []).flatMap(
-        (extendedKey) =>
-          (extendedKey.addresses || []).map((address) => ({
-            collectionName,
-            extendedKeyName: extendedKey.name,
-            address,
-          }))
-      );
-
-      const descriptorAddresses = (collection.descriptors || []).flatMap(
-        (descriptor) =>
-          (descriptor.addresses || []).map((address) => ({
-            collectionName,
-            descriptorName: descriptor.name,
-            address,
-          }))
-      );
-
-      return [
-        ...rootAddresses,
-        ...extendedKeyAddresses,
-        ...descriptorAddresses,
-      ];
-    }
-  );
-
 const getItemPath = (item) =>
   [
     item.collectionName,
@@ -120,7 +87,21 @@ const findMatches = (query) => {
   const normalizedQuery = `${query || ""}`.trim().toLowerCase();
   if (!normalizedQuery) return [];
 
-  return getCollectionItems().filter((item) => {
+  const items = getCollectionItems();
+
+  // Exact matches win, so a name that starts another name stays selectable.
+  for (const getValue of [
+    getItemPath,
+    (item) => item.address.address,
+    (item) => item.address.name,
+  ]) {
+    const exact = items.filter(
+      (item) => `${getValue(item) || ""}`.toLowerCase() === normalizedQuery
+    );
+    if (exact.length) return exact;
+  }
+
+  return items.filter((item) => {
     const searchable = [
       item.address.address,
       item.address.name,

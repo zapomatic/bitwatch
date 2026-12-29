@@ -8,8 +8,10 @@ import {
   MenuItem,
   Box,
 } from "@mui/material";
-import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import {
+  NotificationsActive as NotificationsActiveIcon,
+  CheckCircle as CheckCircleIcon,
+} from "./icons.js";
 
 const MonitorSettings = ({
   value,

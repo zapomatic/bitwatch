@@ -15,18 +15,19 @@
 - Real-time monitoring of Bitcoin addresses
 - Option to use your own local node for privacy
 - Supports collections of single addresses, or extended pub keys
-- Subscribes to mempool.space (or locally hosted) websocket for real-time mempool activity
+- Optional live tracking through the mempool.space (or locally hosted) websocket: off by default and turned on per address, it re-checks a balance as soon as Mempool reports a transaction. A server may track only one address live (Mempool's default, set by `MEMPOOL.MAX_TRACKED_ADDRESSES`), while the others update on the regular check
 - Double checks data against mempool.space (or locally hosted) API in a loop
 - Track both on-chain and mempool activity
 - Telegram notifications for balance changes
   - Route alerts to different Telegram chats per collection or per address (e.g. for shared setups with multiple miners or partners). A single bot serves everyone; each recipient sends `/start` to the bot to get their chat ID. Overrides cascade most-specific-first: address → extended key/descriptor → collection → global default.
-  - Manage Bitwatch from the global chat with bot commands: `/status`, `/address <name|address|path>`, `/accept <name|address|path>` (or `/accept all`), `/addaddress <collection> | <name> | <address>`, `/refresh <name|address|path>`, `/backup` (sends the database file), and `/help`. Per-collection/address override chats only receive alerts.
+  - Manage Bitwatch from the global chat with bot commands: `/status`, `/address <name|address|path>`, `/accept <name|address|path>` (or `/accept all`), `/addaddress <collection> | <name> | <address>`, `/refresh <name|address|path>`, `/backup` (sends a database backup containing all addresses and extended public keys, but not the bot token; avoid using a shared group as the main chat), and `/help`. Per-collection/address override chats only receive alerts.
   - Choose where address links in alerts point (your configured mempool instance, public mempool.space, or plain text) and whether Telegram shows link previews, on the Integrations page.
 - Configure auto-acceptance or alert mode of balance changes (chain_in, chain_out, mempool_in, mempool_out). New installs alert on all four by default: self-hosted mempool instances backed by Fulcrum/electrum report spends as a reduced `chain_in` rather than a `chain_out`, so ignoring inputs would miss outgoing funds.
   - setting to alert will send a notifiction to telegram and mark the UI and require manual acceptance of the transaction to save the expected state of the address
 - Set and manage balance expectations
 - Support for descriptors such as the following:
   - `wsh(sortedmulti(k,[fingerprint/path]xpub1/0/*,[fingerprint/path]xpub2/0/*,...))` monitors the receive branch. Use `multi` if the wallet keeps keys in a fixed order instead of sorting them.
+  - A `#` checksum at the end is accepted but not verified. A combined `<0;1>` descriptor is not supported: add receive (`/0/*`) and change (`/1/*`) as two descriptors.
 - Support for account-level extended public keys with hardened origin paths. For example, use `m/84'/0'/0'/0` with an xpub already derived at `m/84'/0'/0'` to monitor native SegWit receive addresses. The bare account path `m/84'/0'/0'` skips the receive branch, so it produces different addresses from the wallet's receive addresses.
 
 Public keys cannot derive new hardened children. With an account-level key, include the wallet's receive (`/0`) or change (`/1`) branch after its account origin. Relative paths `m/0` and `m/1` infer the address type from the key prefix. With a plain xpub they produce legacy `1…` addresses. The equivalent native SegWit receive descriptor is `wpkh([fingerprint/84'/0'/0']xpub/0/*)`. Check the first derived address against your wallet before relying on alerts.
@@ -59,6 +60,12 @@ docker run --rm --name bitwatch -p 3117:3117 -v ~/.bitwatch:/app/server/data ghc
 docker stop bitwatch
 ```
 
+### Access
+
+Bitwatch has no login, so anyone who can reach port 3117 can use it. Keep it on a network you trust.
+
+The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
+
 ### As an Umbrel App
 
 Umbrel Home or greater hardware is recommended for running a sovereign monitoring node.
@@ -87,7 +94,7 @@ If the desire is to run a sovereign monitoring node (for privacy reasons), the f
 4. Configure Mempool to use Fulcrum as the server (right click on the Mempool app and under Settings, set the server to Fulcrum)
 5. Wait for Fulcum/Mempool to sync
 6. Restart Mempool
-7. Configure Bitwatch to use the local Mempool instance in the app UI configure page: `http://10.21.21.26:3006`
+7. On the Bitwatch configuration page, set **API Endpoint** to the local Mempool instance (`http://10.21.21.26:3006` on Umbrel) and leave **Mempool UI** blank, so address links open your own instance. Existing users: clear **Mempool UI** if it shows `https://mempool.space`, then save.
    - https://github.com/getumbrel/umbrel-apps/blob/master/mempool/exports.sh#L1C24-L1C35
 8. (optional) Configure Bitwatch to use a Telegram bot for notifications in the integrations page
 

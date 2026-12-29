@@ -43,6 +43,11 @@ const DescriptorDialog = ({
     }
   }, [descriptor]);
 
+  // The dialog stays mounted while closed, so drop an earlier attempt's error
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
+
   const handleChange = (field, value) => {
     setFormData((prev) => ({
       ...prev,
@@ -97,7 +102,7 @@ const DescriptorDialog = ({
                 name="descriptor"
                 value={formData.descriptor}
                 onChange={(e) => handleChange("descriptor", e.target.value)}
-                helperText="The descriptor string (e.g., pkh(xpub.../0/*))"
+                helperText="The descriptor string (e.g., pkh(xpub.../0/*)). A checksum at the end is fine."
                 fullWidth
                 inputProps={{
                   "data-testid": "descriptor-input",
