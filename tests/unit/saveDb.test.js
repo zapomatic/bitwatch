@@ -37,3 +37,10 @@ test("saveDb writes only changed data and retries failed writes", (t) => {
   assert.equal(memory.saveDb(), true);
   assert.equal(write.mock.callCount(), 5);
 });
+
+test("saveDb recreates a deleted database file", () => {
+  memory.saveDb();
+  fs.rmSync(memory.dbFile);
+  assert.equal(memory.saveDb(), true);
+  assert.equal(fs.existsSync(memory.dbFile), true);
+});

@@ -172,7 +172,7 @@ const saveDb = () => {
     ),
   };
   const json = JSON.stringify(cleanDb, null, 2);
-  if (json === lastWritten) return true;
+  if (json === lastWritten && fs.existsSync(dbFile)) return true;
 
   // A failed write can leave a partial file, so forget the old text first
   lastWritten = null;
