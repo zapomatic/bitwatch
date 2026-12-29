@@ -62,7 +62,12 @@ test.describe("Bitwatch", () => {
     
     // Enable update all addresses
     await page.waitForSelector('[data-testid="config-update-all-addresses"]', { state: 'visible' });
-    await findAndClick(page, "config-update-all-addresses", { force: true });
+    // A forced click can miss on a busy machine, so retry until it is checked
+    await expect(async () => {
+      await page
+        .getByTestId("config-update-all-addresses")
+        .setChecked(true, { force: true, timeout: 2000 });
+    }).toPass({ timeout: 10000 });
     
     // Save configuration
     await findAndClick(page, "save-configuration");
@@ -113,8 +118,10 @@ test.describe("Bitwatch", () => {
       }
     }));
     // Verify extended key address monitor settings (using the first extended key from earlier)
+    await ensureExpanded(page, extKeys[0].key);
     const extendedKeyAddresses = await page.locator(`[data-testid="${extKeys[0].key}-address-list"] tr.address-row`).all();
-    for (let i = 1; i < extendedKeyAddresses.length; i++) {
+    expect(extendedKeyAddresses.length).toBeGreaterThan(0);
+    for (let i = 0; i < extendedKeyAddresses.length; i++) {
       const addressIndex = i + extKeys[0].skip; // Use the skip value from the extended key
       const address = testData.extendedKeys[extKeys[0].keyId].addresses[addressIndex].address;
       await expect(page.locator(`[data-testid="${address}-chain-in-auto-accept-icon"]`)).toBeVisible();
@@ -141,7 +148,8 @@ test.describe("Bitwatch", () => {
     // Verify descriptor address monitor settings (using the first descriptor from earlier)
     await ensureExpanded(page, firstDescriptor.descriptor);
     const descriptorAddresses = await page.locator(`[data-testid="${firstDescriptor.descriptor}-address-list"] tr.address-row`).all();
-    for (let i = 1; i < descriptorAddresses.length; i++) {
+    expect(descriptorAddresses.length).toBeGreaterThan(0);
+    for (let i = 0; i < descriptorAddresses.length; i++) {
       const address = testData.descriptors[firstDescriptor.name].addresses[i].address;
       await expect(page.locator(`[data-testid="${address}-chain-in-auto-accept-icon"]`)).toBeVisible();
       await expect(page.locator(`[data-testid="${address}-chain-out-auto-accept-icon"]`)).toBeVisible();

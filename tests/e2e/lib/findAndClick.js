@@ -21,7 +21,7 @@ export default async (page, testId, options = {}) => {
     // Wait for any overlays/dialogs to be gone
     const overlaySelector = ".MuiDialog-root, .MuiModal-root";
     const overlay = page.locator(overlaySelector);
-    const hasOverlay = await overlay.isVisible().catch(() => false);
+    const hasOverlay = await overlay.first().isVisible();
     if (hasOverlay) {
       console.log("Overlay detected, waiting for it to disappear...");
       await page.waitForSelector(overlaySelector, { state: "hidden", timeout });

@@ -180,6 +180,7 @@ const ExtendedKeyRow = ({
               onClick={handleExpandClick}
               sx={{ mr: 1 }}
               data-testid={`${extendedKey.key}-expand-button`}
+              aria-expanded={isExpanded}
               aria-label={
                 isExpanded
                   ? "Collapse extended key details"

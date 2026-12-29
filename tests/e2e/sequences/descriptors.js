@@ -51,7 +51,7 @@ const addDescriptor = async (
   });
 
   // Wait for the dialog to disappear
-  await page.waitForSelector('[data-testid="descriptor-key-dialog"]', {
+  await page.waitForSelector('[data-testid="descriptor-dialog"]', {
     state: "hidden",
     timeout: 2000,
   });
@@ -231,20 +231,13 @@ export default async (page) => {
         console.log("Attempting to save descriptor changes");
         await findAndClick(page, "descriptor-submit-button", { allowOverlay: true });
         
-        // Wait for the dialog to close with longer timeout and debug info
+        // Wait for the dialog to close
         console.log("Waiting for descriptor dialog to close...");
-        try {
-          await page.waitForSelector('[data-testid="descriptor-dialog"]', { 
-            state: "hidden", 
-            timeout: 15000 
-          });
-          console.log("Descriptor dialog closed successfully");
-        } catch (e) {
-          console.log("Failed to detect dialog closing:", e.message);
-          // Check dialog state
-          const isVisible = await page.locator('[data-testid="descriptor-dialog"]').isVisible();
-          console.log("Dialog visibility state:", isVisible);
-        }
+        await page.waitForSelector('[data-testid="descriptor-dialog"]', {
+          state: "hidden",
+          timeout: 15000,
+        });
+        console.log("Descriptor dialog closed successfully");
 
         await expect(page.getByText("xpubSingle 0")).not.toBeVisible();
         await expect(page.getByText("xpubSingle 1")).toBeVisible();
