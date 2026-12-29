@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { setImmediate as flush } from "node:timers/promises";
 import TelegramClient from "../../server/lib/telegramClient.js";
 import memory from "../../server/lib/memory.js";
 import telegram from "../../server/lib/telegram.js";
@@ -11,6 +12,7 @@ let handlers;
 
 beforeEach(() => {
   delete process.env.NODE_ENV;
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   memory.db = { telegram: { token: "123:fake", chatId: "1" }, collections: {} };
   calls = [];
   handlers = {};
@@ -22,6 +24,7 @@ beforeEach(() => {
   fake("getMe", async () => ({}));
   // never resolves, like a long first poll: init must not wait for it
   fake("startPolling", () => new Promise(() => {}));
+  fake("stopPolling", async () => {});
   fake("onText", (pattern, handler) => {
     handlers[pattern.source] = handler;
   });
@@ -33,6 +36,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await telegram.cleanup();
+  mock.timers.reset();
   mock.restoreAll();
   process.env.NODE_ENV = nodeEnv;
 });
@@ -47,18 +51,100 @@ test("attaches all handlers before polling, and polls before the test message", 
   assert.ok(handlers.message && handlers.polling_error);
 });
 
-test("returns an error for a wrong token without polling", async () => {
-  TelegramClient.prototype.getMe.mock.mockImplementation(async () => {
-    throw Object.assign(new Error("401 Unauthorized"), {
-      response: { statusCode: 401 },
-    });
+const getMeCalls = () => TelegramClient.prototype.getMe.mock.callCount();
+const telegramError = (statusCode, description) =>
+  Object.assign(new Error(`${statusCode} ${description}`), {
+    code: "ETELEGRAM",
+    response: { statusCode, body: { description } },
   });
 
-  const result = await telegram.init(true);
+for (const status of [401, 404]) {
+  test(`returns an invalid-token error for HTTP ${status} without retrying`, async () => {
+    TelegramClient.prototype.getMe.mock.mockImplementation(async () => {
+      throw telegramError(status, "Invalid token");
+    });
 
-  assert.equal(result.success, false);
-  assert.match(result.error, /Invalid Telegram token/);
-  assert.ok(!calls.includes("startPolling"));
+    const result = await telegram.init(true);
+    mock.timers.tick(60000);
+    await flush();
+
+    assert.equal(result.success, false);
+    assert.match(result.error, /Invalid Telegram token/);
+    assert.ok(!calls.includes("startPolling"));
+    assert.equal(getMeCalls(), 1);
+  });
+}
+
+test("polling errors stop the failing bot and keep the first reconnect deadline", async () => {
+  await telegram.init();
+  const pollingError = handlers.polling_error;
+  const [{ this: failingBot }] = TelegramClient.prototype.startPolling.mock.calls;
+  pollingError(new Error("network down"));
+  assert.equal(TelegramClient.prototype.stopPolling.mock.calls[0].this, failingBot);
+  assert.equal(await telegram.sendMessage("alert"), false);
+
+  mock.timers.tick(4999);
+  pollingError(new Error("duplicate error"));
+  assert.equal(getMeCalls(), 1);
+  mock.timers.tick(1);
+  await flush();
+  assert.equal(getMeCalls(), 2);
+
+  pollingError(new Error("old poller"));
+  mock.timers.tick(10000);
+  await flush();
+  assert.equal(getMeCalls(), 2);
+  assert.equal(await telegram.sendMessage("alert"), true);
+});
+
+test("transient failures keep retrying at a capped delay and successful validation resets it", async () => {
+  TelegramClient.prototype.getMe.mock.mockImplementation(async () => {
+    throw new Error("network down");
+  });
+  assert.equal((await telegram.init()).success, false);
+
+  const retryDelays = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 60];
+  for (const [index, seconds] of retryDelays.entries()) {
+    mock.timers.tick(seconds * 1000 - 1);
+    await flush();
+    assert.equal(getMeCalls(), index + 1);
+    mock.timers.tick(1);
+    await flush();
+    assert.equal(getMeCalls(), index + 2);
+  }
+
+  TelegramClient.prototype.getMe.mock.mockImplementation(async () => ({}));
+  mock.timers.tick(60000);
+  await flush();
+  assert.equal(getMeCalls(), retryDelays.length + 2);
+  assert.equal(await telegram.sendMessage("alert"), true);
+
+  handlers.polling_error(new Error("network down again"));
+  mock.timers.tick(5000);
+  await flush();
+  assert.equal(getMeCalls(), retryDelays.length + 3);
+  assert.equal(await telegram.sendMessage("alert"), true);
+});
+
+test("a failed save cancels a reconnect already waiting behind it", async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  TelegramClient.prototype.sendMessage.mock.mockImplementation(() => promise);
+  const saving = telegram.init(true);
+  try {
+    await flush();
+    assert.equal(TelegramClient.prototype.sendMessage.mock.callCount(), 1);
+
+    handlers.polling_error(new Error("network down"));
+    mock.timers.tick(5000);
+    await flush();
+    assert.equal(getMeCalls(), 1);
+  } finally {
+    resolve(null);
+  }
+  assert.equal((await saving).success, false);
+  await flush();
+  assert.equal(getMeCalls(), 1);
+  assert.equal(await telegram.sendMessage("alert"), false);
 });
 
 test("does not blame the token when Telegram is unreachable", async () => {
@@ -124,12 +210,6 @@ test("confirms handled updates before discarding a bot", async () => {
 
   assert.deepEqual(cleanupCalls, ["stop", "confirm"]);
 });
-
-const telegramError = (statusCode, description) =>
-  Object.assign(new Error(`${statusCode} ${description}`), {
-    code: "ETELEGRAM",
-    response: { statusCode, body: { description } },
-  });
 
 test("a chat rejected with 400 or 403 does not disconnect the bot", async () => {
   await telegram.init();
