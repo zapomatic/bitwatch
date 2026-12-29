@@ -5,6 +5,7 @@ import TelegramBot from "node-telegram-bot-api";
 import {
   acceptChanges,
   addAddressFromCommand,
+  BALANCE_TYPES,
   escapeHtml,
   formatAddressLink,
   formatSats,
@@ -22,9 +23,6 @@ let healthCheckInterval = null;
 let reconnectionAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_BACKOFF = 5000;
-
-// Keep track of alerts we've already sent
-const sentAlerts = new Map();
 
 // Collect every chat ID that is allowed to receive notifications: the global
 // default plus any per-collection / per-key / per-descriptor / per-address
@@ -75,7 +73,6 @@ const cleanup = async () => {
   if (healthCheckInterval) clearInterval(healthCheckInterval);
   isConnected = false;
   reconnectionAttempts = 0;
-  sentAlerts.clear();
   return true;
 };
 
@@ -145,11 +142,15 @@ const init = async (sendTestMessage = false) => {
     return { success: true };
   }
 
+  let createError = null;
+
   const createBot = async () => {
     try {
       logger.info("Creating new Telegram bot instance");
       const newBot = new TelegramBot(memory.db.telegram.token, {
         polling: false,
+        // A stalled send must not hold up balance checks.
+        request: { timeout: 30000 },
       });
 
       await newBot.getMe();
@@ -162,6 +163,11 @@ const init = async (sendTestMessage = false) => {
     } catch (error) {
       logger.error(`Failed to create/validate Telegram bot: ${error.message}`);
       isConnected = false;
+      // Telegram answers 401 or 404 for a bad token; anything else (network,
+      // outage, rate limit) says nothing about whether the token is right.
+      createError = [401, 404].includes(error.response?.statusCode)
+        ? "Invalid Telegram token. Check the bot token from @BotFather."
+        : "Couldn't reach Telegram. Check the server's connection, then save again.";
       return null;
     }
   };
@@ -169,7 +175,7 @@ const init = async (sendTestMessage = false) => {
   bot = await createBot();
   if (!bot) {
     reconnect();
-    return { success: false, error: "Invalid Telegram token" };
+    return { success: false, error: createError };
   }
 
   // Listener rejections are not handled by the bot library; catch so a failed
@@ -301,7 +307,11 @@ const init = async (sendTestMessage = false) => {
     } else {
       logger.error("Failed to send test message");
       await cleanup();
-      return { success: false, error: "Failed to send test message" };
+      return {
+        success: false,
+        error:
+          "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
+      };
     }
   } else {
     logger.success("Telegram bot initialized");
@@ -324,6 +334,17 @@ const sendMessage = async (message, chatId) => {
     );
     return !!result;
   } catch (error) {
+    // Telegram answered 400/403 for this chat only (bot blocked, chat ID wrong).
+    // The connection is fine, so keep the bot up for every other chat.
+    const status =
+      error.code === "ETELEGRAM" ? error.response?.statusCode : undefined;
+    if (status === 400 || status === 403) {
+      const reason = error.response?.body?.description || error.message;
+      logger.error(
+        `Telegram rejected message to chat ${targetChatId} (${status}): ${reason}`
+      );
+      return false;
+    }
     logger.error(`Failed to send Telegram message: ${error.message}`);
     if (error.code === "ETELEGRAM" && error.response && error.response.body) {
       logger.error(`Telegram API error: ${error.response.body.description}`);
@@ -332,10 +353,6 @@ const sendMessage = async (message, chatId) => {
     reconnect();
     return false;
   }
-};
-
-const getAlertKey = (collection, name, address, type, value) => {
-  return `${collection}/${name}/${address}/${type}:${value}`;
 };
 
 const notifyBalanceChange = async (
@@ -347,7 +364,9 @@ const notifyBalanceChange = async (
 ) => {
   const targetChatId = chatId || memory.db.telegram?.chatId;
   if (!bot || !isConnected || !targetChatId) {
-    logger.warning(
+    // Undelivered changes are retried at every check, so stay quiet for
+    // users who never set Telegram up.
+    logger[memory.db.telegram?.token ? "warning" : "debug"](
       `Balance changed on ${collection}/${name} (${address}) but Telegram not configured - ${
         !bot ? "bot not initialized" : "not connected or missing chat ID"
       }`
@@ -355,43 +374,9 @@ const notifyBalanceChange = async (
     return false;
   }
 
-  const changeMessages = [];
-
-  const processChange = (type, value) => {
-    const key = getAlertKey(collection, name, address, type, value);
-    if (!sentAlerts.has(key)) {
-      let label = "";
-      switch (type) {
-        case "chain_in":
-          label = "Chain In";
-          break;
-        case "chain_out":
-          label = "Chain Out";
-          break;
-        case "mempool_in":
-          label = "Mempool In";
-          break;
-        case "mempool_out":
-          label = "Mempool Out";
-          break;
-      }
-      changeMessages.push(`${label}: ${formatSats(value)}`);
-      sentAlerts.set(key, true);
-    }
-  };
-
-  if (typeof changes.chain_in === "number")
-    processChange("chain_in", changes.chain_in);
-  if (typeof changes.chain_out === "number")
-    processChange("chain_out", changes.chain_out);
-  if (typeof changes.mempool_in === "number")
-    processChange("mempool_in", changes.mempool_in);
-  if (typeof changes.mempool_out === "number")
-    processChange("mempool_out", changes.mempool_out);
-
-  if (changeMessages.length === 0) return true;
-
-  const msg = changeMessages.join("\n");
+  const msg = BALANCE_TYPES.filter(([type]) => type in changes)
+    .map(([type, label]) => `${label}: ${formatSats(changes[type])}`)
+    .join("\n");
   const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(collection)}/${escapeHtml(name)} (${formatAddressLink(
     address
   )})\n${msg}\n`;

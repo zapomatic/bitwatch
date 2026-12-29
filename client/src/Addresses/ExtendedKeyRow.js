@@ -8,50 +8,20 @@ import {
   Collapse,
   Tooltip,
 } from "@mui/material";
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  ExpandLess,
+  ExpandMore,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
 import socketIO from "../io";
 import AddressTable from "./AddressTable";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 import BalanceCell from "./BalanceCell";
-
-const calculateExtendedKeyTotals = (extendedKey) => {
-  const totals = {
-    chain_in: 0,
-    chain_out: 0,
-    mempool_in: 0,
-    mempool_out: 0,
-    expect_chain_in: 0,
-    expect_chain_out: 0,
-    expect_mempool_in: 0,
-    expect_mempool_out: 0,
-    hasError: false,
-    hasPending: false,
-  };
-
-  (extendedKey.addresses || []).forEach((address) => {
-    if (address.actual) {
-      totals.chain_in += parseFloat(address.actual.chain_in || 0);
-      totals.chain_out += parseFloat(address.actual.chain_out || 0);
-      totals.mempool_in += parseFloat(address.actual.mempool_in || 0);
-      totals.mempool_out += parseFloat(address.actual.mempool_out || 0);
-    }
-    if (address.expect) {
-      totals.expect_chain_in += parseFloat(address.expect.chain_in || 0);
-      totals.expect_chain_out += parseFloat(address.expect.chain_out || 0);
-      totals.expect_mempool_in += parseFloat(address.expect.mempool_in || 0);
-      totals.expect_mempool_out += parseFloat(address.expect.mempool_out || 0);
-    }
-    if (address.error) totals.hasError = true;
-    if (!address.actual && !address.error) totals.hasPending = true;
-  });
-
-  return totals;
-};
+import { calculateCollectionTotals } from "../utils/collection";
 
 const ExtendedKeyRow = ({
   extendedKey,
@@ -83,12 +53,7 @@ const ExtendedKeyRow = ({
   const handleEditClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    onEdit({
-      ...extendedKey,
-      keyIndex: collection.extendedKeys.findIndex(
-        (k) => k.key === extendedKey.key
-      ),
-    });
+    onEdit();
   };
 
   const handleDeleteClick = (e) => {
@@ -163,7 +128,7 @@ const ExtendedKeyRow = ({
     );
   };
 
-  const totals = calculateExtendedKeyTotals(extendedKey);
+  const totals = calculateCollectionTotals(extendedKey);
 
   return (
     <>
@@ -180,6 +145,7 @@ const ExtendedKeyRow = ({
               onClick={handleExpandClick}
               sx={{ mr: 1 }}
               data-testid={`${extendedKey.key}-expand-button`}
+              aria-expanded={isExpanded}
               aria-label={
                 isExpanded
                   ? "Collapse extended key details"
@@ -220,6 +186,7 @@ const ExtendedKeyRow = ({
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
+              changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -231,6 +198,7 @@ const ExtendedKeyRow = ({
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
+              changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}

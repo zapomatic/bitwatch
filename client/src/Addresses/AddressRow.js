@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import { TableRow, TableCell, Box, Typography, Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckIcon from "@mui/icons-material/Check";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  Check as CheckIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import BalanceCell from "./BalanceCell";
+import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 const AddressCell = ({ address, apiEndpoint }) => {
@@ -174,11 +177,8 @@ const AddressRow = ({
 
   // Helper to check if any balance has changed
   const hasBalanceChanges =
-    address.actual &&
-    (address.actual.chain_in !== address.expect.chain_in ||
-      address.actual.chain_out !== address.expect.chain_out ||
-      address.actual.mempool_in !== address.expect.mempool_in ||
-      address.actual.mempool_out !== address.expect.mempool_out);
+    hasUnacceptedChange(address, "chain") ||
+    hasUnacceptedChange(address, "mempool");
 
   const testId = address.address;
 
@@ -206,6 +206,7 @@ const AddressRow = ({
             expect={address.expect?.chain_in}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -220,6 +221,7 @@ const AddressRow = ({
             expect={address.expect?.chain_out}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -235,6 +237,7 @@ const AddressRow = ({
             expect={address.expect?.mempool_in}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -248,6 +251,7 @@ const AddressRow = ({
             expect={address.expect?.mempool_out}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -261,8 +265,8 @@ const AddressRow = ({
           <Tooltip
             title={
               address.trackWebsocket
-                ? "Real-time balance updates enabled via mempool.space WebSocket"
-                : "Real-time balance updates disabled"
+                ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
+                : "Live tracking off. This address updates on the regular check."
             }
             arrow
           >

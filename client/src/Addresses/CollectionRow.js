@@ -16,13 +16,17 @@ import {
   Button,
   TextField,
 } from "@mui/material";
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import VpnKeyIcon from "@mui/icons-material/VpnKey";
-import KeyIcon from "@mui/icons-material/Key";
-import GroupsIcon from "@mui/icons-material/Groups";
-import NotificationsIcon from "@mui/icons-material/Notifications";
+import {
+  ExpandLess,
+  ExpandMore,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  VpnKey as VpnKeyIcon,
+  Key as KeyIcon,
+  Groups as GroupsIcon,
+  Notifications as NotificationsIcon,
+  CheckBox as CheckBoxIcon,
+} from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
 import ExtendedKeyRow from "./ExtendedKeyRow";
 import DescriptorRow from "./DescriptorRow";
@@ -31,25 +35,11 @@ import ExtendedKeyDialog from "./ExtendedKeyDialog";
 import DescriptorDialog from "./DescriptorDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
-import CheckBoxIcon from "@mui/icons-material/CheckBox";
 import AddressTable from "./AddressTable";
-
-const STORAGE_KEY = "bitwatch_expanded_collections";
-
-const getStoredExpandedState = (collectionName) => {
-  if (typeof window === "undefined") return null;
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  const expandedCollections = stored ? JSON.parse(stored) : {};
-  return expandedCollections[collectionName];
-};
-
-const setStoredExpandedState = (collectionName, isExpanded) => {
-  if (typeof window === "undefined") return;
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  const expandedCollections = stored ? JSON.parse(stored) : {};
-  expandedCollections[collectionName] = isExpanded;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(expandedCollections));
-};
+import {
+  getStoredExpandedState,
+  setStoredExpandedState,
+} from "../utils/expandedState";
 
 const CollectionRow = ({
   collection,
@@ -83,19 +73,6 @@ const CollectionRow = ({
     collection.notify?.chatId || ""
   );
 
-  // Update expanded state when collection name changes
-  useEffect(() => {
-    if (collection.name !== newName) {
-      const oldExpandedState = getStoredExpandedState(collection.name);
-      // Only migrate a real saved preference (true/false); skip when there is
-      // none so we don't pollute the renamed collection with an empty value.
-      if (oldExpandedState !== null && oldExpandedState !== undefined) {
-        setStoredExpandedState(newName, oldExpandedState);
-        setStoredExpandedState(collection.name, null); // Clear old state
-      }
-    }
-  }, [collection.name, newName]);
-
   useEffect(() => {
     const hasContent =
       collection.addresses?.length > 0 ||
@@ -105,10 +82,9 @@ const CollectionRow = ({
     if (hasContent) {
       const storedState = getStoredExpandedState(collection.name);
       // Auto-expand only when the user has no saved preference for this
-      // collection. getStoredExpandedState returns undefined for a collection
-      // that was never toggled and null after a rename clears the old key, so
-      // treat both as "no preference" — otherwise a freshly added address
-      // stays hidden under a collapsed row.
+      // collection. It is undefined for a collection that was never toggled
+      // (older clients could also leave null), so treat both as "no
+      // preference" or a freshly added address stays hidden.
       if (storedState === null || storedState === undefined) {
         setIsExpanded(true);
       }
@@ -271,6 +247,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
+              changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -282,6 +259,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
+              changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -380,7 +358,7 @@ const CollectionRow = ({
                     <TableBody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
                         <ExtendedKeyRow
-                          key={extendedKey.key}
+                          key={extendedKey.name}
                           extendedKey={extendedKey}
                           onEdit={() => handleEditExtendedKey(extendedKey)}
                           onDelete={onDelete}
@@ -443,7 +421,6 @@ const CollectionRow = ({
             data.address,
             data.monitor,
             data.trackWebsocket,
-            () => setAddressDialogOpen(false),
             data.notify
           )
         }

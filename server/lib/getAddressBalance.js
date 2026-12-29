@@ -51,7 +51,7 @@ const attemptCall = async (addr, testResponse) => {
             logger.error(`API error for ${addr}: ${statusCode} ${body}`);
             reject({
               error: true,
-              message: `API error: ${statusCode} ${body}`,
+              message: `API error: ${statusCode} ${body.slice(0, 200)}`,
             });
             return;
           }
