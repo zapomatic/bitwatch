@@ -174,6 +174,51 @@ const saveDb = () => {
   }
 };
 
+// A shallow copy of every object and array under `value`, paired with its original
+const snapshot = (value, saved = []) => {
+  if (value && typeof value === "object") {
+    saved.push([value, Array.isArray(value) ? [...value] : { ...value }]);
+    Object.values(value).forEach((child) => snapshot(child, saved));
+  }
+  return saved;
+};
+
+// Put the contents back into the same objects, keeping their key order
+const restore = (saved) => {
+  for (const [target, copy] of saved) {
+    if (Array.isArray(target)) {
+      target.splice(0, target.length, ...copy);
+    } else {
+      for (const key of Object.keys(target)) delete target[key];
+      Object.assign(target, copy);
+    }
+  }
+};
+
+// Apply a change to memory.db and save it. Returns false, or throws, with
+// memory.db as it was before. Records keep their identity: the queue and alerts
+// in flight hold references to them. `mutate` must be synchronous, and side
+// effects belong after a true result.
+const commit = (mutate) => {
+  const saved = snapshot(memory.db);
+  let committed = false;
+  try {
+    mutate();
+    committed = memory.saveDb();
+    return committed;
+  } finally {
+    if (!committed) restore(saved);
+  }
+};
+
+// The named collection, created empty when there is none
+const ensureCollection = (name) =>
+  (memory.db.collections[name] ??= {
+    addresses: [],
+    extendedKeys: [],
+    descriptors: [],
+  });
+
 const memory = {
   state: {
     collections: {},
@@ -186,6 +231,8 @@ const memory = {
   db: loadDb(),
   loadDb,
   saveDb,
+  commit,
+  ensureCollection,
 };
 
 export default memory;

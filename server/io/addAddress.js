@@ -36,53 +36,41 @@ export default async ({ data, io }) => {
     return { error: "Not a valid Bitcoin address" };
   }
 
-  if (!memory.db.collections[data.collectionName]) {
-    memory.db.collections[data.collectionName] = {
-      addresses: [],
-      extendedKeys: [],
-      descriptors: [],
-    };
-  }
-  const collection = memory.db.collections[data.collectionName];
-  if (!collection) {
-    logger.error("addAddress:Collection not found");
-    return { error: "Collection not found" };
-  }
-
   // Check if address already exists
-  if (collection.addresses.some((addr) => addr.address === address)) {
+  const existing = memory.db.collections[data.collectionName];
+  if (existing?.addresses.some((addr) => addr.address === address)) {
     logger.error(`addAddress: ${shortAddress(address)} already exists in this collection`);
     return { error: "Address already exists in this collection" };
   }
 
-  // Add the new address
-  collection.addresses.push({
-    address,
-    name: data.name,
-    expect: {
-      chain_in: data.expect?.chain_in || 0,
-      chain_out: data.expect?.chain_out || 0,
-      mempool_in: data.expect?.mempool_in || 0,
-      mempool_out: data.expect?.mempool_out || 0,
-    },
-    monitor: { ...monitor },
-    trackWebsocket: data.trackWebsocket || false,
-    notify: data.notify?.chatId ? { chatId: data.notify.chatId } : undefined,
-    actual: null,
-    error: false,
-    errorMessage: null,
+  const saved = memory.commit(() => {
+    const collection = memory.ensureCollection(data.collectionName);
+    collection.addresses.push({
+      address,
+      name: data.name,
+      expect: {
+        chain_in: data.expect?.chain_in || 0,
+        chain_out: data.expect?.chain_out || 0,
+        mempool_in: data.expect?.mempool_in || 0,
+        mempool_out: data.expect?.mempool_out || 0,
+      },
+      monitor: { ...monitor },
+      trackWebsocket: data.trackWebsocket || false,
+      notify: data.notify?.chatId ? { chatId: data.notify.chatId } : undefined,
+      actual: null,
+      error: false,
+      errorMessage: null,
+    });
   });
+  if (!saved) {
+    logger.error("addAddress: Failed to save address");
+    return { error: "Failed to save address" };
+  }
 
   enqueue({
     collectionName: data.collectionName,
     address,
   });
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("addAddress: Failed to save address");
-    return { error: "Failed to save address" };
-  }
 
   if (data.trackWebsocket) {
     mempool.updateTrackedAddresses();

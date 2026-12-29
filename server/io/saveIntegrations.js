@@ -2,6 +2,19 @@ import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
 import telegram from "../lib/telegram.js";
 
+// Configs whose save failed, mapped to the config each one replaced
+const failedSaves = new WeakMap();
+
+// Saves overlap, so the config replaced by a failed one may have failed as well.
+// A newer config that has not failed is left alone.
+const rollBack = (config, previous) => {
+  failedSaves.set(config, previous);
+  while (failedSaves.has(memory.db.telegram)) {
+    memory.db.telegram = failedSaves.get(memory.db.telegram);
+  }
+  if (memory.db.telegram === undefined) delete memory.db.telegram;
+};
+
 export default async ({ data }) => {
   // Clients never receive the token (see getIntegrations), so a missing one
   // keeps the stored token and an empty string clears it.
@@ -12,17 +25,28 @@ export default async ({ data }) => {
 
   // Assign before the cleanup below can wait behind a connect, so a slow clear
   // cannot overwrite settings saved while it was waiting.
+  const previous = memory.db.telegram;
   memory.db.telegram = config;
+  const stopsBot = !config.token || !config.chatId;
 
-  // If we're clearing telegram config, stop the bot
-  if (!config.token || !config.chatId) {
-    logger.info("Clearing Telegram configuration");
-    await telegram.cleanup();
+  let saved = false;
+  try {
+    // If we're clearing telegram config, stop the bot
+    if (stopsBot) {
+      logger.info("Clearing Telegram configuration");
+      await telegram.cleanup();
+    }
+    saved = memory.saveDb();
+  } finally {
+    if (!saved) rollBack(config, previous);
   }
 
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
+  if (!saved) {
     logger.error("Failed to save integrations");
+    // A failed clear has already stopped the bot that the kept settings need
+    if (stopsBot && memory.db.telegram?.token && memory.db.telegram?.chatId) {
+      await telegram.init();
+    }
     return { error: "Failed to save integrations" };
   }
 

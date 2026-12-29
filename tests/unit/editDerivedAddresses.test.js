@@ -78,11 +78,7 @@ for (const { field, edit, input, derive } of cases) {
       queue.items = originalQueue;
     });
 
-    let saved;
-    const saveDb = context.mock.method(memory, "saveDb", () => {
-      saved = globalThis.structuredClone(collection[field][0]);
-      return true;
-    });
+    const saveDb = context.mock.method(memory, "saveDb", () => true);
     const save = async (changes) => {
       const { name, skip, initialAddresses, monitor } = collection[field][0];
       const result = await edit({
@@ -98,7 +94,7 @@ for (const { field, edit, input, derive } of cases) {
         io,
       });
       assert.deepEqual(result, { success: true });
-      return saved;
+      return globalThis.structuredClone(collection[field][0]);
     };
 
     const chatEdited = await save({ notify: { chatId: "222" } });

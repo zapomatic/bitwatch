@@ -45,20 +45,21 @@ export default async ({ data, io }) => {
   logger.debug(
     `Updating address: ${address}, old trackWebsocket: ${record.trackWebsocket}, new: ${trackWebsocket}`
   );
-  Object.assign(record, {
-    name,
-    trackWebsocket,
-    monitor,
-    notify: notify?.chatId ? { chatId: notify.chatId } : undefined,
+  const saved = memory.commit(() => {
+    Object.assign(record, {
+      name,
+      trackWebsocket,
+      monitor,
+      notify: notify?.chatId ? { chatId: notify.chatId } : undefined,
+    });
   });
-  const saveResult = memory.saveDb();
-  // Recompute from all records: the same address may be listed twice and
-  // still be tracked by the other entry.
-  mempool.updateTrackedAddresses();
-  if (!saveResult) {
+  if (!saved) {
     logger.error("Failed to save address changes");
     return { error: "Failed to save address changes" };
   }
+  // Recompute from all records: the same address may be listed twice and
+  // still be tracked by the other entry.
+  mempool.updateTrackedAddresses();
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
