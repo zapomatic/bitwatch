@@ -1,6 +1,18 @@
 const STALE_MS = 45000;
 const INITIAL_DELAY_MS = 1000;
 const MAX_DELAY_MS = 5000;
+const CONNECTION_LOST = "Connection lost. Please try again.";
+
+// Settle every callback even if one throws, so the rest still clear their busy state.
+const settle = (callbacks) => {
+  for (const callback of callbacks) {
+    try {
+      callback({ error: CONNECTION_LOST });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+};
 
 export const createSocket = (url) => {
   const listeners = new Map();
@@ -30,12 +42,16 @@ export const createSocket = (url) => {
       if (ws !== socket) return;
       ws = undefined;
       clearTimeout(staleTimer);
-      // Sent requests may have already changed server state. Only replay the outbox.
+      // Sent requests may have already changed server state, so they are not
+      // replayed. Their callbacks get an error instead of never running.
+      const lost = [...acks.values()];
       acks.clear();
       if (!closed) {
         retryTimer = setTimeout(connect, delay);
         delay = Math.min(delay * 2, MAX_DELAY_MS);
       }
+      // After ws is cleared, so a callback that emits again goes to the outbox.
+      settle(lost);
       if (opened) fire("disconnect");
     };
     const touch = () => {
@@ -94,9 +110,13 @@ export const createSocket = (url) => {
       closed = true;
       clearTimeout(retryTimer);
       clearTimeout(staleTimer);
+      // Nothing will reply after close, so settle what is pending rather than
+      // leave callers (and their disabled buttons) waiting forever.
+      const pending = [...acks.values(), ...outbox.map((entry) => entry.callback)];
       outbox.length = 0;
       acks.clear();
       ws?.close();
+      settle(pending.filter(Boolean));
     },
   };
 };

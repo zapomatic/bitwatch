@@ -1,17 +1,16 @@
-import queue from "./index.js";
+import queue, { locationKey } from "./index.js";
 import memory from "../memory.js";
 import logger, { shortAddress } from "../logger.js";
 import emitState from "../emitState.js";
 import getAddressObj from "../getAddressObj.js";
 import listAddresses from "../listAddresses.js";
-const isSameItem = (a, b) =>
-  a.address === b.address &&
-  a.collectionName === b.collectionName &&
-  a.extendedKeyName === b.extendedKeyName &&
-  a.descriptorName === b.descriptorName &&
-  // Compare testResponse objects if they exist
-  ((!a.testResponse && !b.testResponse) ||
-    (a.testResponse && b.testResponse && a.testResponse === b.testResponse));
+
+const logDuplicate = (item) =>
+  logger.debug(
+    `Skipping duplicate address ${item.address} in queue (${
+      item.collectionName
+    }/${item.extendedKeyName || item.descriptorName || "root"})`
+  );
 
 // Add addresses to the queue; `first` puts them ahead of everything waiting
 export default (
@@ -35,55 +34,67 @@ export default (
       extendedKeyName || descriptorName || "root"
     }/${address} to queue: ${queue.items.length}`
   );
-  let addresses = [];
+  // This call's items, one per location
+  const batch = new Map();
   if (address) {
-    addresses = [{ ...baseData, address }];
-  } else if (collectionName) {
-    addresses = listAddresses({
-      collectionName,
-      extendedKeyName,
-      descriptorName,
-    }).map(({ address: record, ...location }) => ({
-      ...baseData,
-      ...location,
-      address: record.address,
-    }));
-  }
-
-  // Mark addresses as queued in collections memory
-  addresses.forEach((addr) => {
-    const found = getAddressObj(addr);
+    const item = { ...baseData, address };
+    const found = getAddressObj(item);
     if (found) {
       found.address.queued = true;
     } else {
-      logger.error(`Address ${shortAddress(addr.address)} not found in collections memory`);
+      logger.error(`Address ${shortAddress(address)} not found in collections memory`);
     }
-  });
+    batch.set(locationKey(item), item);
+  } else if (collectionName) {
+    for (const { address: record, ...location } of listAddresses({
+      collectionName,
+      extendedKeyName,
+      descriptorName,
+    })) {
+      const item = { ...baseData, ...location, address: record.address };
+      const key = locationKey(item);
+      if (batch.has(key)) {
+        logDuplicate(item);
+        continue;
+      }
+      // Only the first record at a location: it is the one run.js finds and clears
+      record.queued = true;
+      batch.set(key, item);
+    }
+  }
+
+  // testResponse is compared by identity, so it cannot be part of the key.
+  // Every item in the batch shares it, and all falsy values are equal.
+  const response = testResponse || null;
+  // The address check saves building a key for every unrelated waiting item
+  const batchAddresses = new Set([...batch.values()].map((item) => item.address));
+  const mayMatch = (item) =>
+    batchAddresses.has(item.address) &&
+    (item.testResponse || null) === response;
 
   if (first) {
     // Drop any copy already waiting, so that it is added again at the front
     queue.items = queue.items.filter(
-      (item) => !addresses.some((addr) => isSameItem(item, addr))
+      (item) => !(mayMatch(item) && batch.has(locationKey(item)))
     );
   }
 
   // Filter out duplicates before adding to queue
-  const uniqueAddresses = addresses.filter((newAddr) => {
-    // Check if there's already an identical item in the queue
-    const isDuplicate = queue.items.some((item) => isSameItem(item, newAddr));
-
-    if (isDuplicate) {
-      logger.debug(
-        `Skipping duplicate address ${newAddr.address} in queue (${
-          newAddr.collectionName
-        }/${newAddr.extendedKeyName || newAddr.descriptorName || "root"})`
-      );
+  const waiting = new Set(queue.items.filter(mayMatch).map(locationKey));
+  const uniqueAddresses = [];
+  for (const [key, item] of batch) {
+    if (waiting.has(key)) {
+      logDuplicate(item);
+    } else {
+      uniqueAddresses.push(item);
     }
-    return !isDuplicate;
-  });
+  }
 
-  // Add only unique addresses to the queue
-  queue.items[first ? "unshift" : "push"](...uniqueAddresses);
+  // Add only unique addresses to the queue. Spreading them into push/unshift
+  // would overflow the stack on a very large list.
+  queue.items = first
+    ? uniqueAddresses.concat(queue.items)
+    : queue.items.concat(uniqueAddresses);
 
   // Emit updated queue status
   if (emit) {

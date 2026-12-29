@@ -24,60 +24,55 @@ export default async function saveConfig({ data, io }) {
     return { error: "API endpoint must start with http:// or https://" };
   }
 
-  const previousApi = memory.db.api;
-  const apiChanged = data.api !== previousApi;
+  const apiChanged = data.api !== memory.db.api;
 
   logger.info(
     `Saving config ${data.api} at delay ${data.apiDelay}ms, parallel ${data.apiParallelLimit}, debug=${data.debugLogging}, mempoolUI=${data.mempoolUI || 'auto'}`
   );
 
-  memory.db.api = data.api;
-  memory.db.mempoolUI = data.mempoolUI;
-  memory.db.apiDelay = apiDelay;
-  memory.db.apiParallelLimit = apiParallelLimit;
-  memory.db.debugLogging = data.debugLogging;
-  memory.db.monitor = data.monitor;
+  const saved = memory.commit(() => {
+    memory.db.api = data.api;
+    memory.db.mempoolUI = data.mempoolUI;
+    memory.db.apiDelay = apiDelay;
+    memory.db.apiParallelLimit = apiParallelLimit;
+    memory.db.debugLogging = data.debugLogging;
+    memory.db.monitor = data.monitor;
 
-  // Update all addresses if requested
-  if (data.updateAllAddresses && data.monitor) {
-    logger.info(
-      `Updating all addresses with new monitor settings: ${getMonitorLog(
-        data.monitor
-      )}`
-    );
+    // Update all addresses if requested
+    if (data.updateAllAddresses && data.monitor) {
+      logger.info(
+        `Updating all addresses with new monitor settings: ${getMonitorLog(
+          data.monitor
+        )}`
+      );
 
-    // Iterate through all collections
-    Object.values(memory.db.collections || {}).forEach((collection) => {
-      // Update single addresses
-      (collection.addresses || []).forEach((address) => {
-        address.monitor = { ...data.monitor };
-      });
-
-      // Update extended key defaults and their addresses
-      (collection.extendedKeys || []).forEach((key) => {
-        key.monitor = { ...data.monitor };
-        (key.addresses || []).forEach((address) => {
+      // Iterate through all collections
+      Object.values(memory.db.collections || {}).forEach((collection) => {
+        // Update single addresses
+        (collection.addresses || []).forEach((address) => {
           address.monitor = { ...data.monitor };
         });
-      });
 
-      // Update descriptor defaults and their addresses
-      (collection.descriptors || []).forEach((descriptor) => {
-        descriptor.monitor = { ...data.monitor };
-        (descriptor.addresses || []).forEach((address) => {
-          address.monitor = { ...data.monitor };
+        // Update extended key defaults and their addresses
+        (collection.extendedKeys || []).forEach((key) => {
+          key.monitor = { ...data.monitor };
+          (key.addresses || []).forEach((address) => {
+            address.monitor = { ...data.monitor };
+          });
+        });
+
+        // Update descriptor defaults and their addresses
+        (collection.descriptors || []).forEach((descriptor) => {
+          descriptor.monitor = { ...data.monitor };
+          (descriptor.addresses || []).forEach((address) => {
+            address.monitor = { ...data.monitor };
+          });
         });
       });
-    });
-  }
-
-  try {
-    if (!memory.saveDb()) {
-      throw new Error("Database save failed");
     }
-  } catch (error) {
-    memory.db.api = previousApi;
-    logger.error(`Failed to save config: ${error.message}`);
+  });
+  if (!saved) {
+    logger.error("Failed to save config");
     return { error: "Failed to save config" };
   }
 

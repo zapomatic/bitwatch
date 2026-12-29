@@ -32,21 +32,11 @@ export default async ({ data, io }) => {
     }, initial: ${data.initialAddresses}, ${getMonitorLog(data.monitor)}`
   );
 
-  // Create collection if it doesn't exist
-  if (!memory.db.collections[data.collectionName]) {
-    memory.db.collections[data.collectionName] = {
-      addresses: [],
-      extendedKeys: [],
-      descriptors: [],
-    };
-  }
-
   // Check if extended key already exists
-  const collection = memory.db.collections[data.collectionName];
-  if (!collection.extendedKeys) {
-    collection.extendedKeys = [];
-  }
-  const conflict = findExtendedKeyConflict(collection.extendedKeys, data);
+  const conflict = findExtendedKeyConflict(
+    memory.db.collections[data.collectionName]?.extendedKeys || [],
+    data
+  );
   if (conflict) {
     logger.error(conflict);
     return { error: conflict };
@@ -90,20 +80,21 @@ export default async ({ data, io }) => {
     },
   }));
 
-  // Add extended key to collection
-  collection.extendedKeys.push(key);
+  const saved = memory.commit(() => {
+    const collection = memory.ensureCollection(data.collectionName);
+    collection.extendedKeys ||= [];
+    collection.extendedKeys.push(key);
+  });
+  if (!saved) {
+    logger.error("Failed to save extended key");
+    return { error: "Failed to save extended key" };
+  }
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     extendedKeyName: data.name,
   });
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("Failed to save extended key");
-    return { error: "Failed to save extended key" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

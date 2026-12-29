@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSocket } from "../../client/src/utils/socket.js";
 
+const LOST = "Connection lost. Please try again.";
+
 const start = (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const connections = [];
@@ -61,7 +63,7 @@ test("flushes queued messages in order and matches acks across reconnects", (t) 
   assert.deepEqual(first.sent, [{ event: "getConfig", data: {}, id: 0 }]);
   first.receive('{"ack":0,"data":{"apiDelay":1}}');
   first.receive('{"ack":0,"data":{"apiDelay":2}}');
-  socket.emit("saveConfig", {}, () => assert.fail("an old ack was delivered"));
+  socket.emit("saveConfig", {}, (data) => events.push(data));
   first.drop();
 
   socket.emit("requestState");
@@ -78,7 +80,12 @@ test("flushes queued messages in order and matches acks across reconnects", (t) 
   second.receive('{"ack":1,"data":{}}');
   second.receive('{"ack":2,"data":{"apiDelay":3}}');
   assert.deepEqual(events, [
-    "connect", { apiDelay: 1 }, "disconnect", "connect", { apiDelay: 3 },
+    "connect",
+    { apiDelay: 1 },
+    { error: LOST },
+    "disconnect",
+    "connect",
+    { apiDelay: 3 },
   ]);
 });
 
@@ -122,4 +129,67 @@ test("caps retries at five seconds, resets on a successful connection, and stops
   socket.disconnect();
   t.mock.timers.tick(5000);
   assert.equal(connections.length, 7);
+});
+
+test("settles requests in flight when the connection drops, once, and ignores their late acks", (t) => {
+  const { socket, connections } = start(t);
+  const replies = [];
+  socket.emit("saveIntegrations", {}, (data) => replies.push(data));
+  const [first] = connections;
+  first.open();
+  first.drop();
+  assert.deepEqual(replies, [{ error: LOST }]);
+
+  t.mock.timers.tick(1000);
+  const [, second] = connections;
+  second.open();
+  second.receive('{"ack":0,"data":{"success":true}}');
+  assert.deepEqual(replies, [{ error: LOST }]);
+});
+
+test("replays queued requests after a drop instead of failing them", (t) => {
+  const { socket, connections } = start(t);
+  const replies = [];
+  socket.emit("getConfig", {}, (data) => replies.push(data));
+  const [first] = connections;
+  first.drop();
+  assert.deepEqual(replies, []);
+
+  t.mock.timers.tick(1000);
+  const [, second] = connections;
+  second.open();
+  assert.deepEqual(second.sent, [{ event: "getConfig", data: {}, id: 0 }]);
+});
+
+test("a throwing callback does not stop other callbacks or the reconnect, and a re-emit from a callback is replayed", (t) => {
+  t.mock.method(console, "error", () => {});
+  const { socket, connections } = start(t);
+  const [first] = connections;
+  const replies = [];
+  socket.emit("first", {}, () => {
+    throw new Error("boom");
+  });
+  socket.emit("second", {}, (data) => {
+    replies.push(data);
+    socket.emit("retry", {}, (data) => replies.push(data));
+  });
+  first.open();
+  first.drop();
+  assert.deepEqual(replies, [{ error: LOST }]);
+
+  t.mock.timers.tick(1000);
+  assert.equal(connections.length, 2);
+  const [, second] = connections;
+  second.open();
+  assert.deepEqual(second.sent, [{ event: "retry", data: {}, id: 2 }]);
+  second.receive('{"ack":2,"data":{"success":true}}');
+  assert.deepEqual(replies, [{ error: LOST }, { success: true }]);
+});
+
+test("disconnect settles requests that were never sent as well as those in flight", (t) => {
+  const { socket } = start(t);
+  const replies = [];
+  socket.emit("getConfig", {}, (data) => replies.push(data));
+  socket.disconnect();
+  assert.deepEqual(replies, [{ error: LOST }]);
 });

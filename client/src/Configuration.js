@@ -59,6 +59,14 @@ function Config() {
 
   useEffect(() => {
     socketIO.emit("getConfig", {}, (response) => {
+      if (!response || response.error) {
+        setNotification({
+          open: true,
+          message: `Could not load configuration${response?.error ? `: ${response.error}` : ""}`,
+          severity: "error",
+        });
+        return;
+      }
       const mergedConfig = { ...DEFAULT_CONFIG, ...response };
       setConfig(mergedConfig);
     });

@@ -26,6 +26,7 @@ export default async ({ data, io }) => {
 
   // Track addresses to remove from queue
   let addressesToRemove = [];
+  let deleteRecords;
 
   // Handle address deletion
   if (address) {
@@ -44,7 +45,7 @@ export default async ({ data, io }) => {
         logger.error("delete: Address not found in extended key");
         return { error: "Address not found in extended key" };
       }
-      addresses.splice(addressIndex, 1);
+      deleteRecords = () => addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
         collectionName,
@@ -65,7 +66,7 @@ export default async ({ data, io }) => {
         logger.error("Address not found in descriptor");
         return { error: "Address not found in descriptor" };
       }
-      addresses.splice(addressIndex, 1);
+      deleteRecords = () => addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
         collectionName,
@@ -79,7 +80,7 @@ export default async ({ data, io }) => {
         logger.error("delete: Address not found");
         return { error: "Address not found" };
       }
-      addresses.splice(addressIndex, 1);
+      deleteRecords = () => addresses.splice(addressIndex, 1);
       addressesToRemove.push({
         address,
         collectionName,
@@ -96,7 +97,7 @@ export default async ({ data, io }) => {
       return { error: "Extended key not found" };
     }
     addressesToRemove = listQueueRemovals({ collectionName, extendedKeyName });
-    targetCollection.extendedKeys.splice(keyIndex, 1);
+    deleteRecords = () => targetCollection.extendedKeys.splice(keyIndex, 1);
   } else if (descriptorName) {
     const descIndex = (targetCollection.descriptors || []).findIndex(
       (d) => d.name === descriptorName
@@ -106,23 +107,22 @@ export default async ({ data, io }) => {
       return { error: "Descriptor not found" };
     }
     addressesToRemove = listQueueRemovals({ collectionName, descriptorName });
-    targetCollection.descriptors.splice(descIndex, 1);
+    deleteRecords = () => targetCollection.descriptors.splice(descIndex, 1);
   } else {
     addressesToRemove = listQueueRemovals({ collectionName });
-    delete memory.db.collections[collectionName];
+    deleteRecords = () => delete memory.db.collections[collectionName];
+  }
+
+  if (!memory.commit(deleteRecords)) {
+    logger.error("Failed to save deletion");
+    return { error: "Failed to save deletion" };
   }
 
   // Remove the deleted addresses from the queue
   if (addressesToRemove.length > 0) {
     remove(addressesToRemove);
   }
-
-  const saveResult = memory.saveDb();
   mempool.updateTrackedAddresses();
-  if (!saveResult) {
-    logger.error("Failed to save deletion");
-    return { error: "Failed to save deletion" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

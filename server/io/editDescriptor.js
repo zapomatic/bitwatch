@@ -1,6 +1,6 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
-import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
+import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
@@ -64,15 +64,15 @@ export default async ({ data: { originalName, ...data }, io }) => {
 
   let derived;
   if (!sameDerivation || count !== previousCount) {
-    // Validate by trying to derive the first address.
-    try {
-      deriveAddress(data.descriptor, 0);
-    } catch (error) {
-      logger.error(`Invalid descriptor: ${error.message}`);
-      return { error: `Invalid descriptor: ${error.message}` };
-    }
-
     const result = deriveAddresses(data.descriptor, 0, count, skip);
+    // An empty batch (a count below one) has not shown the descriptor to be valid
+    const invalid =
+      (!result.success || !result.data.length) &&
+      descriptorError(data.descriptor);
+    if (invalid) {
+      logger.error(invalid);
+      return { error: invalid };
+    }
     if (!result.success) {
       logger.error(`Failed to derive addresses: ${result.error}`);
       return { error: result.error || "Failed to derive addresses" };
@@ -97,25 +97,26 @@ export default async ({ data: { originalName, ...data }, io }) => {
     }),
   };
 
+  const saved = memory.commit(() => {
+    collection.descriptors[descriptorIndex] = updatedDescriptor;
+  });
+  if (!saved) {
+    logger.error("Failed to save descriptor changes");
+    return { error: "Failed to save descriptor changes" };
+  }
+
   remove(existingDescriptor.addresses.map(({ address }) => ({
     address,
     collectionName: data.collectionName,
     descriptorName: existingDescriptor.name,
   })));
-  collection.descriptors[descriptorIndex] = updatedDescriptor;
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     descriptorName: data.name,
   });
-
-  const saveResult = memory.saveDb();
   mempool.updateTrackedAddresses();
-  if (!saveResult) {
-    logger.error("Failed to save descriptor changes");
-    return { error: "Failed to save descriptor changes" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

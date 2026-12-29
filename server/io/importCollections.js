@@ -74,16 +74,15 @@ export default async ({ data, io }) => {
   repairTaprootAddresses(data.collections);
 
   // Replace the existing collections with the imported ones
-  memory.db.collections = data.collections;
-  queue.items.length = 0;
-
-  // Save to disk
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
+  const saved = memory.commit(() => {
+    memory.db.collections = data.collections;
+  });
+  if (!saved) {
     logger.error("Failed to save imported collections");
     return { error: "Failed to save imported collections" };
   }
 
+  queue.items.length = 0;
   mempool.updateTrackedAddresses();
 
   // Emit the updated state to all clients
