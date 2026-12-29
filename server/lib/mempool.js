@@ -234,7 +234,7 @@ const reconnect = (io) => {
 
 const init = async (io) => {
   if (!io) {
-    logger.error("Socket.io instance not provided to mempool module");
+    logger.error("WebSocket broadcaster not provided to mempool module");
     return null;
   }
 
