@@ -1,10 +1,12 @@
 import React from "react";
 import { Box, Typography, Tooltip } from "@mui/material";
-import CheckIcon from "@mui/icons-material/Check";
-import WarningIcon from "@mui/icons-material/Warning";
-import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Check as CheckIcon,
+  Warning as WarningIcon,
+  NotificationsActive as NotificationsActiveIcon,
+  CheckCircle as CheckCircleIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import { formatSatoshis } from "../utils/format";
 
 const BalanceCell = ({

@@ -14,15 +14,17 @@ import Link from "@mui/material/Link";
 import MuiAppBar from "@mui/material/AppBar";
 import Paper from "@mui/material/Paper";
 import React, { useCallback, useEffect, useState } from "react";
-import SettingsIcon from "@mui/icons-material/Settings";
+import {
+  Settings as SettingsIcon,
+  List as WatchListIcon,
+  Extension as IntegrationIcon,
+} from "./components/icons.js";
 import socketIO from "./io.js";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Integrations from "./Integrations";
 import Configuration from "./Configuration";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
-import WatchListIcon from "@mui/icons-material/List";
-import IntegrationIcon from "@mui/icons-material/Extension";
+import { usePath } from "./utils/usePath.js";
 import Tooltip from "@mui/material/Tooltip";
 import { defaultMonitorSettings } from "./config";
 
@@ -97,6 +99,12 @@ const darkTheme = createTheme({
   },
 });
 
+const PAGES = {
+  "/": Addresses,
+  "/integrations": Integrations,
+  "/config": Configuration,
+};
+
 function AppContent() {
   const [version, setVersion] = useState("");
   const [websocketState, setWebsocketState] = useState("DISCONNECTED");
@@ -105,7 +113,9 @@ function AppContent() {
   const [queue, setQueue] = useState({
     items: [],
   });
-  const navigate = useNavigate();
+  const [path, navigate] = usePath();
+  // Addresses typed by hand match regardless of case
+  const Page = PAGES[path.toLowerCase()];
 
   const onSocketConnect = useCallback(() => {
     socketIO.emit(
@@ -317,15 +327,7 @@ function AppContent() {
                   boxShadow: "none",
                 }}
               >
-                <Routes>
-                  <Route path="/" exact element={<Addresses />} />
-                  <Route
-                    path="/integrations"
-                    exact
-                    element={<Integrations />}
-                  />
-                  <Route path="/config" exact element={<Configuration />} />
-                </Routes>
+                {Page && <Page />}
               </Paper>
             </Grid>
           </Grid>
@@ -408,9 +410,7 @@ function App() {
     <ThemeProvider theme={darkTheme}>
       <CssBaseline />
       <div className="App">
-        <BrowserRouter basename="/" future={{ v7_startTransition: true }}>
-          <AppContent />
-        </BrowserRouter>
+        <AppContent />
       </div>
     </ThemeProvider>
   );
