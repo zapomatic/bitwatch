@@ -288,6 +288,9 @@ export const deriveAddress = (descriptor, index) => {
     const ms = bitcoin.payments.p2ms({ m: threshold, pubkeys: usePubs });
     if (wrappers[0] === "wsh") {
       payment = bitcoin.payments.p2wsh({ redeem: ms });
+    } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
+      const p2wsh = bitcoin.payments.p2wsh({ redeem: ms });
+      payment = bitcoin.payments.p2sh({ redeem: p2wsh });
     } else if (wrappers[0] === "sh") {
       payment = bitcoin.payments.p2sh({ redeem: ms });
     } else {

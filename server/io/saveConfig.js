@@ -1,11 +1,21 @@
-import memory from "../lib/memory.js";
+import memory, { toPositiveNumber } from "../lib/memory.js";
 import mempool from "../lib/mempool.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 
 export default async function saveConfig({ data, io }) {
-  if (!data?.api || !data?.apiDelay || data?.apiParallelLimit === undefined) {
+  if (!data?.api) {
     logger.error("Missing required config fields");
     return { error: "Missing required config fields" };
+  }
+  const apiDelay = toPositiveNumber(data.apiDelay);
+  const apiParallelLimit = toPositiveNumber(data.apiParallelLimit);
+  if (apiDelay === undefined || apiParallelLimit === undefined) {
+    logger.error(
+      "Rejected config: API delay and parallel limit must be positive numbers"
+    );
+    return {
+      error: "API delay and parallel requests must be positive numbers",
+    };
   }
 
   // new URL("localhost:3006") succeeds, so the protocol must be checked too.
@@ -23,8 +33,8 @@ export default async function saveConfig({ data, io }) {
 
   memory.db.api = data.api;
   memory.db.mempoolUI = data.mempoolUI;
-  memory.db.apiDelay = data.apiDelay;
-  memory.db.apiParallelLimit = data.apiParallelLimit;
+  memory.db.apiDelay = apiDelay;
+  memory.db.apiParallelLimit = apiParallelLimit;
   memory.db.debugLogging = data.debugLogging;
   memory.db.monitor = data.monitor;
 
