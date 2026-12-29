@@ -25,11 +25,11 @@ export const parseKey = (key) => {
   const simpleMatch = key.match(/^([^/]+)(\/.*)?$/);
   if (simpleMatch) {
     const [, keyPart, path = ""] = simpleMatch;
-    logger.debug(`Matched simple format: ${keyPart}${path}`);
+    logger.debug(`Matched simple format with path: ${path}`);
 
     // Validate extended key format
     if (!keyPart.match(/^[xyz]pub/i)) {
-      logger.error(`Invalid key format: ${keyPart}`);
+      logger.error("Invalid key format");
       return {
         success: false,
         error: "Invalid key format",
@@ -43,7 +43,7 @@ export const parseKey = (key) => {
     };
   }
 
-  logger.error(`No valid key format found in: ${key}`);
+  logger.error("No valid key format found");
   return {
     success: false,
     error: "Invalid key format",
@@ -52,10 +52,8 @@ export const parseKey = (key) => {
 
 // Parse a multisig descriptor
 export const parseMultiSigDescriptor = (descriptor) => {
-  console.log("[DEBUG] parseMultiSigDescriptor input:", descriptor);
   // Remove whitespace and split into parts
   const parts = descriptor.replace(/\s+/g, "").split(",");
-  console.log("[DEBUG] multisig parts:", parts);
   if (parts.length < 3) {
     logger.error("Invalid descriptor format: too few parts");
     return {
@@ -103,7 +101,7 @@ export const parseMultiSigDescriptor = (descriptor) => {
   const convertedKeys = keys.map((key) => {
     const convertedKey = convertExtendedKey(key.key);
     if (!convertedKey) {
-      logger.error(`Failed to convert key: ${key.key}`);
+      logger.error("Failed to convert key");
       return null;
     }
     return {
@@ -169,7 +167,7 @@ export const parseSingleKeyDescriptor = (descriptor) => {
   // Convert key to xpub format
   const convertedKey = convertExtendedKey(keyResult.key);
   if (!convertedKey) {
-    logger.error(`Failed to convert key: ${keyResult.key}`);
+    logger.error("Failed to convert key");
     return {
       success: false,
       error: "Failed to convert key",
@@ -188,19 +186,10 @@ export const parseSingleKeyDescriptor = (descriptor) => {
 
 // Parse any descriptor type
 export const parseDescriptor = (descriptor) => {
-  console.log("[DEBUG] parseDescriptor input:", descriptor);
-
   // Unwrap wsh(...), sh(...), etc. and recursively parse the inner content
   const outerMatch = descriptor.match(/^(wsh|sh|sh\(wpkh)\((.+)\)$/);
   if (outerMatch) {
-    const inner = outerMatch[2];
-    console.log(
-      "[DEBUG] Unwrapped outer function:",
-      outerMatch[1],
-      "->",
-      inner
-    );
-    return parseDescriptor(inner);
+    return parseDescriptor(outerMatch[2]);
   }
 
   // First try single-key format since it's more common
@@ -327,7 +316,7 @@ export const deriveAddress = (descriptor, index) => {
       network,
     });
   } else {
-    throw new Error("Unsupported descriptor type: " + descriptor);
+    throw new Error("Unsupported descriptor type: " + wrappers.join("("));
   }
 
   if (!payment?.address) {
