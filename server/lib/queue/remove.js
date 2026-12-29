@@ -1,19 +1,13 @@
-import queue from "./index.js";
+import queue, { locationKey } from "./index.js";
 import logger from "../logger.js";
 import memory from "../memory.js";
 import emitState from "../emitState.js";
 
 export default (addresses) => {
   const initialLength = queue.items.length;
+  const removed = new Set(addresses.map(locationKey));
   queue.items = queue.items.filter(
-    (addrObj) =>
-      !addresses.some(
-        (removeAddr) =>
-          removeAddr.address === addrObj.address &&
-          removeAddr.collectionName === addrObj.collectionName &&
-          removeAddr.extendedKeyName === addrObj.extendedKeyName &&
-          removeAddr.descriptorName === addrObj.descriptorName
-      )
+    (addrObj) => !removed.has(locationKey(addrObj))
   );
   const removedCount = initialLength - queue.items.length;
   if (removedCount > 0) {
