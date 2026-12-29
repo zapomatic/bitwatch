@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.
 - Other websites open in your browser can no longer connect to Bitwatch and read or change its settings. If you run it behind your own reverse proxy, the proxy must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`), or the page will not connect.
 - The extended key and descriptor dialogs now stay open when saving fails, keeping what you typed and showing the error, instead of closing as if they had saved.
 - Descriptors pasted with a `#` checksum at the end are now accepted. Combined `<0;1>` descriptors now say to add receive and change separately.
