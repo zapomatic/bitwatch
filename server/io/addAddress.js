@@ -4,10 +4,11 @@ import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
 
 export default async ({ data, io }) => {
+  const monitor = data.monitor || memory.db.monitor;
   logger.info(
     `Adding address ${data.collectionName}/${data.name}, ${
       data.address
-    }, ${getMonitorLog(data.monitor)}, ${
+    }, ${getMonitorLog(monitor)}, ${
       data.trackWebsocket ? "trackWebsocket" : "no trackWebsocket"
     }`
   );
@@ -41,7 +42,7 @@ export default async ({ data, io }) => {
       mempool_in: data.expect?.mempool_in || 0,
       mempool_out: data.expect?.mempool_out || 0,
     },
-    monitor: { ...(data.monitor || memory.db.monitor) },
+    monitor: { ...monitor },
     trackWebsocket: data.trackWebsocket || false,
     notify: data.notify?.chatId ? { chatId: data.notify.chatId } : undefined,
     actual: null,

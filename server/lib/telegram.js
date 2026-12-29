@@ -182,9 +182,19 @@ const init = async (sendTestMessage = false) => {
       (msg, match) =>
         // Listener rejections are not handled by the bot library; catch so a
         // failed send cannot crash the process.
-        runAdminCommand(name, handler, msg, match).catch((error) =>
-          logger.error(`Telegram /${name} failed: ${error.message}`)
-        )
+        runAdminCommand(name, handler, msg, match).catch(async (error) => {
+          logger.error(`Telegram /${name} failed: ${error.message}`);
+          try {
+            await bot.sendMessage(
+              msg.chat.id,
+              `❌ /${name} failed. Check the Bitwatch server log.`
+            );
+          } catch (sendError) {
+            logger.error(
+              `Telegram /${name} failure reply failed: ${sendError.message}`
+            );
+          }
+        })
     );
 
   const runAdminCommand = async (name, handler, msg, match) => {
