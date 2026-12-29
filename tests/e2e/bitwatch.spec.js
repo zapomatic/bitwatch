@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import testData from "../../test-data/keys.json" with { type: 'json' };
 import findAndClick from "./lib/findAndClick.js";
 import loadApp from "./sequences/loadApp.js";
+import toolbarLayout from "./sequences/toolbarLayout.js";
 import configurationPage from "./sequences/configurationPage.js";
 import integrationsPage from "./sequences/integrationsPage.js";
 import manageCollections from "./sequences/manageCollections.js";
@@ -19,6 +20,7 @@ test.describe("Bitwatch", () => {
   // otherwise we might be masking issues that happen when we move around the app
   test("Bitwatch full test suite", async ({ page }) => {
     await loadApp(page);
+    await toolbarLayout(page);
     await configurationPage(page);
     await integrationsPage(page);
     await manageCollections(page);
