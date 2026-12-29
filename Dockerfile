@@ -2,7 +2,7 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine as client-builder
 WORKDIR /app
 COPY client/package*.json ./
-RUN npm install
+RUN npm ci
 COPY client/ ./
 RUN npm run build
 
@@ -18,7 +18,7 @@ COPY package*.json ./
 COPY --from=client-builder /app/build ./client/build
 
 # Install production dependencies
-RUN npm install --production
+RUN npm ci --omit=dev
 
 # Set ownership of the app directory to UID 1000
 RUN chown -R 1000:1000 /app

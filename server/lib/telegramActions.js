@@ -233,7 +233,13 @@ export const acceptChanges = (query) => {
     );
     pendingItems.forEach(acceptItem);
     if (pendingItems.length) {
-      memory.saveDb();
+      if (!memory.saveDb()) {
+        logger.error("Failed to save accepted Telegram balance changes");
+        return {
+          message:
+            "Could not save the accepted balance changes to disk. Check the server log.",
+        };
+      }
       emitState({ collections: memory.db.collections });
     }
     logger.telegram(`Accepted ${pendingItems.length} Telegram balance changes`);
@@ -255,7 +261,15 @@ export const acceptChanges = (query) => {
   }
 
   acceptItem(item);
-  memory.saveDb();
+  if (!memory.saveDb()) {
+    logger.error(
+      `Failed to save accepted Telegram balance for ${getItemPath(item)}`
+    );
+    return {
+      message:
+        "Could not save the accepted balance to disk. Check the server log.",
+    };
+  }
   emitState({ collections: memory.db.collections });
   logger.telegram(`Accepted Telegram balance change for ${getItemPath(item)}`);
   return {

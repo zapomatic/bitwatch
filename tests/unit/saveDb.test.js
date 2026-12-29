@@ -31,7 +31,9 @@ test("saveDb retries a write that failed partway", (t) => {
     throw new Error("disk full");
   });
 
-  assert.throws(() => memory.saveDb(), /disk full/);
+  const before = fs.readFileSync(memory.dbFile, "utf8");
+  assert.equal(memory.saveDb(), false);
+  assert.equal(fs.readFileSync(memory.dbFile, "utf8"), before);
   assert.equal(memory.saveDb(), true);
   assert.equal(memory.loadDb().api, memory.db.api);
 });

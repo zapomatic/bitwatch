@@ -159,8 +159,13 @@ export default async ({ data, io }) => {
     remove(addressesToRemove);
   }
 
-  memory.saveDb();
+  const saveResult = memory.saveDb();
   mempool.updateTrackedAddresses();
+  if (!saveResult) {
+    logger.error("Failed to save deletion");
+    return { error: "Failed to save deletion" };
+  }
+
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

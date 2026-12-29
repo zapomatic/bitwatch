@@ -5,7 +5,11 @@ import https from "https";
 import memory from "./memory.js";
 import logger, { shortAddress } from "./logger.js";
 
-const attemptCall = async (addr, testResponse) => {
+// Socket inactivity limit: a reply that sends nothing (or stalls mid-body) for
+// this long is abandoned so the queue can move on to the next address.
+const REQUEST_TIMEOUT_MS = 30000;
+
+const attemptCall = async (addr, testResponse, timeoutMs = REQUEST_TIMEOUT_MS) => {
   return new Promise((resolve, reject) => {
     const api = url.parse(memory.db.api);
     const options = {
@@ -41,6 +45,12 @@ const attemptCall = async (addr, testResponse) => {
         const { statusCode } = res;
         res.setEncoding("utf8");
         let body = "";
+        res.on("aborted", function () {
+          reject({ error: true, message: "Response aborted" });
+        });
+        res.on("error", function (e) {
+          reject({ error: true, message: `Response error: ${e.message}` });
+        });
         res.on("data", function (d) {
           body += d;
         });
@@ -93,6 +103,16 @@ const attemptCall = async (addr, testResponse) => {
         });
       }
     );
+    // Socket inactivity timeout: covers no reply at all and a reply that stalls
+    // mid-body. Destroying the request makes the promise settle exactly once
+    // (the later "error" event is a no-op on an already-rejected promise).
+    req.setTimeout(timeoutMs, () => {
+      const message = `Request timed out after ${timeoutMs}ms`;
+      logger.error(`Timeout for ${shortAddress(addr)}: ${message}`);
+      reject({ error: true, message });
+      req.destroy();
+    });
+
     req.on("error", (e) => {
       if (e.statusCode === 504) {
         logger.warning(
@@ -111,13 +131,18 @@ const attemptCall = async (addr, testResponse) => {
   });
 };
 
-export default async (addr, onRateLimit, testResponse) => {
+export default async (
+  addr,
+  onRateLimit,
+  testResponse,
+  { timeoutMs = REQUEST_TIMEOUT_MS } = {}
+) => {
   let retryCount = 0;
   const maxRetries = 5;
   const baseDelay = 2000; // Start with 2 seconds
 
   while (retryCount < maxRetries) {
-    const result = await attemptCall(addr, testResponse).catch((e) => {
+    const result = await attemptCall(addr, testResponse, timeoutMs).catch((e) => {
       return { error: true, message: e.message };
     });
     if (!result.error) {

@@ -12,10 +12,27 @@ if (!fs.existsSync(dataDir)) {
 }
 
 const dbFile = path.join(dataDir, "db.json");
+const dbTmpFile = `${dbFile}.tmp`;
 const sampleDbFile = path.join(
   __dirname,
   process.env.NODE_ENV === "test" ? "../db.test.json" : "../db.sample.json"
 );
+
+// Write to a temporary file and rename it over db.json, so a failed write
+// (full disk, power cut) leaves the previous db.json intact. Throws on failure.
+const writeDbFile = (contents) => {
+  try {
+    fs.writeFileSync(dbTmpFile, contents, { flush: true });
+    fs.renameSync(dbTmpFile, dbFile);
+  } catch (err) {
+    try {
+      fs.rmSync(dbTmpFile, { force: true });
+    } catch {
+      // Best effort: the temporary file may not be removable
+    }
+    throw err;
+  }
+};
 
 // Initialize db.json if it doesn't exist
 if (!fs.existsSync(dbFile)) {
@@ -28,7 +45,7 @@ if (!fs.existsSync(dbFile)) {
   }
 
   // Write the initialized database
-  fs.writeFileSync(dbFile, JSON.stringify(sampleDb, null, 2));
+  writeDbFile(JSON.stringify(sampleDb, null, 2));
 }
 
 // Returns the value as a number when it is a positive number (or numeric
@@ -185,13 +202,17 @@ const saveDb = () => {
     ),
   };
   const json = JSON.stringify(cleanDb, null, 2);
-  // Compare with the file itself, so an unchanged save leaves it alone while a
-  // missing, partial or replaced file is still written again
-  if (fs.existsSync(dbFile) && fs.readFileSync(dbFile, "utf8") === json) {
+  try {
+    // Compare with the file itself, so an unchanged save leaves it alone while a
+    // missing, partial or replaced file is still written again
+    if (!fs.existsSync(dbFile) || fs.readFileSync(dbFile, "utf8") !== json) {
+      writeDbFile(json);
+    }
     return true;
+  } catch (err) {
+    console.error(`Failed to save ${dbFile}: ${err.message}`);
+    return false;
   }
-  fs.writeFileSync(dbFile, json);
-  return true;
 };
 
 const memory = {

@@ -556,10 +556,7 @@ export default function Addresses() {
     setEditDialog({
       open: true,
       collectionName,
-      address: {
-        ...address,
-        parentKey: address.parentKey || null, // Preserve parentKey if it exists
-      },
+      address,
     });
   };
 
@@ -575,7 +572,8 @@ export default function Addresses() {
           monitor: updatedAddress.monitor,
           trackWebsocket: updatedAddress.trackWebsocket,
           notify: updatedAddress.notify,
-          parentKey: editDialog.address.parentKey,
+          extendedKeyName: editDialog.address.extendedKeyName,
+          descriptorName: editDialog.address.descriptorName,
         },
         (response) => {
           if (response.success) {

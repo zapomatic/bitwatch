@@ -6,12 +6,11 @@ import * as bitcoin from "bitcoinjs-lib";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import bs58check from "bs58check";
 
 import logger from "../server/lib/logger.js";
 import { descriptorExtractPaths } from "../server/lib/descriptorExtractPaths.js";
-
-bitcoin.initEccLib(ecc);
+import { deriveAddresses } from "../server/lib/descriptors.js";
+import { deriveExtendedKeyAddresses } from "../server/lib/deriveExtendedKeyAddresses.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bip32 = BIP32Factory(ecc);
@@ -44,142 +43,6 @@ const networks = {
     bip32: { public: 0x045f1cf6, private: 0x045f18bc },
   },
 };
-
-// Improved getKeyNetwork: version-bytes first, then prefix
-const getKeyNetwork = (key) => {
-  // 1) Try to detect by version bytes
-  const decoded = bs58check.decode(key);
-  if (decoded.length >= 4) {
-    const version =
-      (decoded[0] << 24) | (decoded[1] << 16) | (decoded[2] << 8) | decoded[3];
-    for (const net of Object.values(networks)) {
-      if (net.bip32.public === version) return net;
-    }
-  }
-
-  // 2) Fallback to explicit prefix checks
-  if (key.startsWith("Ypub")) return networks.Ypub;
-  if (key.startsWith("Zpub")) return networks.Zpub;
-  const lk = key.toLowerCase();
-  if (lk.startsWith("ypub")) return networks.ypub;
-  if (lk.startsWith("zpub")) return networks.zpub;
-  if (lk.startsWith("vpub")) return networks.vpub;
-  if (lk.startsWith("xpub")) return networks.xpub;
-
-  // Default
-  return networks.xpub;
-};
-
-// --- DERIVE ADDRESSES FROM ANY SUPPORTED DESCRIPTOR -----------------------
-
-function parseDescriptorType(descriptor) {
-  let inner = descriptor;
-  const wrappers = [];
-  while (true) {
-    const m = inner.match(/^([a-zA-Z]+)\((.*)\)$/);
-    if (!m) break;
-    wrappers.push(m[1]);
-    inner = m[2];
-    if (m[1] === "multi" || m[1] === "sortedmulti") break;
-  }
-  return { wrappers, inner };
-}
-
-function deriveAddresses(descriptor, start = 0, count = 6, skip = 0) {
-  const { wrappers, inner } = parseDescriptorType(descriptor);
-  const isMulti =
-    wrappers.includes("multi") || wrappers.includes("sortedmulti");
-  const isSorted = wrappers.includes("sortedmulti");
-
-  let threshold = 1;
-  let keys = [];
-  if (isMulti) {
-    const multiMatch = inner.match(/^(\d+),(.+)$/);
-    if (!multiMatch) throw new Error("Invalid multi descriptor");
-    threshold = parseInt(multiMatch[1], 10);
-    keys = multiMatch[2].split(",").map((k) => k.trim());
-  } else {
-    keys = [inner];
-  }
-
-  const baseIndex = start + skip;
-  const out = [];
-
-  for (let i = 0; i < count; i++) {
-    const idx = baseIndex + i;
-    const pubs = keys
-      .map((key) => {
-        // Extract just the key part from the descriptor format
-        const keyMatch = key.match(
-          /^(\[.*\])?([A-Za-z0-9]+[1-9A-HJ-NP-Za-km-z]+)(\/.*)?$/
-        );
-        if (!keyMatch) return null;
-
-        const xpub = keyMatch[2];
-        const path = keyMatch[3] ? keyMatch[3].slice(1) : "";
-        const net = getKeyNetwork(xpub);
-
-        let node;
-        try {
-          node = bip32.fromBase58(xpub, net);
-        } catch (e) {
-          console.log("bip32.fromBase58 failed for key:", xpub, e);
-          return null;
-        }
-
-        if (path) {
-          for (const seg of path.split("/")) {
-            node = seg === "*" ? node.derive(idx) : node.derive(Number(seg));
-          }
-        } else {
-          node = node.derive(idx);
-        }
-
-        return node.publicKey;
-      })
-      .filter(Boolean);
-
-    let payment;
-    if (isMulti) {
-      const usePubs = isSorted ? [...pubs].sort(Buffer.compare) : pubs;
-      const ms = bitcoin.payments.p2ms({ m: threshold, pubkeys: usePubs });
-      if (wrappers[0] === "wsh") {
-        payment = bitcoin.payments.p2wsh({ redeem: ms });
-      } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
-        const p2wsh = bitcoin.payments.p2wsh({ redeem: ms });
-        payment = bitcoin.payments.p2sh({ redeem: p2wsh });
-      } else if (wrappers[0] === "sh") {
-        payment = bitcoin.payments.p2sh({ redeem: ms });
-      }
-    } else if (wrappers[0] === "pkh") {
-      payment = bitcoin.payments.p2pkh({ pubkey: pubs[0] });
-    } else if (wrappers[0] === "wpkh") {
-      payment = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    } else if (wrappers[0] === "sh" && wrappers[1] === "wpkh") {
-      const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-      payment = bitcoin.payments.p2sh({ redeem: p2wpkh });
-    } else if (wrappers[0] === "wsh" && wrappers.length === 1) {
-      // bare wsh(single-key) → wrap P2WPKH in P2WSH
-      const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-      payment = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-    } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
-      // nested sh(wsh(single-key))
-      const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-      const p2wsh = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-      payment = bitcoin.payments.p2sh({ redeem: p2wsh });
-    } else if (wrappers[0] === "tr") {
-      // Taproot (BIP86) expects x-only pubkey (32 bytes)
-      payment = bitcoin.payments.p2tr({ pubkey: pubs[0].subarray(1, 33) });
-    } else {
-      throw new Error("Unsupported descriptor type: " + descriptor);
-    }
-
-    if (payment.address) out.push({ index: idx, address: payment.address });
-    else logger.error(`Failed to derive address at index ${idx}`);
-  }
-
-  return out;
-}
 
 // --- YOUR EXISTING EXTENDED KEY GENERATION -------------------------------
 // [unchanged]
@@ -370,6 +233,13 @@ function generateTestKeys() {
   };
 }
 
+// Field order of the addresses stored in keys.json
+const toFixture = (addresses) =>
+  addresses.map(({ address, index }) => ({ index, address }));
+
+const deriveFromKey = (key, derivationPath) =>
+  toFixture(deriveExtendedKeyAddresses({ key, derivationPath, count: 6 }));
+
 function generateTestDescriptors(keys) {
   const M = keys;
   const descs = {
@@ -391,7 +261,7 @@ function generateTestDescriptors(keys) {
       {
         key: d,
         derivationPath: descriptorExtractPaths(d),
-        addresses: deriveAddresses(d, 0, 6),
+        addresses: toFixture(deriveAddresses(d, 0, 6).data),
       },
     ])
   );
@@ -424,26 +294,11 @@ function generateTestData() {
 
     const derivationPath = keys.derivationPaths[keyType].receive;
 
-    // Only use neutered (public) keys for descriptors
-    const base = derivationPath.split("/").slice(1).join("/");
-    const fauxDesc =
-      keyType === "xpub"
-        ? `pkh(${val}/${base}/*)`
-        : keyType === "ypub"
-        ? `sh(wpkh(${val}/${base}/*))`
-        : keyType === "Ypub"
-        ? `sh(wsh(${val}/${base}/*))`
-        : keyType === "Zpub"
-        ? `wsh(${val}/${base}/*)`
-        : keyType === "vpub"
-        ? `tr(${val}/${base}/*)`
-        : `wpkh(${val}/${base}/*)`;
-
     out.extendedKeys[name] = {
       key: val,
       type: keyType,
       derivationPath,
-      addresses: deriveAddresses(fauxDesc, 0, 6),
+      addresses: deriveFromKey(val, derivationPath),
     };
   }
 
@@ -452,7 +307,7 @@ function generateTestData() {
     key: keys.hardenedAccountXpub,
     type: "HARDENED XPUB",
     derivationPath: hardenedOriginPath,
-    addresses: deriveAddresses(`wpkh(${keys.hardenedAccountXpub}/*)`, 0, 6),
+    addresses: deriveFromKey(keys.hardenedAccountXpub, hardenedOriginPath),
   };
 
   // descriptors

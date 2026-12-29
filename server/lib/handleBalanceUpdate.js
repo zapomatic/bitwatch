@@ -180,7 +180,10 @@ export default async ({
   }
 
   // saveDb only writes when the persisted data differs from the file
-  memory.saveDb();
+  if (!memory.saveDb()) {
+    logger.error(`Failed to save balance update for ${shortAddress(address)}`);
+    return { error: "Failed to save balance update" };
+  }
 
   return { success: true };
 };
