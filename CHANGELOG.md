@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Telegram now sends each pending balance change once, even after a reconnect or restart, and alerts again when a balance returns to an earlier value. A failed send is retried at the next check. Pending changes are sent once more after upgrading.
 - The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.
 - The browser console no longer prints wallet keys, addresses or integration settings, and deleting or renaming a collection removes its old name from browser storage. Cancelling a rename keeps the collection collapsed or expanded as before.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
