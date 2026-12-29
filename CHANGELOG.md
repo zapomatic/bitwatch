@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Descriptor rows now have the same accessible names as extended key rows, so screen readers can identify each one.
 - The warning icon on a failed address now shows why the balance check failed, and saving an API endpoint that does not start with `http://` or `https://` is rejected.
 - On phone-width screens the Watch List toolbar now wraps, so New Collection and the BTC/sats toggle can be reached.
 - Collection, extended key and descriptor rows now show a warning while any of their addresses has a change to accept, including when equal amounts were received and sent. Before, those cancelled out and the row showed a green check.
