@@ -1,6 +1,7 @@
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
+import repairTaprootAddresses from "../lib/repairTaprootAddresses.js";
 
 export default async ({ data, io }) => {
   logger.info("Importing collections");
@@ -54,6 +55,9 @@ export default async ({ data, io }) => {
       }
     }
   }
+
+  // A backup from an earlier version can hold wrong Taproot addresses
+  repairTaprootAddresses(data.collections);
 
   // Replace the existing collections with the imported ones
   memory.db.collections = data.collections;

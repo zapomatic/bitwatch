@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Taproot addresses (`tr()` descriptors, `vpub` keys and BIP86 paths) are now derived correctly. Earlier versions watched addresses that are not part of your wallet, without any error. Saved Taproot addresses are replaced when Bitwatch starts, keeping their names and settings; their accepted balances reset, so check the new alerts. Nested SegWit multisig (`sh(wsh(multi(...)))`) also derives correctly now, but delete and re-add any such descriptor you already saved.
 - Screen readers now announce whether an extended key or descriptor section is expanded.
 - Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.
 - Other websites open in your browser can no longer connect to Bitwatch and read or change its settings. If you run it behind your own reverse proxy, the proxy must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`), or the page will not connect.
