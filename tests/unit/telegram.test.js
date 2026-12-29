@@ -187,6 +187,7 @@ test("a 403 on the startup test message still fails init", async () => {
 
   assert.deepEqual(await telegram.init(true), {
     success: false,
-    error: "Failed to send test message",
+    error:
+      "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
   });
 });
