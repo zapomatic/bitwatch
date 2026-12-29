@@ -17,3 +17,4 @@
 - Extended key presets now select a receive or change branch. If you used a removed preset, edit the saved derivation path to include the branch your wallet uses and verify the first derived address. For example, use `m/84'/0'/0'/0` for native SegWit receive addresses from the first account.
 - `npm run dev` no longer deletes `server/data/db.json`, and no longer fails when that file is missing.
 - Development no longer needs global `nodemon` or `concurrently` installs: the server reloads with `node --watch`. Removed the redundant `async` and TypeScript-ESLint packages.
+- A balance request that gets no reply, or stalls partway through its reply, now fails after 15 seconds and the address shows an error. Balance checks for the other addresses keep running instead of stopping.
