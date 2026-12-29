@@ -92,23 +92,30 @@ export default function Addresses() {
         const totalsB = calculateCollectionTotals(collectionB);
 
         let comparison = 0;
-        switch (sortConfig.field) {
-          case "name":
-            comparison = nameA.localeCompare(nameB);
-            break;
-          case "addresses":
-            comparison =
-              collectionA.addresses.length - collectionB.addresses.length;
-            break;
-          case "chain_in":
-            comparison = (totalsA.chain_in || 0) - (totalsB.chain_in || 0);
-            break;
-          case "mempool_in":
-            comparison = (totalsA.mempool_in || 0) - (totalsB.mempool_in || 0);
-            break;
-          default:
-            comparison = 0;
-        }
+      switch (sortConfig.field) {
+  case "name":
+    comparison = nameA.localeCompare(nameB);
+    break;
+
+  case "addresses":
+    comparison = totalsA.addressCount - totalsB.addressCount;
+    break;
+
+  case "chain_in":
+    comparison =
+      (totalsA.chain_in - totalsA.chain_out) -
+      (totalsB.chain_in - totalsB.chain_out);
+    break;
+
+  case "mempool_in":
+    comparison =
+      (totalsA.mempool_in - totalsA.mempool_out) -
+      (totalsB.mempool_in - totalsB.mempool_out);
+    break;
+
+  default:
+    comparison = 0;
+}
 
         return sortConfig.direction === "asc" ? comparison : -comparison;
       }

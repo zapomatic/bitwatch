@@ -256,15 +256,7 @@ const CollectionRow = ({
           </Box>
         </TableCell>
         <TableCell className="crystal-table-cell">
-          {(collection.addresses || []).length +
-            (collection.extendedKeys || []).reduce(
-              (sum, key) => sum + (key.addresses.length || 0),
-              0
-            ) +
-            (collection.descriptors || []).reduce(
-              (sum, desc) => sum + (desc.addresses.length || 0),
-              0
-            )}
+       {totals.addressCount}
         </TableCell>
         <TableCell className="crystal-table-cell">
           <Box className="crystal-flex crystal-flex-start">
