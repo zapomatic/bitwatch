@@ -53,6 +53,9 @@ const loadDb = () => {
 const normalizeNotify = (notify) =>
   notify?.chatId ? { chatId: notify.chatId } : undefined;
 
+// Text of the last successful write, so unchanged saves leave the file alone
+let lastWritten = null;
+
 const saveDb = () => {
   // Create a clean copy of the database without ephemeral data
   const cleanDb = {
@@ -168,7 +171,13 @@ const saveDb = () => {
       ])
     ),
   };
-  fs.writeFileSync(dbFile, JSON.stringify(cleanDb, null, 2));
+  const json = JSON.stringify(cleanDb, null, 2);
+  if (json === lastWritten) return true;
+
+  // A failed write can leave a partial file, so forget the old text first
+  lastWritten = null;
+  fs.writeFileSync(dbFile, json);
+  lastWritten = json;
   return true;
 };
 
