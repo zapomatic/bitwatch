@@ -146,7 +146,6 @@ function AppContent() {
       setVersion(response.version);
     });
     socketIO.on("connect", onSocketConnect);
-    socketIO.on("reconnect", onSocketConnect);
     socketIO.on("disconnect", () => {
       setServerState("DISCONNECTED");
     });
@@ -173,7 +172,6 @@ function AppContent() {
     return () => {
       socketIO.removeAllListeners("info");
       socketIO.removeAllListeners("connect");
-      socketIO.removeAllListeners("reconnect");
       socketIO.removeAllListeners("disconnect");
       socketIO.removeAllListeners("reload");
       socketIO.removeAllListeners("updateState");

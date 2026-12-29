@@ -37,7 +37,7 @@ server.listen(PORT, () => {
 
   runQueue();
 
-  // Initialize mempool after socket.io is set up
+  // Initialize mempool after the browser WebSocket server is set up
   logger.info("Initializing mempool websocket connection...");
   mempool
     .init(socketIO.io)

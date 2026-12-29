@@ -64,7 +64,7 @@ docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -v ~/.bitwat
 docker rm -f bitwatch
 ```
 
-The host port must stay `3117`. The web page always connects to port 3117, so a different host port such as `-p 8080:3117` loads the page but stays on "Loading…".
+You can publish a different host port, for example `-p 8080:3117`. The page opens its WebSocket on the same host and port you use to load it.
 
 To upgrade, pull the newest image, remove the container and run the `docker run` command again. Your data stays in `~/.bitwatch`:
 
@@ -78,7 +78,7 @@ docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -v ~/.bitwat
 
 Bitwatch has no login, so anyone who can reach port 3117 can use it. Keep it on a network you trust and do not expose it to the internet.
 
-The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
+The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades on `/ws`. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
 
 ### As an Umbrel App
 

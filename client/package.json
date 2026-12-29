@@ -9,8 +9,7 @@
     "@mui/material": "^5.15.10",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-scripts": "^5.0.1",
-    "socket.io-client": "^4.8.1"
+    "react-scripts": "^5.0.1"
   },
   "scripts": {
     "start": "NODE_OPTIONS='--no-deprecation' PORT=3118 react-scripts start",
