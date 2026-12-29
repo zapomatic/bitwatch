@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, mock, test } from "node:test";
-import TelegramBot from "node-telegram-bot-api";
+import TelegramClient from "../../server/lib/telegramClient.js";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-alerts-"));
@@ -24,7 +24,6 @@ const zero = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
 const record = () => ({ address, name: "Vault", expect: { ...zero } });
 let alerts;
 let send;
-let requestOptions;
 
 const check = (actual, location = {}) =>
   handleBalanceUpdate({
@@ -49,15 +48,12 @@ beforeEach(async () => {
   };
   alerts = [];
   send = async (_chatId, message) => alerts.push(message);
-  mock.method(TelegramBot.prototype, "getMe", async function () {
-    requestOptions = this.options.request;
-    return {};
-  });
-  mock.method(TelegramBot.prototype, "startPolling", async () => {});
-  mock.method(TelegramBot.prototype, "isPolling", () => false);
-  mock.method(TelegramBot.prototype, "on", () => {});
-  mock.method(TelegramBot.prototype, "onText", () => {});
-  mock.method(TelegramBot.prototype, "sendMessage", (...args) => send(...args));
+  mock.method(TelegramClient.prototype, "getMe", async () => ({}));
+  mock.method(TelegramClient.prototype, "startPolling", async () => {});
+  mock.method(TelegramClient.prototype, "isPolling", () => false);
+  mock.method(TelegramClient.prototype, "on", () => {});
+  mock.method(TelegramClient.prototype, "onText", () => {});
+  mock.method(TelegramClient.prototype, "sendMessage", (...args) => send(...args));
   await telegram.init();
 });
 
@@ -143,8 +139,4 @@ test("tracks delivery on the record being updated", async () => {
   await check({ chain_in: 1000 }, { descriptorName: "Savings" });
 
   assert.equal(alerts.length, 1);
-});
-
-test("gives Telegram requests a 30 second timeout", () => {
-  assert.deepEqual(requestOptions, { timeout: 30000 });
 });

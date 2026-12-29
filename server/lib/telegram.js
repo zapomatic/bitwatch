@@ -1,7 +1,7 @@
 import fs from "fs";
 import memory from "./memory.js";
 import logger from "./logger.js";
-import TelegramBot from "node-telegram-bot-api";
+import TelegramClient from "./telegramClient.js";
 import {
   acceptChanges,
   addAddressFromCommand,
@@ -56,23 +56,17 @@ const getConfiguredChatIds = () => {
 
 // Telegram redelivers updates until a later poll confirms them. Confirm what
 // this bot handled so its replacement does not run the same command again.
-const confirmUpdates = async (oldBot) => {
-  const offset = oldBot._polling?.options.params.offset;
-  if (!offset) return;
-  try {
-    await oldBot.getUpdates({ offset, limit: 1, timeout: 0 });
-  } catch (error) {
-    logger.warning(`Failed to confirm Telegram updates: ${error.message}`);
-  }
-};
-
 const cleanup = async () => {
   if (bot) {
     logger.info("Cleaning up Telegram bot instance");
     if (bot.isPolling()) {
       await bot.stopPolling();
     }
-    await confirmUpdates(bot);
+    try {
+      await bot.confirmUpdates();
+    } catch (error) {
+      logger.warning(`Failed to confirm Telegram updates: ${error.message}`);
+    }
     bot = null;
   }
   if (reconnectionTimeout) clearTimeout(reconnectionTimeout);
@@ -131,6 +125,7 @@ const connect = async (sendTestMessage) => {
     logger.info("Test mode: creating test bot instance");
     bot = {
       stopPolling: () => logger.info("Test bot: stopPolling called"),
+      confirmUpdates: async () => {},
       isPolling: () => true,
       startPolling: () => logger.info("Test bot: startPolling called"),
       onText: (_pattern, _callback) =>
@@ -153,11 +148,7 @@ const connect = async (sendTestMessage) => {
   const createBot = async () => {
     try {
       logger.info("Creating new Telegram bot instance");
-      const newBot = new TelegramBot(memory.db.telegram.token, {
-        polling: false,
-        // A stalled send must not hold up balance checks.
-        request: { timeout: 30000 },
-      });
+      const newBot = new TelegramClient(memory.db.telegram.token);
 
       await newBot.getMe();
       logger.info("Bot token validated successfully");
@@ -273,8 +264,10 @@ const connect = async (sendTestMessage) => {
     await bot.sendDocument(
       chatId,
       Buffer.from(JSON.stringify(backup, null, 2)),
-      { caption: "Bitwatch database backup. The bot token is not included." },
-      { filename: "bitwatch-backup.json", contentType: "application/json" }
+      {
+        caption: "Bitwatch database backup. The bot token is not included.",
+        filename: "bitwatch-backup.json",
+      }
     );
   });
 
@@ -295,8 +288,7 @@ const connect = async (sendTestMessage) => {
     reconnect();
   });
 
-  // Not awaited: it resolves only when the first poll ends, up to 10s later.
-  // Poll errors arrive on the polling_error listener above.
+  // The polling promise runs until shutdown. Request errors arrive via the listener.
   bot
     .startPolling()
     .catch((error) =>
