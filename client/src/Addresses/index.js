@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Table,
   TableBody,
   TableCell,
   TableHead,
+  TableSortLabel,
   TableRow,
   Toolbar,
   Typography,
@@ -47,6 +48,7 @@ const getStoredDisplayUnit = () => {
 };
 
 export default function Addresses() {
+  const importInputRef = useRef(null);
   const [collections, setCollections] = useState({});
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
@@ -721,29 +723,29 @@ export default function Addresses() {
                 Export
               </Button>
               <input
+                ref={importInputRef}
                 type="file"
                 accept=".json"
                 style={{ display: "none" }}
                 id="import-file"
                 onChange={handleImport}
               />
-              <label htmlFor="import-file">
-                <Button
-                  component="span"
-                  className="crystal-button"
-                  startIcon={<FileUploadIcon />}
-                  sx={{
-                    background: "var(--theme-surface)",
-                    color: "var(--theme-text)",
-                    "&:hover": {
-                      background: "rgba(77, 244, 255, 0.1)",
-                      boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                    },
-                  }}
-                >
-                  Import
-                </Button>
-              </label>
+              <Button
+                type="button"
+                className="crystal-button"
+                onClick={() => importInputRef.current?.click()}
+                startIcon={<FileUploadIcon />}
+                sx={{
+                  background: "var(--theme-surface)",
+                  color: "var(--theme-text)",
+                  "&:hover": {
+                    background: "rgba(77, 244, 255, 0.1)",
+                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
+                  },
+                }}
+              >
+                Import
+              </Button>
               <Button
                 className="crystal-button"
                 data-testid="refresh-all-balances"
@@ -822,83 +824,81 @@ export default function Addresses() {
               <TableRow>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("name")}
-                  sx={{ cursor: "pointer" }}
+                  sortDirection={
+                    sortConfig.field === "name" ? sortConfig.direction : false
+                  }
                   data-testid="sort-by-name"
-                  aria-label={`Sort by name ${
-                    sortConfig.field === "name"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    active={sortConfig.field === "name"}
+                    direction={
+                      sortConfig.field === "name" ? sortConfig.direction : "asc"
+                    }
+                    onClick={() => handleSort("name")}
+                  >
                     Collection
-                    {sortConfig.field === "name" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("addresses")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-addresses"
-                  aria-label={`Sort by addresses ${
+                  sortDirection={
                     sortConfig.field === "addresses"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                      ? sortConfig.direction
+                      : false
+                  }
+                  data-testid="sort-by-addresses"
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    active={sortConfig.field === "addresses"}
+                    direction={
+                      sortConfig.field === "addresses"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("addresses")}
+                  >
                     Addresses
-                    {sortConfig.field === "addresses" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("chain_in")}
-                  sx={{ cursor: "pointer" }}
+                  sortDirection={
+                    sortConfig.field === "chain_in" ? sortConfig.direction : false
+                  }
                   data-testid="sort-by-chain"
-                  aria-label={`Sort by chain balance ${
-                    sortConfig.field === "chain_in"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    active={sortConfig.field === "chain_in"}
+                    direction={
+                      sortConfig.field === "chain_in"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("chain_in")}
+                  >
                     On-Chain
-                    {sortConfig.field === "chain_in" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("mempool_in")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-mempool"
-                  aria-label={`Sort by mempool balance ${
+                  sortDirection={
                     sortConfig.field === "mempool_in"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                      ? sortConfig.direction
+                      : false
+                  }
+                  data-testid="sort-by-mempool"
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    active={sortConfig.field === "mempool_in"}
+                    direction={
+                      sortConfig.field === "mempool_in"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("mempool_in")}
+                  >
                     Mempool
-                    {sortConfig.field === "mempool_in" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell className="crystal-table-header"></TableCell>
               </TableRow>
