@@ -8,6 +8,7 @@
 - Telegram now sends each pending balance change once, even after a reconnect or restart, and alerts again when a balance returns to an earlier value. A failed send is retried at the next check. Pending changes are sent once more after upgrading.
 - The address dialog stays open with your entries when Bitwatch rejects an address, such as a duplicate, and shows the reason. Saving with a missing name or address now says what is required, and a successful add shows a confirmation.
 - Descriptors with a hardened step after the xpub, such as `wpkh(xpub/0'/*)`, are now rejected with a message showing where the hardened path belongs. Before, they silently watched a different set of addresses.
+- Screen readers now announce whether an extended key or descriptor section is expanded.
 - Clearer wording: WebSocket tracking names your configured Mempool server, the Telegram link option explains that API Endpoint links don't open from a phone on Umbrel, a failed address derivation says which path to try, and the installed app is called Bitwatch.
 - The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.
 - The browser console no longer prints wallet keys, addresses or integration settings, and deleting or renaming a collection removes its old name from browser storage. Cancelling a rename keeps the collection collapsed or expanded as before.

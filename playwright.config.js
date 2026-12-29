@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   use: {
     baseURL: "http://localhost:3120",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: [
@@ -40,5 +40,6 @@ export default defineConfig({
   expect: {
     timeout: 10000,
   },
-  retries: process.env.CI ? 2 : 0,
+  // A retry would reuse the server and the data left by the failed attempt
+  retries: 0,
 });
