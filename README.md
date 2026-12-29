@@ -87,7 +87,7 @@ If the desire is to run a sovereign monitoring node (for privacy reasons), the f
 4. Configure Mempool to use Fulcrum as the server (right click on the Mempool app and under Settings, set the server to Fulcrum)
 5. Wait for Fulcum/Mempool to sync
 6. Restart Mempool
-7. Configure Bitwatch to use the local Mempool instance in the app UI configure page: `http://10.21.21.26:3006`
+7. On the Bitwatch configuration page, set **API Endpoint** to the local Mempool instance (`http://10.21.21.26:3006` on Umbrel) and leave **Mempool UI** blank, so address links open your own instance. Existing users: clear **Mempool UI** if it shows `https://mempool.space`, then save.
    - https://github.com/getumbrel/umbrel-apps/blob/master/mempool/exports.sh#L1C24-L1C35
 8. (optional) Configure Bitwatch to use a Telegram bot for notifications in the integrations page
 

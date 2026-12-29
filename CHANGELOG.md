@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Address links now follow the API Endpoint when Mempool UI is blank, and Mempool UI is blank by default, so a local node setup no longer opens public mempool.space. If yours shows `https://mempool.space` and you use your own node, clear it and save.
 - The web client no longer depends on `react-router-dom` or `@mui/icons-material`, so it installs with fewer packages. Pages, addresses and icons are unchanged.
 - The browser console no longer prints wallet keys, addresses or integration settings, and deleting or renaming a collection removes its old name from browser storage. Cancelling a rename keeps the collection collapsed or expanded as before.
 - Updated the Socket.IO server libraries to fix two flaws that let a website or a device on your network crash Bitwatch and stop monitoring.
