@@ -39,6 +39,9 @@ test.describe("Bitwatch", () => {
     await expectPage("/integrations", "Integrations");
     await page.goto("/Config");
     await expectPage("/Config", "Configuration");
+    await page.goto("/config?x=1#y");
+    await findAndClick(page, "settings-button");
+    await expectPage("/config", "Configuration");
   });
 
   // NOTE: we put all of the sequences of events in a single test to make the tests faster

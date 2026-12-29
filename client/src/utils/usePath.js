@@ -10,7 +10,9 @@ export const usePath = () => {
     return () => window.removeEventListener("popstate", sync);
   }, []);
   const navigate = useCallback((to) => {
-    if (to !== current()) window.history.pushState(null, "", to);
+    // Compare the whole address so navigating also clears a query or hash
+    const { pathname, search, hash } = window.location;
+    if (to !== pathname + search + hash) window.history.pushState(null, "", to);
     setPath(to);
   }, []);
   return [path, navigate];
