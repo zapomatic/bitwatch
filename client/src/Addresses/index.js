@@ -622,107 +622,38 @@ export default function Addresses() {
     );
   };
 
-  const handleAddExtendedKey = (collectionName, data) => {
-    console.log("handleAddExtendedKey", { collectionName, data });
-    socketIO.emit(
-      "addExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
+  // Resolves with the server response so the dialog can stay open and show the
+  // error itself
+  const saveFromDialog = (event, successMessage) => (collectionName, data) =>
+    new Promise((resolve) => {
+      socketIO.emit(event, { collectionName, ...data }, (response) => {
+        if (!response.error) {
           setNotification({
             open: true,
-            message: `Error adding extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key added successfully",
+            message: successMessage,
             severity: "success",
           });
         }
-      }
-    );
-  };
+        resolve(response);
+      });
+    });
 
-  const handleAddDescriptor = (collectionName, data) => {
-    socketIO.emit(
-      "addDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error adding descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor added successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditDescriptor = (collectionName, data) => {
-    console.log("handleEditDescriptor", { collectionName, data });
-    socketIO.emit(
-      "editDescriptor",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating descriptor: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Descriptor updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
-
-  const handleEditExtendedKey = (collectionName, data) => {
-    socketIO.emit(
-      "editExtendedKey",
-      {
-        collectionName,
-        ...data,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: `Error updating extended key: ${response.error}`,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Extended key updated successfully",
-            severity: "success",
-          });
-        }
-      }
-    );
-  };
+  const handleAddExtendedKey = saveFromDialog(
+    "addExtendedKey",
+    "Extended key added successfully"
+  );
+  const handleAddDescriptor = saveFromDialog(
+    "addDescriptor",
+    "Descriptor added successfully"
+  );
+  const handleEditDescriptor = saveFromDialog(
+    "editDescriptor",
+    "Descriptor updated successfully"
+  );
+  const handleEditExtendedKey = saveFromDialog(
+    "editExtendedKey",
+    "Extended key updated successfully"
+  );
 
   const handleToggleDisplayUnit = () => {
     const newDisplayBtc = !displayBtc;
