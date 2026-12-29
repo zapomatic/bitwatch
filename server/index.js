@@ -53,6 +53,12 @@ app.use((req, res) => {
   res.sendFile("index.html", { root: memory.dirUI });
 });
 
+// Node is process 1 in the Docker image, where stop signals are ignored unless
+// handled. Exiting at once is safe: database writes are synchronous.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => process.exit(0));
+}
+
 const PORT = process.env.PORT || 3117;
 server.listen(PORT, () => {
   logger.system(`Server listening on port ${PORT}`);
