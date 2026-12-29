@@ -23,8 +23,8 @@ test.describe("Bitwatch", () => {
     await integrationsPage(page);
     await manageCollections(page);
     await singleAddress(page);
-    await collectionRefresh(page);
     await mempoolWebsocket(page);
+    await collectionRefresh(page);
     await extendedKeys(page);
     await descriptors(page);
     // Now that we've verified all balances, let's verify monitor settings update
