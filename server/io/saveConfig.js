@@ -80,5 +80,10 @@ export default async function saveConfig({ data, io }) {
     mempool.reconnect(io);
   }
 
+  // The queue sends no updates while there is nothing to poll
+  if (data.updateAllAddresses && data.monitor) {
+    io.emit("updateState", { collections: memory.db.collections });
+  }
+
   return { success: true };
 }

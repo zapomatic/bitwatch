@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npm i && cd client && npm i",
+    "setup": "npm ci && npm ci --prefix client",
     "check": "eslint . --max-warnings=0 && npm run test:unit",
     "changelog": "node scripts/collect-changelog.js",
     "test": "npm run check && npm run test:e2e",
@@ -16,7 +16,7 @@
     "test:e2e": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test",
     "test:e2e:debug": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --debug",
     "test:e2e:ui": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --ui",
-    "test:e2e:codegen": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js codegen http://localhost:3119",
+    "test:e2e:codegen": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js codegen http://localhost:3120",
     "dev:server": "node --watch server/index.js",
     "dev:client": "cd client && npm start",
     "dev": "trap 'kill 0' EXIT; DEBUG=1 npm run dev:server & npm run dev:client & wait",

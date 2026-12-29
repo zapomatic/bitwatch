@@ -182,9 +182,7 @@ function AppContent() {
   const [websocketState, setWebsocketState] = useState("DISCONNECTED");
   const [apiState, setApiState] = useState("UNKNOWN");
   const [serverState, setServerState] = useState("DISCONNECTED");
-  const [queue, setQueue] = useState({
-    items: [],
-  });
+  const [queueLength, setQueueLength] = useState(0);
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
   const Page = PAGES[path.toLowerCase()];
@@ -195,13 +193,14 @@ function AppContent() {
       {},
       (response) => {
         if (!response || response.error) return;
-        const { version, websocketState, apiState, queue, monitor } = response;
+        const { version, websocketState, apiState, queueLength, monitor } =
+          response;
         setVersion(version);
         setWebsocketState(websocketState);
         setApiState(apiState);
         setServerState("CONNECTED");
-        if (queue) {
-          setQueue(queue);
+        if (queueLength !== undefined) {
+          setQueueLength(queueLength);
         }
         if (monitor) {
           Object.assign(defaultMonitorSettings, monitor);
@@ -233,9 +232,9 @@ function AppContent() {
         // console.log("Updating API state to:", state.apiState);
         setApiState(state.apiState);
       }
-      if (state.queue) {
-        // console.log("Updating queue to:", state.queue);
-        setQueue(state.queue);
+      if (state.queueLength !== undefined) {
+        // console.log("Updating queue length to:", state.queueLength);
+        setQueueLength(state.queueLength);
       }
       if (state.monitor) {
         // console.log("Updating monitor settings to:", state.monitor);
@@ -359,7 +358,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: { xs: 12, sm: 7 },
+          pb: { xs: 14, sm: 12, md: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
@@ -394,8 +393,8 @@ function AppContent() {
           py: 1,
           px: 2,
           display: "flex",
-          flexWrap: { xs: "wrap", sm: "nowrap" },
-          gap: { xs: 0.5, sm: 0 },
+          flexWrap: { xs: "wrap", md: "nowrap" },
+          gap: { xs: 0.5, md: 0 },
           justifyContent: "space-between",
           alignItems: "center",
         }}
@@ -403,17 +402,17 @@ function AppContent() {
         <Box
           sx={{
             display: "flex",
-            flexWrap: { xs: "wrap", sm: "nowrap" },
+            flexWrap: { xs: "wrap", md: "nowrap" },
             alignItems: "center",
-            gap: { xs: 1, sm: 2 },
-            width: { xs: "100%", sm: "auto" },
+            gap: { xs: 1, sm: 2, md: 1, lg: 2 },
+            width: { xs: "100%", md: "auto" },
           }}
         >
           <StatusIndicator label="Bitwatch Socket" state={serverState} />
           <StatusIndicator label="Mempool Socket" state={websocketState} />
           <Box
             role="status"
-            aria-label={`API Status: ${apiState}, Queue (${queue.items.length})`}
+            aria-label={`API Status: ${apiState}, Queue (${queueLength})`}
             tabIndex={0}
             sx={{
               display: "flex",
@@ -423,7 +422,7 @@ function AppContent() {
             }}
           >
             <Tooltip
-              title={`API Status: ${apiState}, Queue (${queue.items.length})`}
+              title={`API Status: ${apiState}, Queue (${queueLength})`}
               arrow
             >
               <Box
@@ -452,7 +451,7 @@ function AppContent() {
                 aria-hidden="true"
               />
             </Tooltip>
-            API: {apiState} {queue.items.length > 0 && `(${queue.items.length})`}
+            API: {apiState} {queueLength > 0 && `(${queueLength})`}
           </Box>
         </Box>
         <Typography

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-unchanged-"));
+after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 process.env.DATA_DIR = dataDir;
 
 const { default: memory } = await import("../../server/lib/memory.js");

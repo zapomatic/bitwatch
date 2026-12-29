@@ -21,7 +21,7 @@ export default (
     descriptorName,
     testResponse,
   },
-  { first = false } = {}
+  { first = false, emit = true } = {}
 ) => {
   const baseData = {
     collectionName,
@@ -97,10 +97,12 @@ export default (
     : queue.items.concat(uniqueAddresses);
 
   // Emit updated queue status
-  emitState({
-    collections: memory.db.collections,
-    queue,
-  });
+  if (emit) {
+    emitState({
+      collections: memory.db.collections,
+      queueLength: queue.items.length,
+    });
+  }
   logger.info(
     `enqueue: Added ${uniqueAddresses.length} address(es) to queue. Queue size: ${queue.items.length}`
   );

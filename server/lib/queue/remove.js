@@ -16,7 +16,7 @@ export default (addresses) => {
     );
     emitState({
       collections: memory.db.collections,
-      queue,
+      queueLength: queue.items.length,
     });
   }
 };
