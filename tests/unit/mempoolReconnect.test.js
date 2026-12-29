@@ -106,3 +106,17 @@ test("a stalled upgrade that drops after the timeout is retried once", { timeout
   second.destroy();
   await waitForState("ERROR");
 });
+
+test("a message that is not JSON is ignored", { timeout: 10000 }, async (t) => {
+  const { connect, waitForState } = setup(t);
+  t.mock.method(logger, "error");
+  const server = await startMempool();
+  server.on("connection", (socket) => socket.send("<html>Bad gateway</html>"));
+  t.after(() => stop(server));
+
+  connect(server.address().port);
+  await waitForState("CONNECTED");
+  while (logger.error.mock.callCount() === 0) await nextTurn();
+
+  assert.match(logger.error.mock.calls[0].arguments[0], /Failed to parse/);
+});

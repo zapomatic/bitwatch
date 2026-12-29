@@ -110,3 +110,17 @@ test("clearing the settings during a connect leaves no bot running", async () =>
   assert.deepEqual(await cleared, { success: true });
   assert.equal(polling.size, 0);
 });
+
+test("a slow clear does not overwrite settings saved while it waits", async () => {
+  const first = telegram.init();
+  await flush();
+  const cleared = saveIntegrations({ data: { telegram: { token: "" } } });
+  const saved = saveIntegrations({
+    data: { telegram: { token: "456:new", chatId: "2" } },
+  });
+  await answerAll();
+  await Promise.all([first, cleared, saved]);
+
+  assert.deepEqual(memory.db.telegram, { token: "456:new", chatId: "2" });
+  await assertOneBotSendsOneAlert();
+});

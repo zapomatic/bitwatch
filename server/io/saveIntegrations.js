@@ -10,13 +10,15 @@ export default async ({ data }) => {
 
   logger.processing(`Saving integrations configuration`);
 
-  // If we're clearing telegram config, clean up the bot first
+  // Assign before the cleanup below can wait behind a connect, so a slow clear
+  // cannot overwrite settings saved while it was waiting.
+  memory.db.telegram = config;
+
+  // If we're clearing telegram config, stop the bot
   if (!config.token || !config.chatId) {
     logger.info("Clearing Telegram configuration");
     await telegram.cleanup();
   }
-
-  memory.db.telegram = config;
 
   const saveResult = memory.saveDb();
   if (!saveResult) {

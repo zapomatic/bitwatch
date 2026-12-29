@@ -134,7 +134,12 @@ const setupWebSocket = (io) => {
   });
 
   ws.addEventListener("message", async (event) => {
-    const data = JSON.parse(event.data);
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      data = null; // a proxy or error page can send text that is not JSON
+    }
     if (!data) {
       logger.error("Failed to parse websocket message");
       return;
