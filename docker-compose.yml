@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   bitwatch:
     build:
@@ -18,4 +16,4 @@ services:
 
 networks:
   bitwatch-network:
-    driver: bridge 
+    driver: bridge
