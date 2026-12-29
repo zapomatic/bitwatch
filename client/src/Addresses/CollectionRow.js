@@ -358,7 +358,7 @@ const CollectionRow = ({
                     <TableBody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
                         <ExtendedKeyRow
-                          key={extendedKey.key}
+                          key={extendedKey.name}
                           extendedKey={extendedKey}
                           onEdit={() => handleEditExtendedKey(extendedKey)}
                           onDelete={onDelete}

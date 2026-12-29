@@ -288,6 +288,10 @@ export default async (page) => {
         const firstAddress = page.locator(`[data-testid="${firstZpubAddress}-row"] td:nth-child(2)`);
         await expect(firstAddress).toContainText(firstZpubAddress.slice(0, 15));
         console.log("Verified raw extended key handling");
+        // The loop adds this key and path again later, which would be rejected
+        await findAndClick(page, `${testData.extendedKeys.zpub1.key}-delete-button`);
+        await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
+        await expect(rawZpubRow).not.toBeVisible();
         console.log("Verified extended key edit with skip=50");
       }
       // Collapse the extended key section after testing
