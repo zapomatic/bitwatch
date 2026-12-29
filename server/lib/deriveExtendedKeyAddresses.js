@@ -77,6 +77,10 @@ const deriveBaseNode = (node, pathParts) => {
   return baseNode;
 };
 
+// Shown to the user when an extended key and path yield no addresses.
+export const DERIVE_ERROR =
+  "Couldn't derive addresses from this key and path. For an account-level key, use m/0 or its full path ending in /0, such as m/84'/0'/0'/0.";
+
 export const deriveExtendedKeyAddresses = ({
   key,
   skip = 0,
