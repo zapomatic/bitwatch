@@ -92,7 +92,7 @@ export default async ({
     address,
     newBalance,
     collectionName,
-    addr.name
+    addr
   );
   if (changes) {
     // Resolve which Telegram chat should receive this alert (per-address >
