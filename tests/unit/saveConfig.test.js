@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
+import { test } from "node:test";
+import { WebSocketServer } from "ws";
+import saveConfig from "../../server/io/saveConfig.js";
+import memory from "../../server/lib/memory.js";
+import mempool from "../../server/lib/mempool.js";
+
+const startMempool = async (t) => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  t.after(async () => {
+    for (const socket of server.clients) socket.terminate();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const tracked = [];
+  server.on("connection", (socket) => {
+    socket.on("message", (data) => {
+      const address = JSON.parse(data)["track-address"];
+      if (address) {
+        tracked.push(address);
+        server.emit("tracked", address);
+      }
+    });
+    socket.on("close", () => server.emit("clientClosed"));
+    socket.send(JSON.stringify({ mempoolInfo: {} }));
+  });
+
+  await once(server, "listening");
+  return { server, tracked, api: `http://127.0.0.1:${server.address().port}` };
+};
+
+const waitFor = (server, event) =>
+  once(server, event, { signal: globalThis.AbortSignal.timeout(3000) });
+
+test("saving a new API endpoint moves WebSocket subscriptions to the new server", async (t) => {
+  const [original, replacement] = await Promise.all([startMempool(t), startMempool(t)]);
+  const io = new EventEmitter();
+  const data = { api: original.api, apiDelay: 100, apiParallelLimit: 1 };
+  const addresses = [{ address: "existing-address", trackWebsocket: true }];
+  memory.db = { ...data, collections: { wallet: { addresses } } };
+  const saveDb = t.mock.method(memory, "saveDb", () => true);
+
+  const originalTracking = waitFor(original.server, "tracked");
+  await mempool.init(io);
+  assert.deepEqual(await originalTracking, ["existing-address"]);
+  const [originalSocket] = original.server.clients;
+
+  assert.deepEqual(await saveConfig({ io, data: { ...data, apiDelay: 200 } }), {
+    success: true,
+  });
+  assert.equal(memory.db.apiDelay, 200);
+  assert.equal(originalSocket.readyState, originalSocket.OPEN);
+  assert.equal(memory.state.websocketState, "CONNECTED");
+
+  saveDb.mock.mockImplementationOnce(() => false);
+  const replacementConfig = { io, data: { ...data, api: replacement.api } };
+  assert.deepEqual(await saveConfig(replacementConfig), { error: "Failed to save config" });
+  assert.equal(memory.db.api, original.api);
+  assert.equal(originalSocket.readyState, originalSocket.OPEN);
+  assert.equal(memory.state.websocketState, "CONNECTED");
+
+  const [, replacementTracking, result] = await Promise.all([
+    waitFor(original.server, "clientClosed"),
+    waitFor(replacement.server, "tracked"),
+    saveConfig(replacementConfig),
+  ]);
+  assert.deepEqual(result, { success: true });
+  assert.deepEqual(replacementTracking, ["existing-address"]);
+
+  const newTracking = waitFor(replacement.server, "tracked");
+  addresses.push({ address: "new-address", trackWebsocket: true });
+  assert.equal(mempool.updateTrackedAddresses(), true);
+  assert.deepEqual(await newTracking, ["new-address"]);
+  assert.deepEqual(original.tracked, ["existing-address"]);
+  assert.equal(original.server.clients.size, 0);
+});

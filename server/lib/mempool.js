@@ -6,9 +6,11 @@ import mempoolJS from "@mempool/mempool.js";
 import { URL } from "url";
 
 let mempoolClient = null;
-let trackedAddresses = new Set();
+const trackedAddresses = new Set();
 let ws = null;
 let reconnectAttempts = 0;
+let reconnectTimeout;
+let connectionTimeout;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_DELAY = 10000; // 10 seconds
 let isConnecting = false;
@@ -295,6 +297,21 @@ const updateWebSocketState = (io, state) => {
   });
 };
 
+const closeWebSocket = () => {
+  clearTimeout(connectionTimeout);
+  isConnecting = false;
+  isReady = false;
+
+  const socket = ws;
+  ws = null;
+  if (socket) {
+    socket.removeAllListeners();
+    // Closing a socket during its handshake emits an error in ws.
+    socket.on("error", () => {});
+    socket.close();
+  }
+};
+
 const setupWebSocket = (io) => {
   if (isConnecting) {
     logger.warning("Already attempting to connect, skipping...");
@@ -306,23 +323,11 @@ const setupWebSocket = (io) => {
   logger.info("Setting up new websocket connection...");
   updateWebSocketState(io, "CONNECTING");
 
-  let connectionTimeout;
-  let cleanup = () => {
-    if (connectionTimeout) {
-      clearTimeout(connectionTimeout);
-    }
-    if (ws) {
-      ws.removeAllListeners();
-    }
-    isConnecting = false;
-    isReady = false;
-  };
-
   logger.info("Creating new mempool websocket...");
   ws = mempoolClient.bitcoin.websocket.wsInit();
   if (!ws) {
     logger.error("Failed to create websocket");
-    cleanup();
+    closeWebSocket();
     updateWebSocketState(io, "ERROR");
     handleDisconnect(io);
     return false;
@@ -330,28 +335,16 @@ const setupWebSocket = (io) => {
 
   logger.success(`Websocket created, initial state: ${getWebSocketState(ws)}`);
 
-  // Add error handler before any other operations
-  ws.on("error", (error) => {
-    logger.error(`WebSocket error during setup: ${error.message}`);
-    cleanup();
-    updateWebSocketState(io, "ERROR");
-    handleDisconnect(io);
-  });
-
-  // Add connection timeout
   connectionTimeout = setTimeout(() => {
-    if (ws && ws.readyState !== 1) {
-      // 1 = OPEN
-      logger.error("WebSocket connection timeout - no open event received");
-      cleanup();
-      handleDisconnect(io);
-    }
+    logger.error("WebSocket connection timeout - no open event received");
+    closeWebSocket();
+    handleDisconnect(io);
   }, 10000); // 10 second timeout
 
   ws.addEventListener("open", async () => {
     clearTimeout(connectionTimeout);
     logger.success(
-      `Connected to mempool.space WebSocket (state: ${getWebSocketState(ws)})`
+      `Connected to Mempool WebSocket (state: ${getWebSocketState(ws)})`
     );
     isConnecting = false;
     reconnectAttempts = 0;
@@ -457,20 +450,19 @@ const setupWebSocket = (io) => {
   });
 
   ws.addEventListener("error", (error) => {
-    cleanup();
     logger.error(`Mempool WebSocket error: ${error.message}`);
-    logger.error(`Error details: ${error.message}`);
     logger.error(`Websocket state at error: ${getWebSocketState(ws)}`);
+    closeWebSocket();
     updateWebSocketState(io, "ERROR");
     handleDisconnect(io);
   });
 
   ws.addEventListener("close", (event) => {
-    cleanup();
     logger.websocket(
       `Mempool WebSocket connection closed (code: ${event.code}, reason: ${event.reason})`
     );
     logger.websocket(`Final websocket state: ${getWebSocketState(ws)}`);
+    closeWebSocket();
     updateWebSocketState(io, "DISCONNECTED");
     handleDisconnect(io);
   });
@@ -484,32 +476,19 @@ const handleDisconnect = (io) => {
     return;
   }
 
-  // Only increment reconnect attempts if we're not already connecting
-  if (!isConnecting) {
-    reconnectAttempts++;
-    logger.info(
-      `Attempting to reconnect (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
-    );
-  }
+  reconnectAttempts++;
+  logger.info(
+    `Attempting to reconnect (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
+  );
 
   trackedAddresses.clear(); // Clear tracked addresses to force resubscription
-
-  // Only schedule a new connection if we're not already connecting
-  if (!isConnecting) {
-    setTimeout(() => {
-      setupWebSocket(io);
-    }, RECONNECT_DELAY);
-  }
+  reconnectTimeout = setTimeout(() => {
+    setupWebSocket(io);
+  }, RECONNECT_DELAY);
+  reconnectTimeout.unref();
 };
 
-const init = async (io) => {
-  if (!io) {
-    logger.error("Socket.io instance not provided to mempool module");
-    return null;
-  }
-
-  logger.info("Initializing mempool client...");
-
+const buildClient = () => {
   // Parse the API URL from the database configuration
   const apiUrl = new URL(memory.db.api);
   const hostname = apiUrl.hostname + (apiUrl.port ? `:${apiUrl.port}` : "");
@@ -519,12 +498,30 @@ const init = async (io) => {
   const wsUrl = `${protocol}://${hostname}/api/v1/ws`;
   logger.network(`Mempool websocket: ${wsUrl}`);
 
-  mempoolClient = mempoolJS({
+  return mempoolJS({
     hostname,
     network: "bitcoin",
     protocol,
   });
+};
 
+const reconnect = (io) => {
+  clearTimeout(reconnectTimeout);
+  closeWebSocket();
+  trackedAddresses.clear();
+  reconnectAttempts = 0;
+  mempoolClient = buildClient();
+  return setupWebSocket(io);
+};
+
+const init = async (io) => {
+  if (!io) {
+    logger.error("Socket.io instance not provided to mempool module");
+    return null;
+  }
+
+  logger.info("Initializing mempool client...");
+  mempoolClient = buildClient();
   if (!mempoolClient) {
     logger.error("Failed to initialize mempool client");
     return null;
@@ -546,6 +543,7 @@ const init = async (io) => {
 
 export default {
   init,
+  reconnect,
   updateTrackedAddresses,
   trackAddress,
   untrackAddress,
