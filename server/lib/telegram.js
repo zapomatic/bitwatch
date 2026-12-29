@@ -145,6 +145,8 @@ const init = async (sendTestMessage = false) => {
     return { success: true };
   }
 
+  let createError = null;
+
   const createBot = async () => {
     try {
       logger.info("Creating new Telegram bot instance");
@@ -162,6 +164,11 @@ const init = async (sendTestMessage = false) => {
     } catch (error) {
       logger.error(`Failed to create/validate Telegram bot: ${error.message}`);
       isConnected = false;
+      // Telegram answers 401 or 404 for a bad token; anything else (network,
+      // outage, rate limit) says nothing about whether the token is right.
+      createError = [401, 404].includes(error.response?.statusCode)
+        ? "Invalid Telegram token. Check the bot token from @BotFather."
+        : "Couldn't reach Telegram. Check the server's connection, then save again.";
       return null;
     }
   };
@@ -169,7 +176,7 @@ const init = async (sendTestMessage = false) => {
   bot = await createBot();
   if (!bot) {
     reconnect();
-    return { success: false, error: "Invalid Telegram token" };
+    return { success: false, error: createError };
   }
 
   // Listener rejections are not handled by the bot library; catch so a failed
@@ -301,7 +308,11 @@ const init = async (sendTestMessage = false) => {
     } else {
       logger.error("Failed to send test message");
       await cleanup();
-      return { success: false, error: "Failed to send test message" };
+      return {
+        success: false,
+        error:
+          "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
+      };
     }
   } else {
     logger.success("Telegram bot initialized");
