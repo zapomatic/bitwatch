@@ -152,7 +152,6 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
                     onClick={() => handleChange("telegram", "token", "")}
                     disabled={!token && !showSavedToken}
@@ -192,7 +191,6 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
                     onClick={() => handleChange("telegram", "chatId", "")}
                     disabled={!config.telegram?.chatId}
@@ -251,6 +249,7 @@ function Integrations() {
                   />
                 }
                 label="Show link previews (unfurl address links in Telegram)"
+                disabled={(config.telegram?.linkTarget || "api") === "none"}
               />
             </div>
           </div>
