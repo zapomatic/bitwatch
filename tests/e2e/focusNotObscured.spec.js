@@ -79,12 +79,10 @@ const tabThrough = async (page, key) => {
         footerTop: footer.top,
         footerBottom: footer.bottom,
         viewportHeight: window.innerHeight,
-        overflow:
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-        verticalOverflow:
-          document.documentElement.scrollHeight -
-          document.documentElement.clientHeight,
+        overflowing: ["header", "main", "footer"].filter((selector) => {
+          const { scrollWidth, clientWidth } = document.querySelector(selector);
+          return scrollWidth > clientWidth;
+        }),
       };
     });
     if (!stop) continue;
@@ -96,9 +94,7 @@ const tabThrough = async (page, key) => {
     names.push(stop.name);
     expect(stop.headerTop).toBeGreaterThanOrEqual(-1);
     expect(stop.footerBottom).toBeLessThanOrEqual(stop.viewportHeight + 1);
-    expect(stop.overflow).toBeLessThanOrEqual(0);
-    // Only <main> scrolls, never the document around it
-    expect(stop.verticalOverflow).toBeLessThanOrEqual(0);
+    expect(stop.overflowing).toEqual([]);
     if (
       stop.inMain &&
       (stop.top < stop.headerBottom + ring || stop.bottom > stop.footerTop - ring)
@@ -146,6 +142,17 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       await openPage(page, path);
       await ready(page);
+
+      // Only <main> scrolls. Checked before any tooltip opens, because one that
+      // fades out while its anchor scrolls away can briefly widen the document.
+      const documentOverflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        return [
+          root.scrollWidth - root.clientWidth,
+          root.scrollHeight - root.clientHeight,
+        ];
+      });
+      expect(documentOverflow).toEqual([0, 0]);
 
       for (const key of ["Tab", "Shift+Tab"]) {
         const names = await tabThrough(page, key);
