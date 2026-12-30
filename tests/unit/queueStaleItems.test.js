@@ -6,10 +6,12 @@ import deleteItem from "../../server/io/delete.js";
 import editCollection from "../../server/io/editCollection.js";
 import importCollections from "../../server/io/importCollections.js";
 import socketIO from "../../server/io/index.js";
+import logger from "../../server/lib/logger.js";
 import memory from "../../server/lib/memory.js";
 import enqueue from "../../server/lib/queue/enqueue.js";
 import queue from "../../server/lib/queue/index.js";
 import runQueue from "../../server/lib/queue/run.js";
+import telegram from "../../server/lib/telegram.js";
 
 const makeAddress = (address) => ({
   address,
@@ -154,4 +156,84 @@ test("import empties the waiting queue and protects replacement rows from older 
   assert.equal(queue.items.length, 1);
   assert.equal(memory.state.apiState, "GOOD");
   assert.ok(statuses.every((status) => status === "GOOD"));
+});
+
+for (const [problem, index] of [
+  ["a mistyped extended key", 0],
+  ["a missing address index", undefined],
+]) {
+  test(`gap-limit expansion survives ${problem}`, async (t) => {
+    const { record, respond, server } = await setup(t);
+    server.on("request", (_request, response) => respond(response));
+    record.index = index;
+    const extendedKey = {
+      name: "Vault",
+      key: "xpub-mistyped",
+      derivationPath: "m/0",
+      gapLimit: 2,
+      addresses: [record],
+    };
+    memory.db.collections = {
+      Main: { addresses: [], extendedKeys: [extendedKey] },
+    };
+    queue.items = [];
+    enqueue({ collectionName: "Main" });
+
+    await runQueue();
+
+    assert.equal(record.actual.chain_in, 42);
+    assert.equal(record.queued, false);
+    assert.equal(extendedKey.addresses.length, 1);
+    assert.equal(memory.state.apiState, "GOOD");
+  });
+}
+
+test("an active record without an index does not keep adding addresses", async (t) => {
+  const { record, respond, server } = await setup(t);
+  server.on("request", (_request, response) => respond(response));
+  const indexed = { ...makeAddress("indexed"), index: 0 };
+  indexed.expect.chain_in = 0;
+  const extendedKey = {
+    name: "Vault",
+    key: "xpub-mistyped",
+    gapLimit: 2,
+    addresses: [indexed, record],
+  };
+  memory.db.collections = {
+    Main: { addresses: [], extendedKeys: [extendedKey] },
+  };
+  queue.items = [
+    { address: record.address, collectionName: "Main", extendedKeyName: "Vault" },
+  ];
+  const errors = t.mock.method(logger, "error", () => {});
+
+  await runQueue();
+
+  assert.equal(extendedKey.addresses.length, 2);
+  assert.equal(errors.mock.callCount(), 0);
+});
+
+test("a task that throws does not stop its batch or the next pass", async (t) => {
+  const { record, respond, server } = await setup(t);
+  server.on("request", (_request, response) => respond(response));
+  // A change from the expected balance sends an alert, which throws here
+  record.expect.chain_in = 0;
+  t.mock.method(telegram, "notifyBalanceChange", async () => {
+    throw new Error("unexpected");
+  });
+  const sibling = makeAddress("sibling");
+  memory.db.collections.Main.addresses.push(sibling);
+  memory.db.apiParallelLimit = 2;
+  enqueue({ collectionName: "Main" });
+
+  await runQueue();
+
+  assert.equal(record.queued, false);
+  assert.equal(sibling.queued, false);
+  assert.equal(sibling.actual.chain_in, 42);
+
+  // The next pass queues every address again
+  t.mock.timers.tick(memory.db.apiDelay);
+  assert.equal(record.queued, true);
+  assert.equal(sibling.queued, true);
 });
