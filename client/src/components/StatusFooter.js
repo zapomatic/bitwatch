@@ -103,7 +103,12 @@ export default function StatusFooter({ onVersion }) {
         onUpdateState(state);
       });
     };
-    const onDisconnect = () => setServerState("DISCONNECTED");
+    const onDisconnect = () => {
+      setServerState("DISCONNECTED");
+      setWebsocketState("DISCONNECTED");
+      setApiState("UNKNOWN");
+      setQueueLength(0);
+    };
     socketIO.on("connect", onConnect);
     socketIO.on("disconnect", onDisconnect);
     socketIO.on("updateState", onUpdateState);
