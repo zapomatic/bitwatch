@@ -1,7 +1,8 @@
 import socketIO from "../io.js";
 
-// The socket queues requests made before connect. Keep only one load pending
-// so the initial connect does not send a second request.
+// The socket queues requests made during its first connection attempt, and
+// fails them at once while disconnected. Keep only one load pending so the
+// initial connect does not send a second request.
 export function loadSettings(event, onResponse) {
   let active = true;
   let pending = false;
