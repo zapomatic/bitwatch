@@ -115,23 +115,57 @@ test("address shows balances for a healthy address", () => {
   assert.doesNotMatch(message, /Last check failed|Not checked/);
 });
 
-for (const make of [failed, unchecked]) {
-  test(`accept refuses the ${make.name} address`, () => {
-    const address = make();
-    const expected = { ...address.expect };
-    useAddresses(address);
-    const { message } = acceptChanges(address.name);
-    assert.match(message, /balance could not be checked/);
-    assert.doesNotMatch(message, /no pending changes/);
-    assert.deepEqual(address.expect, expected);
-  });
-}
+test("accept refuses a failed address as a failed check", () => {
+  const address = failed();
+  const expected = { ...address.expect };
+  useAddresses(address);
+  assert.equal(
+    acceptChanges(address.name).message,
+    "Cold/Failed: balance could not be checked, so nothing was accepted."
+  );
+  assert.deepEqual(address.expect, expected);
+});
+
+test("accept refuses an unchecked address as not checked yet", () => {
+  const address = unchecked();
+  const expected = { ...address.expect };
+  useAddresses(address);
+  assert.equal(
+    acceptChanges(address.name).message,
+    "Cold/Unchecked: not checked yet, so nothing was accepted."
+  );
+  assert.deepEqual(address.expect, expected);
+});
 
 test("accept all says how many addresses were skipped", () => {
   useAddresses(healthy(), failed(), unchecked());
   assert.equal(
     acceptChanges("all").message,
+    "Accepted 1 pending balance change.\nSkipped 1 address whose balance could not be checked.\nSkipped 1 address not checked yet."
+  );
+});
+
+test("accept all reports only failed addresses when none are unchecked", () => {
+  useAddresses(healthy(), failed(), { ...failed(), address: "addr-failed-2", name: "Failed2" });
+  assert.equal(
+    acceptChanges("all").message,
     "Accepted 1 pending balance change.\nSkipped 2 addresses whose balance could not be checked."
+  );
+});
+
+test("accept all reports only unchecked addresses when none failed", () => {
+  useAddresses(healthy(), unchecked());
+  assert.equal(
+    acceptChanges("all").message,
+    "Accepted 1 pending balance change.\nSkipped 1 address not checked yet."
+  );
+});
+
+test("accept all reports nothing skipped when every address is checked", () => {
+  useAddresses(healthy());
+  assert.equal(
+    acceptChanges("all").message,
+    "Accepted 1 pending balance change."
   );
 });
 

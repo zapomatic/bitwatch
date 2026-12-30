@@ -196,6 +196,20 @@ test("survives a failed reply to /start or a plain message", async () => {
   await handlers.message({ chat: { id: 2 }, text: "hello" });
 });
 
+test("/start names Integrations and the Watch List and says which saves send a test", async () => {
+  await telegram.init();
+  const start = Object.keys(handlers).find((key) => key.startsWith("^\\/start"));
+  await handlers[start]({ chat: { id: 5 }, text: "/start" });
+  await flush();
+  const text = TelegramClient.prototype.sendMessage.mock.calls.at(-1).arguments[1];
+  assert.match(text, /Integrations page/);
+  assert.match(text, /Watch List/);
+  assert.match(text, /Saving on the Integrations page sends a test message/);
+  assert.match(text, /Saving an override on the Watch List does not/);
+  assert.match(text, /<code>5<\/code>/);
+  assert.match(text, /Current status: ❌ Not configured/);
+});
+
 test("confirms handled updates before discarding a bot", async () => {
   const cleanupCalls = [];
   mock.method(TelegramClient.prototype, "isPolling", () => true);

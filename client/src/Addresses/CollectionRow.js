@@ -451,7 +451,7 @@ const CollectionRow = ({
               label="Notification Chat ID (optional)"
               value={notifyChatId}
               onChange={(e) => setNotifyChatId(e.target.value)}
-              helperText="Telegram chat ID to alert for this collection. Leave blank to use the global default. Individual addresses can override this."
+              helperText="Telegram chat ID to alert for this collection. Leave blank to use the global default. Extended keys, descriptors, and individual addresses can override this. The recipient must send /start to your bot first."
               fullWidth
               inputProps={{
                 "data-testid": `${collection.name}-notify-chatid-input`,

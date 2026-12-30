@@ -290,7 +290,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
             onChange={(e) =>
               setFormData({ ...formData, notify: { chatId: e.target.value } })
             }
-            helperText="Telegram chat ID to alert for addresses derived from this key. Leave blank to use the collection or global default."
+            helperText="Telegram chat ID to alert for addresses derived from this key. Leave blank to use the collection or global default. The recipient must send /start to your bot first."
             fullWidth
             inputProps={{
               "data-testid": "extended-key-notify-chatid-input",
