@@ -99,6 +99,16 @@ test("polling errors stop the failing bot and keep the first reconnect deadline"
   assert.equal(await telegram.sendMessage("alert"), true);
 });
 
+test("a connected bot makes no getMe calls while idle", async () => {
+  await telegram.init();
+  assert.equal(getMeCalls(), 1);
+
+  mock.timers.tick(5 * 60 * 1000);
+  await flush();
+  assert.equal(getMeCalls(), 1);
+  assert.equal(await telegram.sendMessage("alert"), true);
+});
+
 test("transient failures keep retrying at a capped delay and successful validation resets it", async () => {
   TelegramClient.prototype.getMe.mock.mockImplementation(async () => {
     throw new Error("network down");
