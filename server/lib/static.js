@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { pipeline } from "node:stream";
+import { isAllowedHost } from "./isAllowedOrigin.js";
 
 // Serves the built client. Unknown paths get index.html, for client-side routes.
 const TYPES = {
@@ -18,6 +19,13 @@ const TYPES = {
   ".woff2": "font/woff2",
   ".xml": "application/xml",
 };
+
+const HOST_REFUSED = `Bitwatch does not accept this domain name.
+
+If it is your own domain, add it to the ALLOWED_HOSTS environment variable and restart Bitwatch, for example:
+
+ALLOWED_HOSTS=bitwatch.example.com
+`;
 
 // A regular file inside root, or null. Comparing real paths means a symlink
 // cannot lead out of the folder.
@@ -41,6 +49,14 @@ const isCached = (header = "", etag) =>
 export default (root) => async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     return res.writeHead(405, { Allow: "GET, HEAD" }).end();
+  }
+  // The page could not connect from here, so say why. Health checks that use
+  // HTTP/1.0 send no Host.
+  const { host } = req.headers;
+  if (host !== undefined && !isAllowedHost(host)) {
+    return res
+      .writeHead(403, { "Content-Type": TYPES[".txt"] })
+      .end(HOST_REFUSED);
   }
   let url;
   try {

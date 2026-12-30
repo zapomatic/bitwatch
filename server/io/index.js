@@ -1,7 +1,7 @@
 import createWsServer from "../lib/wsServer.js";
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
-import isAllowedOrigin from "../lib/isAllowedOrigin.js";
+import isAllowedOrigin, { isAllowedHost } from "../lib/isAllowedOrigin.js";
 import handlers from "./handlers.js";
 
 const socketIO = {
@@ -17,7 +17,11 @@ const socketIO = {
         if (!allowed) {
           const { origin, host } = req.headers;
           logger.warning(
-            `Refused socket connection from origin ${origin} (host ${host})`
+            `Refused socket connection from origin ${origin} (host ${host})${
+              isAllowedHost(host)
+                ? ""
+                : ". If this is your own domain, add it to ALLOWED_HOSTS"
+            }`
           );
         }
         return allowed;

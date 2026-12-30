@@ -9,6 +9,7 @@ import { listen } from "./helpers/websocket.js";
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "bitwatch-origin-"));
 process.env.DATA_DIR = dataDir;
+process.env.ALLOWED_HOSTS = "Bitwatch.example.com, https://watch.example.org:8443/";
 const { default: socketIO } = await import("../../server/io/index.js");
 
 const server = http.createServer();
@@ -52,6 +53,41 @@ test("accepts the app's own page, on any port", async () => {
     { host }, // no Origin: not a browser page
   ]) {
     assert.equal(await connects(headers), true, JSON.stringify(headers));
+  }
+});
+
+test("accepts names an outside website cannot control", async () => {
+  for (const host of [
+    "192.168.1.5:3117",
+    "[fd00::5]:3117",
+    "nas:3117",
+    "umbrel.local.",
+    "bitwatch.lan",
+    "bitwatch.internal",
+    "bitwatch.home.arpa",
+    "nas.tail1234.ts.net",
+    `${"a".repeat(56)}.onion`,
+  ]) {
+    assert.equal(await connects({ host, origin: `http://${host}` }), true, host);
+  }
+});
+
+test("refuses a public domain pointed at this server unless it is listed", async () => {
+  for (const [host, expected] of [
+    ["rebound.example.net:3117", false],
+    ["rebound.example.net.", false],
+    ["192.168.1.5.nip.io", false],
+    ["umbrel.local.example.net", false],
+    ["evil-ts.net", false],
+    ["fritz.box", false],
+    ["other.example.com", false],
+    ["sub.bitwatch.example.com", false],
+    ["bitwatch.example.com", true],
+    ["BITWATCH.example.com:8443", true],
+    ["watch.example.org", true],
+  ]) {
+    const origin = `https://${host}`;
+    assert.equal(await connects({ host, origin }), expected, host);
   }
 });
 

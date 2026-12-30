@@ -78,7 +78,19 @@ docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -v ~/.bitwat
 
 Bitwatch has no login, so anyone who can reach port 3117 can use it. Keep it on a network you trust and do not expose it to the internet.
 
-The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades on `/ws`. This check does not stop DNS rebinding, where a website points its own domain name at your Bitwatch address.
+The server refuses connections from pages on other websites by comparing the browser's `Origin` with the `Host` header (ignoring the port). If you use your own reverse proxy, it must pass the original `Host` header (in nginx, `proxy_set_header Host $host;`) and support WebSocket upgrades on `/ws`.
+
+A website can also point its own domain name at your Bitwatch address (DNS rebinding), so only these names are accepted by default:
+
+- IP addresses, `localhost` and other names without a dot, such as `nas`
+- names ending in `.local` (such as `umbrel.local`), `.localhost`, `.lan`, `.internal` or `.home.arpa`
+- Tailscale names (`.ts.net`) and Tor addresses (`.onion`)
+
+To open Bitwatch through any other domain, list it in the `ALLOWED_HOSTS` environment variable, separated by commas if there are several. Each name must match exactly:
+
+```bash
+docker run -d --name bitwatch --restart unless-stopped -p 3117:3117 -e ALLOWED_HOSTS=bitwatch.example.com -v ~/.bitwatch:/app/server/data ghcr.io/zapomatic/bitwatch:latest
+```
 
 ### As an Umbrel App
 

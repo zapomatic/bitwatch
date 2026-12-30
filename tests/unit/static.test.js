@@ -84,6 +84,17 @@ test("serves files with their content type and cache headers", async () => {
   assert.equal((await get("/favicon.ico")).headers["content-type"], "image/x-icon");
 });
 
+test("explains how to allow a public domain instead of serving the page", async () => {
+  const refused = await get("/", { headers: { Host: "bitwatch.example.com" } });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.headers["content-type"], "text/plain; charset=utf-8");
+  assert.match(refused.body, /ALLOWED_HOSTS=bitwatch\.example\.com/);
+
+  for (const Host of ["umbrel.local:3117", "nas", "[::1]:3117"]) {
+    assert.equal((await get("/", { headers: { Host } })).status, 200, Host);
+  }
+});
+
 test("answers HEAD with the headers and no body", async () => {
   const head = await get("/static/js/main.js", { method: "HEAD" });
   assert.equal(head.status, 200);
