@@ -9,6 +9,7 @@ import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
+import getDerivationCount from "../lib/getDerivationCount.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
@@ -70,11 +71,14 @@ export default async ({ data: { originalName, ...request }, io }) => {
 
   const { skip, initialAddresses: count } = counts;
   const previousCount = existingKey.initialAddresses || 5;
-  const sameDerivation =
+  const sameSource =
     data.key === trim(existingKey.key) &&
-    (derivationPath || "m/0") ===
-      (trim(existingKey.derivationPath) || "m/0") &&
-    skip === (existingKey.skip || 0);
+    (derivationPath || "m/0") === (trim(existingKey.derivationPath) || "m/0");
+  const sameDerivation = sameSource && skip === (existingKey.skip || 0);
+  // Growing the range keeps every address beyond it. Any other change of the
+  // counts keeps those the wallet's activity still needs.
+  const grown = sameDerivation && count > previousCount;
+  const keepUsed = sameSource && !grown;
 
   let derived;
   // Earlier versions could save a key without any addresses; those are derived here
@@ -87,7 +91,14 @@ export default async ({ data: { originalName, ...request }, io }) => {
       key: data.key,
       skip,
       startIndex: 0,
-      count,
+      count: keepUsed
+        ? getDerivationCount({
+            addresses: existingKey.addresses,
+            count,
+            skip,
+            gapLimit: counts.gapLimit,
+          })
+        : count,
       derivationPath,
     });
     if (!derived) {
@@ -113,7 +124,8 @@ export default async ({ data: { originalName, ...request }, io }) => {
       previousMonitor,
       monitor,
       derived,
-      keepTrailing: sameDerivation && count > previousCount,
+      keepTrailing: grown,
+      keepUnindexed: keepUsed,
     }),
   };
 

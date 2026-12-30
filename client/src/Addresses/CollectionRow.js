@@ -26,6 +26,7 @@ import {
   Groups as GroupsIcon,
   Notifications as NotificationsIcon,
   CheckBox as CheckBoxIcon,
+  Close as CloseIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
 import DerivedSetRow from "./DerivedSetRow";
@@ -170,6 +171,10 @@ const CollectionRow = ({
   };
 
   const totals = calculateCollectionTotals(collection);
+  const isEmpty =
+    !(collection.addresses?.length > 0) &&
+    !(collection.extendedKeys?.length > 0) &&
+    !(collection.descriptors?.length > 0);
 
   return (
     <>
@@ -194,6 +199,7 @@ const CollectionRow = ({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
+                  gap: 0.5,
                   width: "100%",
                 }}
               >
@@ -214,7 +220,9 @@ const CollectionRow = ({
                   data-testid={`${collection.name}-edit-input`}
                   style={{
                     flex: 1,
-                    marginRight: "8px",
+                    // A percentage width lets the table column shrink on phones
+                    width: "100%",
+                    minWidth: "120px",
                   }}
                 />
                 <IconButtonStyled
@@ -222,6 +230,13 @@ const CollectionRow = ({
                   onClick={handleRenameCollection}
                   title="Save"
                   data-testid={`${collection.name}-save`}
+                />
+                <IconButtonStyled
+                  icon={<CloseIcon />}
+                  onClick={() => setIsEditing(false)}
+                  title="Cancel"
+                  aria-label="Cancel rename"
+                  data-testid={`${collection.name}-cancel`}
                 />
               </Box>
             ) : (
@@ -400,6 +415,41 @@ const CollectionRow = ({
                   </Table>
                 </Box>
               )}
+
+              {isEmpty && (
+                // The table can be wider than a phone screen; this must not be
+                <Box sx={{ py: 2, maxWidth: "calc(100vw - 100px)" }}>
+                  <Typography sx={{ mb: 2, color: "text.secondary" }}>
+                    This collection has no addresses yet.
+                  </Typography>
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddClick}
+                      data-testid={`${collection.name}-empty-add-address`}
+                    >
+                      Add Address
+                    </Button>
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddExtendedKey}
+                      data-testid={`${collection.name}-empty-add-extended-key`}
+                    >
+                      Add Extended Key
+                    </Button>
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddDescriptor}
+                      data-testid={`${collection.name}-empty-add-descriptor`}
+                    >
+                      Add Descriptor
+                    </Button>
+                  </Box>
+                </Box>
+              )}
             </Box>
           </Collapse>
         </TableCell>
@@ -441,11 +491,13 @@ const CollectionRow = ({
       <Dialog
         open={notifyDialogOpen}
         onClose={() => setNotifyDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
         data-testid={`${collection.name}-notify-dialog`}
       >
         <DialogTitle>Collection Notification Chat ID</DialogTitle>
         <DialogContent>
-          <Box sx={{ pt: 2, minWidth: 320 }}>
+          <Box sx={{ pt: 2 }}>
             <TextField
               autoFocus
               label="Notification Chat ID (optional)"

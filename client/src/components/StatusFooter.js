@@ -21,14 +21,19 @@ const getStatusColor = (state) => {
   }
 };
 
-function StatusIndicator({ label, state }) {
+function StatusIndicator({
+  label,
+  state,
+  text = `${label}: ${state}`,
+  ariaLabel = `${label} status: ${state}`,
+}) {
   const color = getStatusColor(state);
   const isBackoff = state === "BACKOFF";
 
   return (
     <Box
       role="status"
-      aria-label={`${label} status: ${state}`}
+      aria-label={ariaLabel}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -49,13 +54,14 @@ function StatusIndicator({ label, state }) {
           },
           "@keyframes pulse": {
             "0%": {
-              boxShadow: `0 0 0 0 ${color}80`,
+              // color-mix: a "${color}80" hex suffix is invalid for var() colors
+              boxShadow: `0 0 0 0 color-mix(in srgb, ${color} 50%, transparent)`,
             },
             "70%": {
-              boxShadow: `0 0 0 6px ${color}00`,
+              boxShadow: "0 0 0 6px transparent",
             },
             "100%": {
-              boxShadow: `0 0 0 0 ${color}00`,
+              boxShadow: "0 0 0 0 transparent",
             },
           },
         }}
@@ -68,7 +74,7 @@ function StatusIndicator({ label, state }) {
         }}
         data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}
       >
-        {label}: {state}
+        {text}
       </Typography>
     </Box>
   );
@@ -143,43 +149,12 @@ export default function StatusFooter({ onVersion }) {
       >
         <StatusIndicator label="Bitwatch Socket" state={serverState} />
         <StatusIndicator label="Mempool Socket" state={websocketState} />
-        <Box
-          role="status"
-          aria-label={`API Status: ${apiState}, Queue (${queueLength})`}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            whiteSpace: "nowrap",
-          }}
-        >
-          <Box
-            sx={{
-              width: "8px",
-              height: "8px",
-              borderRadius: "50%",
-              backgroundColor: getStatusColor(apiState),
-              animation:
-                apiState === "BACKOFF" ? "pulse 1.5s infinite" : "none",
-              "@media (prefers-reduced-motion: reduce)": {
-                animation: "none",
-              },
-              "@keyframes pulse": {
-                "0%": {
-                  boxShadow: `0 0 0 0 ${getStatusColor(apiState)}80`,
-                },
-                "70%": {
-                  boxShadow: `0 0 0 6px ${getStatusColor(apiState)}00`,
-                },
-                "100%": {
-                  boxShadow: `0 0 0 0 ${getStatusColor(apiState)}00`,
-                },
-              },
-            }}
-            aria-hidden="true"
-          />
-          API: {apiState} {queueLength > 0 && `(${queueLength})`}
-        </Box>
+        <StatusIndicator
+          label="API"
+          state={apiState}
+          text={`API: ${apiState}${queueLength > 0 ? ` (${queueLength})` : ""}`}
+          ariaLabel={`API Status: ${apiState}, Queue (${queueLength})`}
+        />
       </Box>
       <Typography
         variant="caption"

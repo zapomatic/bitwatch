@@ -748,6 +748,80 @@ export default function Addresses() {
               </Button>
             </Box>
           </Toolbar>
+        {newCollection && (
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 1,
+              maxWidth: "1200px",
+              margin: "0 auto",
+              width: "100%",
+              px: { xs: 2, sm: 3 },
+              pb: 1,
+            }}
+          >
+            <input
+              type="text"
+              className="crystal-input"
+              value={newCollection.name}
+              onChange={(e) =>
+                setNewCollection({
+                  ...newCollection,
+                  name: e.target.value,
+                })
+              }
+              aria-label="Collection Name"
+              placeholder="Collection Name"
+              style={{ flex: "1 1 200px", minWidth: 0 }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && newCollection.name.trim()) {
+                  handleAddCollection();
+                } else if (e.key === "Escape") {
+                  setNewCollection(null);
+                }
+              }}
+              autoFocus
+            />
+            <Box sx={{ display: "flex", gap: 1 }}>
+              <Button
+                className="crystal-button"
+                aria-label="Add Collection"
+                onClick={handleAddCollection}
+                disabled={adding || !newCollection.name.trim()}
+                sx={{
+                  background:
+                    "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
+                  color: "var(--theme-background)",
+                  "&:hover": {
+                    background:
+                      "linear-gradient(135deg, var(--theme-secondary), var(--theme-primary))",
+                    boxShadow: "0 0 15px var(--theme-glow-primary)",
+                  },
+                }}
+              >
+                Add
+              </Button>
+              <Button
+                className="crystal-button"
+                aria-label="Cancel Collection"
+                onClick={() => setNewCollection(null)}
+                sx={{
+                  background:
+                    "linear-gradient(135deg, var(--theme-danger), var(--theme-warning))",
+                  color: "var(--theme-background)",
+                  "&:hover": {
+                    background:
+                      "linear-gradient(135deg, var(--theme-warning), var(--theme-danger))",
+                    boxShadow: "0 0 15px var(--theme-glow-primary)",
+                  },
+                }}
+              >
+                Cancel
+              </Button>
+            </Box>
+          </Box>
+        )}
         <Box
           className="scrollable-container"
           sx={{
@@ -847,80 +921,6 @@ export default function Addresses() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {newCollection && (
-                <TableRow>
-                  <TableCell>
-                    <input
-                      type="text"
-                      className="crystal-input"
-                      value={newCollection.name}
-                      onChange={(e) =>
-                        setNewCollection({
-                          ...newCollection,
-                          name: e.target.value,
-                        })
-                      }
-                      aria-label="Collection Name"
-                      placeholder="Collection Name"
-                      style={{ width: "100%" }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && newCollection.name.trim()) {
-                          handleAddCollection();
-                        } else if (e.key === "Escape") {
-                          setNewCollection(null);
-                        }
-                      }}
-                      autoFocus
-                    />
-                  </TableCell>
-                  <TableCell colSpan={3}></TableCell>
-                  <TableCell>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        justifyContent: "center",
-                        gap: 1,
-                      }}
-                    >
-                      <Button
-                        className="crystal-button"
-                        aria-label="Add Collection"
-                        onClick={handleAddCollection}
-                        disabled={adding || !newCollection.name.trim()}
-                        sx={{
-                          background:
-                            "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
-                          color: "var(--theme-background)",
-                          "&:hover": {
-                            background:
-                              "linear-gradient(135deg, var(--theme-secondary), var(--theme-primary))",
-                            boxShadow: "0 0 15px var(--theme-glow-primary)",
-                          },
-                        }}
-                      >
-                        Add
-                      </Button>
-                      <Button
-                        className="crystal-button"
-                        aria-label="Cancel Collection"
-                        onClick={() => setNewCollection(null)}
-                        sx={{
-                          background:
-                            "linear-gradient(135deg, var(--theme-danger), var(--theme-warning))",
-                          color: "var(--theme-background)",
-                          "&:hover": {
-                            background:
-                              "linear-gradient(135deg, var(--theme-warning), var(--theme-danger))",
-                            boxShadow: "0 0 15px var(--theme-glow-primary)",
-                          },
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              )}
               {getSortedCollections().map(([name, collection]) => (
                 <CollectionRow
                   key={name}
@@ -940,6 +940,22 @@ export default function Addresses() {
                   apiEndpoint={explorerUrl}
                 />
               ))}
+              {/* Rendered only after the first state arrives (see the loading gate) */}
+              {Object.keys(collections).length === 0 && !newCollection && (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ py: 3 }}>
+                    <Box
+                      sx={{
+                        color: "var(--theme-accent)",
+                        maxWidth: "calc(100vw - 100px)",
+                      }}
+                    >
+                      No collections yet. Click + Collection to add one, or use
+                      Import to load a saved list.
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </Box>
@@ -1028,13 +1044,14 @@ export default function Addresses() {
             Import Collections
           </DialogTitle>
           <DialogContent>
-            <DialogContentText sx={{ color: "var(--theme-text)" }}>
-              {importDialog.error ? (
-                <Alert severity="error">{importDialog.error}</Alert>
-              ) : (
-                "This will overwrite all existing collections. Are you sure you want to continue?"
-              )}
-            </DialogContentText>
+            {importDialog.error ? (
+              <Alert severity="error">{importDialog.error}</Alert>
+            ) : (
+              <DialogContentText sx={{ color: "var(--theme-text)" }}>
+                This will overwrite all existing collections. Are you sure you
+                want to continue?
+              </DialogContentText>
+            )}
           </DialogContent>
           <DialogActions>
             <Button

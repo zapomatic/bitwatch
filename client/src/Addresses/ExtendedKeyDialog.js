@@ -15,6 +15,7 @@ import {
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
+import { countFields, parseCounts } from "./countFields";
 
 const DERIVATION_PATH_OPTIONS = [
   {
@@ -38,9 +39,7 @@ const initialForm = (extendedKey) =>
         name: extendedKey.name,
         key: extendedKey.key,
         derivationPath: extendedKey.derivationPath,
-        gapLimit: extendedKey.gapLimit,
-        initialAddresses: extendedKey.initialAddresses,
-        skip: extendedKey.skip,
+        ...countFields(extendedKey),
         monitor: extendedKey.monitor || {
           ...DEFAULT_EXTENDED_KEY_FORM.monitor,
         },
@@ -50,9 +49,7 @@ const initialForm = (extendedKey) =>
         name: "",
         key: "",
         derivationPath: "",
-        gapLimit: DEFAULT_EXTENDED_KEY_FORM.gapLimit,
-        initialAddresses: DEFAULT_EXTENDED_KEY_FORM.initialAddresses,
-        skip: DEFAULT_EXTENDED_KEY_FORM.skip,
+        ...countFields(),
         monitor: { ...DEFAULT_EXTENDED_KEY_FORM.monitor },
         notify: { chatId: "" },
       };
@@ -68,10 +65,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     setFormData((prev) => {
       const newData = {
         ...prev,
-        [field]:
-          field === "name" || field === "key" || field === "derivationPath"
-            ? value
-            : Number(value),
+        [field]: value,
       };
 
       if (field === "key" && value && !prev.derivationPath) {
@@ -98,11 +92,17 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
       setError("Name, key, and derivation path are required");
       return;
     }
+    const { counts, error: countError } = parseCounts(values);
+    if (countError) {
+      setError(countError);
+      return;
+    }
+    const payload = { ...values, ...counts };
 
     setSaving(true);
     const result = await onSave(
       collectionName,
-      extendedKey ? { ...values, originalName: extendedKey.name } : values
+      extendedKey ? { ...payload, originalName: extendedKey.name } : payload
     );
     setSaving(false);
     if (result?.error) {
@@ -120,7 +120,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
           {error && <Alert severity="error">{error}</Alert>}
-          <Grid container spacing={2} sx={{ width: "100%" }}>
+          <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
                 label="Name"
@@ -150,9 +150,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
               />
             </Grid>
           </Grid>
-          <Grid
-            container
-            spacing={2}
+          <Box
             sx={{
               display: "grid",
               gridTemplateColumns: {
@@ -160,10 +158,9 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                 md: "repeat(2, 1fr)",
               },
               gap: 2,
-              mt: 2,
             }}
           >
-            <Grid item>
+            <Box>
               <Autocomplete
                 options={DERIVATION_PATH_OPTIONS}
                 value={formData.derivationPath}
@@ -222,8 +219,8 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   />
                 )}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Gap Limit"
                 name="gapLimit"
@@ -238,8 +235,8 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   "aria-label": "Gap limit",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Initial Addresses"
                 name="initialAddresses"
@@ -256,8 +253,8 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   "aria-label": "Initial addresses",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Skip"
                 name="skip"
@@ -272,8 +269,8 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   "aria-label": "Skip addresses",
                 }}
               />
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
           <MonitorSettings
             value={formData.monitor || {}}
             onChange={(newMonitor) =>

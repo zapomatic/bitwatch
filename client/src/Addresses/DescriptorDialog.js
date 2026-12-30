@@ -13,20 +13,20 @@ import {
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_DESCRIPTOR_FORM } from "../config";
+import { countFields, parseCounts } from "./countFields";
 
 const initialForm = (descriptor) =>
   descriptor
     ? {
         name: descriptor.name,
         descriptor: descriptor.descriptor,
-        gapLimit: descriptor.gapLimit,
-        initialAddresses: descriptor.initialAddresses,
-        skip: descriptor.skip,
+        ...countFields(descriptor),
         monitor: descriptor.monitor || { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: descriptor.notify || { chatId: "" },
       }
     : {
         ...DEFAULT_DESCRIPTOR_FORM,
+        ...countFields(),
         monitor: { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: { chatId: "" },
       };
@@ -39,11 +39,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   const [saving, setSaving] = useState(false);
 
   const handleChange = (field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]:
-        field === "name" || field === "descriptor" ? value : Number(value),
-    }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
     setError("");
   };
 
@@ -59,9 +55,14 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
       setError("Name and descriptor are required");
       return;
     }
+    const { counts, error: countError } = parseCounts(values);
+    if (countError) {
+      setError(countError);
+      return;
+    }
     const payload = descriptor
-      ? { ...values, originalName: descriptor.name }
-      : values;
+      ? { ...values, ...counts, originalName: descriptor.name }
+      : { ...values, ...counts };
     setSaving(true);
     const result = await onSave(collectionName, payload);
     setSaving(false);
@@ -80,7 +81,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
           {error && <Alert severity="error">{error}</Alert>}
-          <Grid container spacing={2} sx={{ width: "100%" }}>
+          <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
                 label="Name"
@@ -110,9 +111,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
               />
             </Grid>
           </Grid>
-          <Grid
-            container
-            spacing={2}
+          <Box
             sx={{
               display: "grid",
               gridTemplateColumns: {
@@ -120,10 +119,9 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                 md: "repeat(2, 1fr)",
               },
               gap: 2,
-              mt: 2,
             }}
           >
-            <Grid item>
+            <Box>
               <TextField
                 label="Gap Limit"
                 name="gapLimit"
@@ -138,8 +136,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Gap limit",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Initial Addresses"
                 name="initialAddresses"
@@ -156,8 +154,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Initial addresses",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Skip"
                 name="skip"
@@ -172,8 +170,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Skip addresses",
                 }}
               />
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
           <MonitorSettings
             value={formData.monitor || {}}
             onChange={(newMonitor) =>

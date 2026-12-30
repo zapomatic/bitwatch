@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Typography,
-  Grid,
   FormControl,
   InputLabel,
   Select,
@@ -77,12 +76,12 @@ const MonitorSettings = ({
 
   return (
     <>
-      <Typography component="h3" variant="subtitle1" sx={{ mt: 2 }}>
-        {title}
-      </Typography>
-      <Grid
-        container
-        spacing={2}
+      {title && (
+        <Typography component="h3" variant="subtitle1" sx={{ mt: 2, mb: 1.5 }}>
+          {title}
+        </Typography>
+      )}
+      <Box
         sx={{
           display: "grid",
           gridTemplateColumns: {
@@ -92,27 +91,27 @@ const MonitorSettings = ({
           gap: 2,
         }}
       >
-        <Grid item>
+        <Box>
           {renderMonitorSelect("Chain In", value.chain_in, (e) =>
             handleMonitorChange("chain_in", e.target.value)
           )}
-        </Grid>
-        <Grid item>
+        </Box>
+        <Box>
           {renderMonitorSelect("Chain Out", value.chain_out, (e) =>
             handleMonitorChange("chain_out", e.target.value)
           )}
-        </Grid>
-        <Grid item>
+        </Box>
+        <Box>
           {renderMonitorSelect("Mempool In", value.mempool_in, (e) =>
             handleMonitorChange("mempool_in", e.target.value)
           )}
-        </Grid>
-        <Grid item>
+        </Box>
+        <Box>
           {renderMonitorSelect("Mempool Out", value.mempool_out, (e) =>
             handleMonitorChange("mempool_out", e.target.value)
           )}
-        </Grid>
-      </Grid>
+        </Box>
+      </Box>
     </>
   );
 };

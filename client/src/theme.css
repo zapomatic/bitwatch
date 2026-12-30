@@ -100,6 +100,12 @@ body {
   transition: all 0.2s;
 }
 
+.header-nav-icon[aria-current="page"] {
+  color: var(--theme-secondary);
+  background-color: rgba(77, 244, 255, 0.14);
+  box-shadow: 0 0 8px var(--theme-glow-secondary);
+}
+
 .header-nav-icon:hover {
   color: var(--theme-secondary);
   text-shadow: 0 0 8px var(--theme-glow-secondary);
@@ -436,11 +442,6 @@ body {
 .crystal-heading {
   color: var(--theme-secondary);
   text-shadow: 0 0 5px var(--theme-glow-secondary);
-  margin-bottom: 1rem;
-}
-
-.crystal-text {
-  color: var(--theme-accent);
   margin-bottom: 1rem;
 }
 

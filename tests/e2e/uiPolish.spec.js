@@ -1,0 +1,154 @@
+import { expect, test } from "@playwright/test";
+
+const amounts = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+
+const populated = {
+  Savings: {
+    addresses: [
+      {
+        address: "savings0",
+        name: "Savings 0",
+        actual: amounts,
+        expect: amounts,
+        monitor: {
+          chain_in: "auto-accept",
+          chain_out: "alert",
+          mempool_in: "auto-accept",
+          mempool_out: "alert",
+        },
+      },
+    ],
+  },
+};
+
+const empty = {
+  Empty: { addresses: [], extendedKeys: [], descriptors: [] },
+};
+
+let socket;
+
+const openApp = async (page, { collections = {}, apiState = "GOOD", holdState = false } = {}) => {
+  await page.routeWebSocket("**/ws", (ws) => {
+    socket = ws;
+    ws.onMessage((message) => {
+      const { event, id } = JSON.parse(message);
+      if (event === "client") {
+        const data = { websocketState: "CONNECTED", apiState };
+        ws.send(JSON.stringify({ ack: id, data }));
+      }
+      if (event === "requestState" && !holdState) {
+        ws.send(JSON.stringify({ event: "updateState", data: { collections } }));
+      }
+    });
+  });
+  await page.goto("/");
+};
+
+test("empty Watch List shows guidance only after the first state arrives", async ({
+  page,
+}) => {
+  await openApp(page, { holdState: true });
+  await expect(page.getByRole("status", { name: "Bitwatch Socket status: CONNECTED" })).toBeVisible();
+  await expect(page.getByText("No collections yet")).toHaveCount(0);
+
+  socket.send(JSON.stringify({ event: "updateState", data: { collections: {} } }));
+  await expect(page.getByText("No collections yet")).toBeVisible();
+});
+
+test("empty collection offers quick add actions when expanded", async ({ page }) => {
+  await openApp(page, { collections: empty });
+  await expect(page.getByTestId("Empty-name")).toBeVisible();
+  await page.getByRole("button", { name: "Expand Empty collection" }).click();
+
+  await expect(page.getByText("This collection has no addresses yet.")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const suffix of ["add-address", "add-extended-key", "add-descriptor"]) {
+    await expect(page.getByTestId(`Empty-empty-${suffix}`)).toBeInViewport({
+      ratio: 1,
+    });
+  }
+
+  await page.getByTestId("Empty-empty-add-address").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("balance values have no bottom margin", async ({ page }) => {
+  await openApp(page, { collections: populated });
+  await expect(page.getByTestId("Savings-name")).toBeVisible();
+  const margins = await page
+    .locator("span.crystal-text")
+    .evaluateAll((els) => els.map((el) => window.getComputedStyle(el).marginBottom));
+  expect(margins.length).toBeGreaterThan(0);
+  for (const margin of margins) expect(margin).toBe("0px");
+});
+
+test("API status matches the socket indicators", async ({ page }) => {
+  await openApp(page, { collections: populated });
+  const api = page.getByRole("status", { name: "API Status: GOOD, Queue (0)" });
+  await expect(api).toHaveText("API: GOOD");
+
+  const fontSize = (testId) =>
+    page.getByTestId(testId).evaluate((el) => window.getComputedStyle(el).fontSize);
+  expect(await fontSize("api-status")).toBe(await fontSize("bitwatch-socket-status"));
+});
+
+test("BACKOFF pulse computes a box-shadow", async ({ page }) => {
+  await openApp(page, { collections: populated, apiState: "BACKOFF" });
+  const api = page.getByRole("status", { name: "API Status: BACKOFF, Queue (0)" });
+  await expect(api).toBeVisible();
+  const dot = api.locator('[aria-hidden="true"]');
+  await expect(dot).toHaveCSS("animation-name", "pulse");
+  const shadow = await dot.evaluate((el) => window.getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe("none");
+});
+
+test("notify dialog fits a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openApp(page, { collections: populated });
+  await page.getByTestId("Savings-notify-button").click();
+  const dialog = page.getByTestId("Savings-notify-dialog");
+  await expect(dialog).toBeVisible();
+  const overflow = await dialog
+    .locator(".MuiDialogContent-root")
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("unknown paths show a page not found panel that returns to the Watch List", async ({
+  page,
+}) => {
+  await openApp(page, { collections: populated });
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to Watch List" }).click();
+  await expect(page.getByTestId("Savings-name")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("known pages still resolve with different letter case", async ({ page }) => {
+  await openApp(page, { collections: populated });
+  await page.goto("/Integrations");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);
+  await expect(page.getByTestId("integrations-button")).toHaveAttribute("aria-current", "page");
+});
+
+test("the active header nav icon is highlighted", async ({ page }) => {
+  await openApp(page, { collections: populated });
+  await expect(page.getByTestId("watch-list-button")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("watch-list-button")).toHaveCSS(
+    "background-color",
+    "rgba(77, 244, 255, 0.14)"
+  );
+  await expect(page.getByTestId("integrations-button")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)"
+  );
+});
+
+test("the page declares one dark theme color", async ({ page }) => {
+  await openApp(page, { collections: populated });
+  const colors = await page
+    .locator('meta[name="theme-color"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute("content")));
+  expect(colors).toEqual(["#2a1b50"]);
+});
