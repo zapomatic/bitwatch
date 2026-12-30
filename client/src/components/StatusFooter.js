@@ -129,8 +129,9 @@ export default function StatusFooter({ onVersion }) {
         py: 1,
         px: 2,
         display: "flex",
-        flexWrap: { xs: "wrap", md: "nowrap" },
-        gap: { xs: 0.5, md: 0 },
+        flexWrap: { xs: "wrap", lg: "nowrap" },
+        columnGap: 2,
+        rowGap: 0.5,
         justifyContent: "space-between",
         alignItems: "center",
       }}
@@ -138,10 +139,10 @@ export default function StatusFooter({ onVersion }) {
       <Box
         sx={{
           display: "flex",
-          flexWrap: { xs: "wrap", md: "nowrap" },
+          flexWrap: { xs: "wrap", lg: "nowrap" },
           alignItems: "center",
           gap: { xs: 1, sm: 2, md: 1, lg: 2 },
-          width: { xs: "100%", md: "auto" },
+          width: { xs: "100%", lg: "auto" },
         }}
       >
         <StatusIndicator label="Bitwatch Socket" state={serverState} />
@@ -163,7 +164,8 @@ export default function StatusFooter({ onVersion }) {
         Made with ❤️ and 🤖 by{" "}
         <Link
           color="inherit"
-          target="zap"
+          target="_blank"
+          rel="noopener noreferrer"
           href="https://zapomatic.github.io/"
         >
           Zap-O-Matic

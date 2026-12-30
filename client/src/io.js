@@ -16,8 +16,13 @@ socketIO.on("disconnect", (socket) => {
 });
 window.socketIO = socketIO;
 
-window.addEventListener("beforeunload", function () {
+// Not beforeunload: the navigation may be aborted, or the page restored from the
+// back/forward cache
+window.addEventListener("pagehide", function () {
   socketIO.disconnect();
+});
+window.addEventListener("pageshow", function (event) {
+  if (event.persisted) socketIO.connect();
 });
 
 export default socketIO;

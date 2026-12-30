@@ -20,6 +20,12 @@ const TYPES = {
   ".xml": "application/xml",
 };
 
+// Bitwatch has no login, so a page framed by another site could be clickjacked
+const NO_FRAMING = {
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "frame-ancestors 'none'",
+};
+
 const HOST_REFUSED = `Bitwatch does not accept this domain name.
 
 If it is your own domain, add it to the ALLOWED_HOSTS environment variable and restart Bitwatch, for example:
@@ -55,7 +61,7 @@ export default (root) => async (req, res) => {
   const { host } = req.headers;
   if (host !== undefined && !isAllowedHost(host)) {
     return res
-      .writeHead(403, { "Content-Type": TYPES[".txt"] })
+      .writeHead(403, { ...NO_FRAMING, "Content-Type": TYPES[".txt"] })
       .end(HOST_REFUSED);
   }
   let url;
@@ -79,6 +85,7 @@ export default (root) => async (req, res) => {
     ETag: etag,
     "Last-Modified": mtime.toUTCString(),
     "Cache-Control": "public, max-age=0",
+    ...NO_FRAMING,
   };
   if (isCached(req.headers["if-none-match"], etag)) {
     return res.writeHead(304, headers).end();

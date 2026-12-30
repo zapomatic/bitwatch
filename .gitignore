@@ -7,3 +7,4 @@ client/build
 test-results
 playwright-report
 server/data/db.json.tmp
+.claude/settings.local.json

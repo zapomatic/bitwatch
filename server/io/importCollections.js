@@ -36,7 +36,7 @@ const normalizeCollections = (collections) => {
 export default async ({ data, io }) => {
   logger.info("Importing collections");
 
-  if (!data.collections || typeof data.collections !== "object") {
+  if (!isObject(data.collections)) {
     logger.error("Invalid collections data");
     return { error: "Invalid collections data" };
   }

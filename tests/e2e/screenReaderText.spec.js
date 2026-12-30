@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const helpText = {
   api: "Most users should use https://mempool.space (default) or http://10.21.21.26:3006 (umbrel)",
-  mempoolUI: "Where address links open. Leave blank to use the API Endpoint (on Umbrel, this hostname on port 3006).",
+  mempoolUI: "Where Watch List address links open. Leave blank to use the API Endpoint (on Umbrel, this hostname on port 3006).",
   apiParallelLimit: "If you are using your own local mempool instance, you can increase this number to speed up address monitoring. If you are only watching a few addresses, you can also increase this when using public mempool.space API, but with a lot of addresses, you will hit rate limits and it will slow things down more.",
   apiDelay: "Delay between API requests to avoid rate limiting. Balances will be checked in a batch using the parallel limit and have this delay between queries. We will additionally backoff and retry if we get limited.",
   debugLogging: "Show detailed logs in the server console. These include your addresses and balances, so check them before sharing.",

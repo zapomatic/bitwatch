@@ -158,12 +158,12 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
                     onClick={() => clearField("token", tokenRef)}
                     aria-label="Clear Bot Token"
                     disabled={!token && !showSavedToken}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>
@@ -212,12 +212,12 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
                     onClick={() => clearField("chatId", chatIdRef)}
                     aria-label="Clear Chat ID"
                     disabled={!config.telegram?.chatId}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>
@@ -293,6 +293,7 @@ function Integrations() {
                   />
                 }
                 label="Show link previews (unfurl address links in Telegram)"
+                disabled={linkTarget === "none"}
               />
             </div>
           </div>

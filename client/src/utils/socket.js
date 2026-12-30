@@ -19,6 +19,7 @@ export const createSocket = (url) => {
   const acks = new Map();
   const outbox = [];
   let ws;
+  let drop;
   let retryTimer;
   let staleTimer;
   let closed = false;
@@ -55,13 +56,15 @@ export const createSocket = (url) => {
       settle(lost);
       if (opened) fire("disconnect");
     };
+    // Waiting for the close handshake would delay recovery on a dead link, and
+    // its late close must not disturb a later connection.
+    drop = () => {
+      socket.close();
+      finish();
+    };
     const touch = () => {
       clearTimeout(staleTimer);
-      staleTimer = setTimeout(() => {
-        socket.close();
-        // Waiting for the close handshake would delay recovery on a dead link.
-        finish();
-      }, STALE_MS);
+      staleTimer = setTimeout(drop, STALE_MS);
     };
 
     socket.onopen = () => {
@@ -110,6 +113,13 @@ export const createSocket = (url) => {
     on: (event, fn) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),
     off: (event, fn) => listeners.set(event, (listeners.get(event) ?? []).filter((listener) => listener !== fn)),
     removeAllListeners: (event) => listeners.delete(event),
+    // Reopens after disconnect(). Calls the connect function above, not itself.
+    connect() {
+      if (!closed) return;
+      closed = false;
+      delay = INITIAL_DELAY_MS;
+      connect();
+    },
     disconnect() {
       closed = true;
       clearTimeout(retryTimer);
@@ -119,7 +129,7 @@ export const createSocket = (url) => {
       const pending = [...acks.values(), ...outbox.map((entry) => entry.callback)];
       outbox.length = 0;
       acks.clear();
-      ws?.close();
+      drop();
       settle(pending.filter(Boolean));
     },
   };
