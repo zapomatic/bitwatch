@@ -103,6 +103,19 @@ test("saveConfig accepts only http and https API endpoints", async (t) => {
   }
 });
 
+const monitorAll = (value) => ({
+  chain_in: value,
+  chain_out: value,
+  mempool_in: value,
+  mempool_out: value,
+});
+
+const walletDb = () => ({
+  collections: {
+    wallet: { addresses: [{ address: "a", monitor: monitorAll("alert") }] },
+  },
+});
+
 const saveWithBroadcasts = async (t, { saveDb = true, data = {} } = {}) => {
   t.mock.method(memory, "saveDb", () => saveDb);
   t.mock.method(mempool, "reconnect", () => {});
@@ -116,8 +129,8 @@ const saveWithBroadcasts = async (t, { saveDb = true, data = {} } = {}) => {
 };
 
 test("saving config broadcasts the endpoint and monitor settings to other windows", async (t) => {
-  const monitor = { enabled: true, interval: 60 };
-  memory.db = { collections: { wallet: { addresses: [{ address: "a", monitor: { enabled: false } }] } } };
+  const monitor = monitorAll("auto-accept");
+  memory.db = walletDb();
 
   const { result, emitted } = await saveWithBroadcasts(t, {
     data: { mempoolUI: "https://explorer.example", monitor },
@@ -134,13 +147,12 @@ test("saving config broadcasts the endpoint and monitor settings to other window
       },
     ],
   ]);
-  assert.equal("collections" in emitted[0][1], false);
-  assert.deepEqual(memory.db.collections.wallet.addresses[0].monitor, { enabled: false });
+  assert.deepEqual(memory.db.collections, walletDb().collections);
 });
 
 test("saving config with updateAllAddresses also broadcasts the updated collections", async (t) => {
-  const monitor = { enabled: true, interval: 60 };
-  memory.db = { collections: { wallet: { addresses: [{ address: "a", monitor: { enabled: false } }] } } };
+  const monitor = monitorAll("auto-accept");
+  memory.db = walletDb();
 
   const { result, emitted } = await saveWithBroadcasts(t, {
     data: { mempoolUI: "https://explorer.example", monitor, updateAllAddresses: true },
@@ -166,7 +178,7 @@ test("saving config with a cleared Mempool UI broadcasts an empty string", async
   memory.db = { collections: {} };
 
   const { result, emitted } = await saveWithBroadcasts(t, {
-    data: { mempoolUI: "", monitor: { enabled: true } },
+    data: { mempoolUI: "", monitor: monitorAll("alert") },
   });
 
   assert.deepEqual(result, { success: true });
@@ -179,7 +191,7 @@ test("a failed or rejected config save broadcasts nothing", async (t) => {
 
   const failed = await saveWithBroadcasts(t, {
     saveDb: false,
-    data: { mempoolUI: "https://explorer.example", monitor: { enabled: true } },
+    data: { mempoolUI: "https://explorer.example", monitor: monitorAll("alert") },
   });
   assert.deepEqual(failed.result, { error: "Failed to save config" });
   assert.deepEqual(failed.emitted, []);
