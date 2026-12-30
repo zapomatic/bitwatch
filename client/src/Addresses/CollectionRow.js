@@ -170,6 +170,10 @@ const CollectionRow = ({
   };
 
   const totals = calculateCollectionTotals(collection);
+  const isEmpty =
+    !(collection.addresses?.length > 0) &&
+    !(collection.extendedKeys?.length > 0) &&
+    !(collection.descriptors?.length > 0);
 
   return (
     <>
@@ -400,6 +404,42 @@ const CollectionRow = ({
                   </Table>
                 </Box>
               )}
+
+              {isEmpty && (
+                <Box sx={{ py: 2 }}>
+                  <Typography sx={{ mb: 2, color: "text.secondary" }}>
+                    This collection has no addresses yet.
+                  </Typography>
+                  <Box
+                    sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}
+                  >
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddClick}
+                      data-testid={`${collection.name}-empty-add-address`}
+                    >
+                      Add Address
+                    </Button>
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddExtendedKey}
+                      data-testid={`${collection.name}-empty-add-extended-key`}
+                    >
+                      Add Extended Key
+                    </Button>
+                    <Button
+                      className="crystal-button"
+                      size="small"
+                      onClick={handleAddDescriptor}
+                      data-testid={`${collection.name}-empty-add-descriptor`}
+                    >
+                      Add Descriptor
+                    </Button>
+                  </Box>
+                </Box>
+              )}
             </Box>
           </Collapse>
         </TableCell>
@@ -441,11 +481,13 @@ const CollectionRow = ({
       <Dialog
         open={notifyDialogOpen}
         onClose={() => setNotifyDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
         data-testid={`${collection.name}-notify-dialog`}
       >
         <DialogTitle>Collection Notification Chat ID</DialogTitle>
         <DialogContent>
-          <Box sx={{ pt: 2, minWidth: 320 }}>
+          <Box sx={{ pt: 2 }}>
             <TextField
               autoFocus
               label="Notification Chat ID (optional)"

@@ -252,6 +252,7 @@ const DerivedSetRow = ({
               onClick={handleDeleteClick}
               size="small"
               icon={<DeleteIcon fontSize="small" />}
+              variant="danger"
               data-testid={`${id}-delete-button`}
               aria-label={`Delete ${noun}`}
               title={`Delete ${noun}`}
