@@ -62,6 +62,7 @@ const initialForm = (extendedKey) =>
 const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   const [formData, setFormData] = useState(() => initialForm(extendedKey));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (field, value) => {
     setFormData((prev) => {
@@ -84,16 +85,19 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   };
 
   const handleSubmit = async () => {
+    if (saving) return;
     // Ensure all required fields are present
     if (!formData.name || !formData.key || !formData.derivationPath) {
       setError("Name, key, and derivation path are required");
       return;
     }
 
+    setSaving(true);
     const result = await onSave(
       collectionName,
       extendedKey ? { ...formData, originalName: extendedKey.name } : formData
     );
+    setSaving(false);
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -299,6 +303,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
         <Button
           onClick={handleSubmit}
           variant="contained"
+          disabled={saving}
           data-testid="extended-key-submit-button"
           aria-label={extendedKey ? "Save extended key" : "Add extended key"}
         >

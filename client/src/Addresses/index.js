@@ -85,6 +85,12 @@ export default function Addresses() {
     address: null,
   });
 
+  // Which mutations are waiting for the server, so a repeat click or Enter
+  // cannot send them again
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
+
   const handleSort = (field) => {
     setSortConfig((prevConfig) => ({
       field,
@@ -177,7 +183,7 @@ export default function Addresses() {
   }, []);
 
   const handleAddCollection = () => {
-    if (!newCollection?.name?.trim()) return;
+    if (adding || !newCollection?.name?.trim()) return;
     const collectionName = newCollection.name.trim();
     if (collections[collectionName]) {
       setNotification({
@@ -187,6 +193,7 @@ export default function Addresses() {
       });
       return;
     }
+    setAdding(true);
     socketIO.emit(
       "addCollection",
       {
@@ -196,6 +203,7 @@ export default function Addresses() {
         addresses: [],
       },
       (response) => {
+        setAdding(false);
         if (response.error) {
           setNotification({
             open: true,
@@ -269,12 +277,16 @@ export default function Addresses() {
   );
 
   const confirmDelete = useCallback(() => {
+    // The button stays clickable while the dialog fades out
+    if (deleting || !deleteDialog.open) return;
+    setDeleting(true);
     const { address, collectionName, extendedKeyName, descriptorName } =
       deleteDialog;
     socketIO.emit(
       "delete",
       { address, collectionName, extendedKeyName, descriptorName },
       (response) => {
+        setDeleting(false);
         if (response.error) {
           setNotification({
             open: true,
@@ -302,7 +314,7 @@ export default function Addresses() {
         });
       }
     );
-  }, [deleteDialog]);
+  }, [deleteDialog, deleting]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
     // Copy before emitting: the server pushes the renamed collection ahead of
@@ -494,9 +506,11 @@ export default function Addresses() {
   };
 
   const confirmImport = () => {
-    if (!importDialog.file) return;
+    if (importing || !importDialog.file) return;
+    setImporting(true);
 
     socketIO.emit("importCollections", importDialog.file, (response) => {
+      setImporting(false);
       if (response.error) {
         setNotification({
           open: true,
@@ -882,7 +896,7 @@ export default function Addresses() {
                         className="crystal-button"
                         aria-label="Add Collection"
                         onClick={handleAddCollection}
-                        disabled={!newCollection.name.trim()}
+                        disabled={adding || !newCollection.name.trim()}
                         sx={{
                           background:
                             "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
@@ -988,6 +1002,7 @@ export default function Addresses() {
             </Button>
             <Button
               onClick={confirmDelete}
+              disabled={deleting}
               className="crystal-button"
               data-testid="delete-confirmation-confirm"
               sx={{
@@ -1043,6 +1058,7 @@ export default function Addresses() {
             {!importDialog.error && (
               <Button
                 onClick={confirmImport}
+                disabled={importing}
                 className="crystal-button"
                 sx={{
                   background:

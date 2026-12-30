@@ -36,6 +36,7 @@ const initialForm = (descriptor) =>
 const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   const [formData, setFormData] = useState(() => initialForm(descriptor));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({
@@ -47,10 +48,13 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   };
 
   const handleSubmit = async () => {
+    if (saving) return;
     const payload = descriptor
       ? { ...formData, originalName: descriptor.name }
       : formData;
+    setSaving(true);
     const result = await onSave(collectionName, payload);
+    setSaving(false);
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -196,6 +200,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
         <Button
           onClick={handleSubmit}
           variant="contained"
+          disabled={saving}
           data-testid="descriptor-submit-button"
           aria-label={descriptor ? "Save descriptor" : "Add descriptor"}
         >
