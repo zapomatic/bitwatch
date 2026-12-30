@@ -1,7 +1,11 @@
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 import logger from "./logger.js";
-import { getKeyNetwork, getAddressType } from "./extendedKeyUtils.js";
+import {
+  getKeyNetwork,
+  getAddressType,
+  singleKeyError,
+} from "./extendedKeyUtils.js";
 import { scriptAddress } from "./scriptAddress.js";
 
 const bip32 = BIP32Factory(ecc);
@@ -74,9 +78,11 @@ const deriveBaseNode = (node, pathParts) => {
   return baseNode;
 };
 
-// Shown to the user when an extended key and path yield no addresses.
-export const DERIVE_ERROR =
+const DERIVE_ERROR =
   "Couldn't derive addresses from this key and path. For an account-level key, use m/0 or its full path ending in /0, such as m/84'/0'/0'/0.";
+
+// Shown to the user when an extended key and path yield no addresses.
+export const deriveError = (key) => singleKeyError(key) ?? DERIVE_ERROR;
 
 export const deriveExtendedKeyAddresses = ({
   key,
@@ -90,6 +96,12 @@ export const deriveExtendedKeyAddresses = ({
   logger.scan(
     `Deriving ${count} addresses starting from index ${startIndex} with skip ${skip}, using path: ${derivationPath}`
   );
+
+  const unsupported = singleKeyError(key);
+  if (unsupported) {
+    logger.error(unsupported);
+    return null;
+  }
 
   // Get network for the key
   const network = getKeyNetwork(key);

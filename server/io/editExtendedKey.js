@@ -2,7 +2,7 @@ import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import {
   deriveExtendedKeyAddresses,
-  DERIVE_ERROR,
+  deriveError,
 } from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
@@ -75,7 +75,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
     });
     if (!derived) {
       logger.error("Failed to derive addresses");
-      return { error: DERIVE_ERROR };
+      return { error: deriveError(data.key) };
     }
   }
 

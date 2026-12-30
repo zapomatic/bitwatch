@@ -37,10 +37,6 @@ const networks = {
     ...bitcoin.networks.bitcoin,
     bip32: { public: 0x02aa7ed3, private: 0x02aa7a99 },
   },
-  vpub: {
-    ...bitcoin.networks.bitcoin,
-    bip32: { public: 0x045f1cf6, private: 0x045f18bc },
-  },
 };
 
 // --- YOUR EXISTING EXTENDED KEY GENERATION -------------------------------
@@ -60,20 +56,8 @@ function generateTestKeys() {
       "1112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30",
       "hex"
     ),
-    Ypub: Buffer.from(
-      "7778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293949596",
-      "hex"
-    ),
     zpub: Buffer.from(
       "22232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f4041",
-      "hex"
-    ),
-    Zpub: Buffer.from(
-      "88898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7",
-      "hex"
-    ),
-    vpub: Buffer.from(
-      "333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f5051",
       "hex"
     ),
     desc_xpub: Buffer.from(
@@ -100,27 +84,19 @@ function generateTestKeys() {
       "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899",
       "hex"
     ),
-    desc_vpub: Buffer.from(
-      "bbccddeeff00112233445566778899aabbccddeeff00112233445566778899aa",
-      "hex"
-    ),
   };
 
   // roots
   const roots = {
     xpub: bip32.fromSeed(seeds.xpub, networks.xpub),
     ypub: bip32.fromSeed(seeds.ypub, networks.ypub),
-    Ypub: bip32.fromSeed(seeds.Ypub, networks.Ypub),
     zpub: bip32.fromSeed(seeds.zpub, networks.zpub),
-    Zpub: bip32.fromSeed(seeds.Zpub, networks.Zpub),
-    vpub: bip32.fromSeed(seeds.vpub, networks.vpub),
     desc_xpub: bip32.fromSeed(seeds.desc_xpub, networks.xpub),
     desc_xpub2: bip32.fromSeed(seeds.desc_xpub2, networks.xpub),
     desc_ypub: bip32.fromSeed(seeds.desc_ypub, networks.ypub),
     desc_Ypub: bip32.fromSeed(seeds.desc_Ypub, networks.Ypub),
     desc_zpub: bip32.fromSeed(seeds.desc_zpub, networks.zpub),
     desc_Zpub: bip32.fromSeed(seeds.desc_Zpub, networks.Zpub),
-    desc_vpub: bip32.fromSeed(seeds.desc_vpub, networks.vpub),
   };
 
   // derivation paths
@@ -139,11 +115,6 @@ function generateTestKeys() {
       receive: "m/84/0/0",
       change: "m/84/0/1",
       test: "m/84/0/2",
-    },
-    vpub: {
-      receive: "m/86/0/0",
-      change: "m/86/0/1",
-      test: "m/86/0/2",
     },
     Ypub: {
       receive: "m/49/0/0",
@@ -166,18 +137,8 @@ function generateTestKeys() {
     .derivePath(derivationPaths.ypub.receive)
     .neutered()
     .toBase58();
-  const Ypub1 = roots.Ypub.derivePath(derivationPaths.Ypub.receive)
-    .neutered()
-    .toBase58();
   const zpub1 = roots.zpub
     .derivePath(derivationPaths.zpub.receive)
-    .neutered()
-    .toBase58();
-  const Zpub1 = roots.Zpub.derivePath(derivationPaths.Zpub.receive)
-    .neutered()
-    .toBase58();
-  const vpub1 = roots.vpub
-    .derivePath(derivationPaths.vpub.receive)
     .neutered()
     .toBase58();
   const hardenedAccountXpub = roots.xpub
@@ -208,18 +169,11 @@ function generateTestKeys() {
     .derivePath(derivationPaths.Zpub.receive)
     .neutered()
     .toBase58();
-  const desc_v = roots.desc_vpub
-    .derivePath(derivationPaths.vpub.receive)
-    .neutered()
-    .toBase58();
 
   return {
     xpub1,
     ypub1,
-    Ypub1,
     zpub1,
-    Zpub1,
-    vpub1,
     hardenedAccountXpub,
     desc_xpub: desc_x,
     desc_xpub2: desc_x2,
@@ -227,7 +181,6 @@ function generateTestKeys() {
     desc_Ypub: desc_Y,
     desc_zpub: desc_z,
     desc_Zpub: desc_Z,
-    desc_vpub: desc_v,
     derivationPaths,
   };
 }
@@ -244,10 +197,8 @@ function generateTestDescriptors(keys) {
   const descs = {
     xpubSingle: `pkh(${M.desc_xpub}/0/*)`,
     ypubSingle: `sh(wpkh(${M.desc_ypub}/0/*))`,
-    YpubSingle: `sh(wsh(${M.desc_Ypub}/0/*))`,
     zpubSingle: `wpkh(${M.desc_zpub}/0/*)`,
-    ZpubSingle: `wsh(${M.desc_Zpub}/0/*)`,
-    vpubSingle: `tr(${M.desc_vpub}/0/*)`,
+    taprootSingle: `tr(${M.desc_xpub2}/0/*)`,
     multiSig: `wsh(multi(2,${M.desc_xpub}/0/*,${M.desc_xpub}/1/*))`,
     sortedMulti: `wsh(sortedmulti(2,${M.desc_xpub2}/0/*,${M.desc_xpub}/0/*))`,
     mixedKeys: `wsh(multi(2,${M.desc_ypub}/0/*,${M.desc_zpub}/0/*))`,
@@ -278,16 +229,10 @@ function generateTestData() {
     )
       continue;
 
-    const keyType = name.startsWith("Ypub")
-      ? "Ypub"
-      : name.startsWith("Zpub")
-      ? "Zpub"
-      : name.startsWith("ypub")
+    const keyType = name.startsWith("ypub")
       ? "ypub"
       : name.startsWith("zpub")
       ? "zpub"
-      : name.startsWith("vpub")
-      ? "vpub"
       : "xpub";
 
     const derivationPath = keys.derivationPaths[keyType].receive;

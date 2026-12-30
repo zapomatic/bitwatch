@@ -151,6 +151,7 @@ const DerivedSetRow = ({
   };
 
   const totals = calculateCollectionTotals(item);
+  const errorMessage = item.addresses?.find((a) => a.error)?.errorMessage;
 
   return (
     <>
@@ -210,6 +211,7 @@ const DerivedSetRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -222,6 +224,7 @@ const DerivedSetRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={errorMessage}
               pending={totals.hasPending}
             />
           </Box>
