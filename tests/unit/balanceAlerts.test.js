@@ -175,11 +175,11 @@ test("remembers an alert on a record replaced during the send", async () => {
   memory.commit(() => {
     memory.db.collections.Cold.addresses = [{ address, name: "Vault" }];
   });
-  const old = live();
+  const replacement = live();
   finish();
 
   assert.deepEqual(await checking, { success: true });
-  assert.equal(live(), old);
+  assert.equal(live(), replacement);
   assert.deepEqual(live().alerted, { chain_in: 1000 });
   assert.deepEqual(memory.loadDb().collections.Cold.addresses[0].alerted, {
     chain_in: 1000,
