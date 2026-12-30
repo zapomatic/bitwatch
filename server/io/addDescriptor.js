@@ -1,7 +1,6 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
-import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
@@ -59,7 +58,6 @@ export default async ({ data, io }) => {
   const desc = {
     name: data.name,
     descriptor: data.descriptor,
-    derivationPath: descriptorExtractPaths(data.descriptor),
     gapLimit: data.gapLimit || 2,
     skip: data.skip || 0,
     initialAddresses: data.initialAddresses || 5,

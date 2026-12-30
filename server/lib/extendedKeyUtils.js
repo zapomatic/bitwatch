@@ -47,33 +47,6 @@ const networks = {
   },
 };
 
-// Convert between extended public key formats
-export const convertExtendedKey = (key) => {
-  // Extract just the key part (before any derivation path)
-  const keyPart = key.split("/")[0];
-
-  try {
-    // Decode the base58check data
-    const data = bs58check.decode(keyPart);
-    // Remove the first 4 bytes (version)
-    const payload = data.slice(4);
-    // Create new data with xpub version
-    const newData = Buffer.concat([
-      Buffer.from([0x04, 0x88, 0xb2, 0x1e]), // xpub version bytes
-      payload,
-    ]);
-    // Encode back to base58check
-    const xpub = bs58check.encode(newData);
-
-    // Reattach the derivation path if it exists
-    const path = key.slice(keyPart.length);
-    return xpub + path;
-  } catch (err) {
-    console.error("Error converting extended key:", err);
-    return null;
-  }
-};
-
 // Get network for a key
 export const getKeyNetwork = (key) => {
   // 1) Try to detect by version bytes

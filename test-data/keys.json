@@ -221,7 +221,6 @@
   "descriptors": {
     "xpubSingle": {
       "key": "pkh(xpub6CDfqUCidksQ1e17HxEXpXd1A6RPPbkAHdUDCJPHSvW5ou7gZo8ZtTLSDLo4hVDuwaXveuevAnKNism4xXME9xzcRDuwm59c8rWHgpcuVD5/0/*)",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -251,7 +250,6 @@
     },
     "ypubSingle": {
       "key": "sh(wpkh(ypub6XkVNfvpBnBSVoB3YizsEufoHk6Dr8314nidPUZgbi8nRryjFQbWTT9FmX8YynV95WJWj9udyXVxQDAiv6WswHUMPrUBwZ6AF7zppe84R7y/0/*))",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -281,7 +279,6 @@
     },
     "YpubSingle": {
       "key": "sh(wsh(Ypub6hoBgu4w5JXjwgLxkyhJWEkpdYTGS2s8V23wWc6rMFUR482EDeMbt6yEBWunr3pChnC4E2vJRb1RiweLHT4Y6U3nsgw4YMA8XNHdrZV6K7t/0/*))",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -311,7 +308,6 @@
     },
     "zpubSingle": {
       "key": "wpkh(zpub6qbttNurRMxugJyZLQYf9D9SYhpgyKBfaZbg91LU8NTp2zPDUcG85JXHsZx47cp734nk4z8T8x7zuZiv1jGixD2PkFYUCEw7qaAvwUAPnSq/0/*)",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -341,7 +337,6 @@
     },
     "ZpubSingle": {
       "key": "wsh(Zpub73BfZLd6cZJFsQeCk1XmhtCHPGCpwbCFLzBkx3AcnWq8bPVPoJBcnEP6vLgw74GsuBVqAvhThc5mhm4WQVrWzJgJusJj4wUEmuHLgoiwgd1/0/*)",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -371,7 +366,6 @@
     },
     "vpubSingle": {
       "key": "tr(vpub5Z4cza6NtnczfQjK5Ybe8Nasr35WGNnE3iTqNqSi6c8NRkKMHUs5MoeC6YtsWVkb9At41vj95ipSWDfNwGoJhs7L2Dpw6SsnJQyGmrQbL2Z/0/*)",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -401,7 +395,6 @@
     },
     "multiSig": {
       "key": "wsh(multi(2,xpub6CDfqUCidksQ1e17HxEXpXd1A6RPPbkAHdUDCJPHSvW5ou7gZo8ZtTLSDLo4hVDuwaXveuevAnKNism4xXME9xzcRDuwm59c8rWHgpcuVD5/0/*,xpub6CDfqUCidksQ1e17HxEXpXd1A6RPPbkAHdUDCJPHSvW5ou7gZo8ZtTLSDLo4hVDuwaXveuevAnKNism4xXME9xzcRDuwm59c8rWHgpcuVD5/1/*))",
-      "derivationPath": "m/0,m/1",
       "addresses": [
         {
           "index": 0,
@@ -431,7 +424,6 @@
     },
     "sortedMulti": {
       "key": "wsh(sortedmulti(2,xpub6Cgq8W5wAsoi3CyDcDCCgVCF7UgyYt1pjDDVE4Moq56Aja7PEENWX6C21QMRNysVF5dmAaYA6jbj2neNFocMKmcEjYHhKnEXZkry6HtWYiE/0/*,xpub6CDfqUCidksQ1e17HxEXpXd1A6RPPbkAHdUDCJPHSvW5ou7gZo8ZtTLSDLo4hVDuwaXveuevAnKNism4xXME9xzcRDuwm59c8rWHgpcuVD5/0/*))",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -461,7 +453,6 @@
     },
     "mixedKeys": {
       "key": "wsh(multi(2,ypub6XkVNfvpBnBSVoB3YizsEufoHk6Dr8314nidPUZgbi8nRryjFQbWTT9FmX8YynV95WJWj9udyXVxQDAiv6WswHUMPrUBwZ6AF7zppe84R7y/0/*,zpub6qbttNurRMxugJyZLQYf9D9SYhpgyKBfaZbg91LU8NTp2zPDUcG85JXHsZx47cp734nk4z8T8x7zuZiv1jGixD2PkFYUCEw7qaAvwUAPnSq/0/*))",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
@@ -491,7 +482,6 @@
     },
     "mixedKeysY": {
       "key": "sh(wsh(multi(2,Ypub6hoBgu4w5JXjwgLxkyhJWEkpdYTGS2s8V23wWc6rMFUR482EDeMbt6yEBWunr3pChnC4E2vJRb1RiweLHT4Y6U3nsgw4YMA8XNHdrZV6K7t/0/*,Zpub73BfZLd6cZJFsQeCk1XmhtCHPGCpwbCFLzBkx3AcnWq8bPVPoJBcnEP6vLgw74GsuBVqAvhThc5mhm4WQVrWzJgJusJj4wUEmuHLgoiwgd1/0/*)))",
-      "derivationPath": "m/0",
       "addresses": [
         {
           "index": 0,
