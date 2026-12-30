@@ -58,6 +58,15 @@ test("import reports a malformed file and lets it be picked again", async ({
   for (const [content, message] of [
     ['{"collections": {', "This file is not valid JSON."],
     ['{"collections": {}}', "This will overwrite all existing collections."],
+    ['{"collections": []}', "Invalid file format. Expected a collections object."],
+    [
+      '{"collections": {"Bad": {"addresses": [], "extendedKeys": {}}}}',
+      "Invalid collection structure for Bad",
+    ],
+    [
+      '{"collections": {"Bad": {"addresses": [], "descriptors": {}}}}',
+      "Invalid collection structure for Bad",
+    ],
   ]) {
     await pick(page, content);
     await expect(dialog).toContainText(message);

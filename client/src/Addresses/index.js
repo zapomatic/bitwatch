@@ -440,7 +440,8 @@ export default function Addresses() {
       if (
         !parseResult ||
         !parseResult.collections ||
-        typeof parseResult.collections !== "object"
+        typeof parseResult.collections !== "object" ||
+        Array.isArray(parseResult.collections)
       ) {
         setImportDialog({
           open: true,
@@ -454,7 +455,13 @@ export default function Addresses() {
       for (const [name, collection] of Object.entries(
         parseResult.collections
       )) {
-        if (!collection || !Array.isArray(collection.addresses)) {
+        if (
+          !collection ||
+          !Array.isArray(collection.addresses) ||
+          [collection.extendedKeys, collection.descriptors].some(
+            (list) => list != null && !Array.isArray(list)
+          )
+        ) {
           setImportDialog({
             open: true,
             file: null,
