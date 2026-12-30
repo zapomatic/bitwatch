@@ -80,7 +80,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
           {error && <Alert severity="error">{error}</Alert>}
-          <Grid container spacing={2} sx={{ width: "100%" }}>
+          <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
                 label="Name"
@@ -110,9 +110,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
               />
             </Grid>
           </Grid>
-          <Grid
-            container
-            spacing={2}
+          <Box
             sx={{
               display: "grid",
               gridTemplateColumns: {
@@ -120,10 +118,9 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                 md: "repeat(2, 1fr)",
               },
               gap: 2,
-              mt: 2,
             }}
           >
-            <Grid item>
+            <Box>
               <TextField
                 label="Gap Limit"
                 name="gapLimit"
@@ -138,8 +135,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Gap limit",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Initial Addresses"
                 name="initialAddresses"
@@ -156,8 +153,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Initial addresses",
                 }}
               />
-            </Grid>
-            <Grid item>
+            </Box>
+            <Box>
               <TextField
                 label="Skip"
                 name="skip"
@@ -172,8 +169,8 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
                   "aria-label": "Skip addresses",
                 }}
               />
-            </Grid>
-          </Grid>
+            </Box>
+          </Box>
           <MonitorSettings
             value={formData.monitor || {}}
             onChange={(newMonitor) =>

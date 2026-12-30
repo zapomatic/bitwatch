@@ -3,7 +3,6 @@ import { loadSettings } from "./utils/loadSettings.js";
 import { useEffect, useState } from "react";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import Grid from "@mui/material/Grid";
 import Title from "./Title";
 import "./theme.css";
 import { FormControlLabel, Switch } from "@mui/material";
@@ -162,19 +161,30 @@ function Config() {
     } else if (key === "monitor") {
       return (
         <div className="data-item">
-          <Typography component="label" className="crystal-label">
+          <Typography
+            component="h3"
+            id="default-monitor-heading"
+            className="crystal-label"
+            sx={{ fontSize: "0.9rem", letterSpacing: "0.05em" }}
+          >
             {Configs[key].label}
           </Typography>
-          <MonitorSettings
-            value={{ ...defaultMonitorSettings, ...config.monitor }}
-            onChange={(newMonitor) =>
-              setConfig({
-                ...config,
-                monitor: newMonitor,
-              })
-            }
-            title="Default Monitor Settings"
-          />
+          <Box
+            role="group"
+            aria-labelledby="default-monitor-heading"
+            sx={{ mt: 2 }}
+          >
+            <MonitorSettings
+              value={{ ...defaultMonitorSettings, ...config.monitor }}
+              onChange={(newMonitor) =>
+                setConfig({
+                  ...config,
+                  monitor: newMonitor,
+                })
+              }
+              title=""
+            />
+          </Box>
           <Box sx={{ mt: 2 }}>
             <FormControlLabel
               control={
@@ -248,10 +258,12 @@ function Config() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
             marginBottom: "2rem",
           }}
         >
-          <Title>Configuration</Title>
+          <Title sx={{ mb: 0 }}>Configuration</Title>
           <div className="crystal-toggle-group">
             <Button
               className="crystal-button"
@@ -292,9 +304,7 @@ function Config() {
           </div>
         </div>
         <div className="crystal-panel-content">
-          <Grid
-            container
-            spacing={3}
+          <Box
             sx={{
               display: "grid",
               gridTemplateColumns: {
@@ -305,11 +315,9 @@ function Config() {
             }}
           >
             {Object.keys(Configs).map((key) => (
-              <Grid item key={key}>
-                {renderConfigField(key)}
-              </Grid>
+              <Box key={key}>{renderConfigField(key)}</Box>
             ))}
-          </Grid>
+          </Box>
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
               className="crystal-button crystal-button-primary"
