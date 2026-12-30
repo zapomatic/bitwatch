@@ -80,10 +80,17 @@ export default async function saveConfig({ data, io }) {
     mempool.reconnect(io);
   }
 
-  // The queue sends no updates while there is nothing to poll
+  // Other open windows apply these settings from updateState
+  const state = {
+    api: memory.db.api,
+    mempoolUI: memory.db.mempoolUI,
+    monitor: memory.db.monitor,
+  };
+  // The queue sends no collection updates while there is nothing to poll
   if (data.updateAllAddresses && data.monitor) {
-    io.emit("updateState", { collections: memory.db.collections });
+    state.collections = memory.db.collections;
   }
+  io.emit("updateState", state);
 
   return { success: true };
 }
