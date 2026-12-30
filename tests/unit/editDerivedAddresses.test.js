@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 import socketIO from "../../server/io/index.js";
+import addDescriptor from "../../server/io/addDescriptor.js";
 import editDescriptor from "../../server/io/editDescriptor.js";
 import editExtendedKey from "../../server/io/editExtendedKey.js";
 import { deriveExtendedKeyAddresses } from "../../server/lib/deriveExtendedKeyAddresses.js";
@@ -204,3 +205,170 @@ for (const { field, edit, input, derive } of cases) {
     }
   });
 }
+
+const setupLegacy = (context, field, record) => {
+  const originalDb = memory.db;
+  const originalIo = socketIO.io;
+  const originalQueue = queue.items;
+  const collection = { addresses: [], descriptors: [], extendedKeys: [] };
+  if (record) collection[field] = [record];
+  memory.db = { ...originalDb, collections: { Wallet: collection }, monitor };
+  socketIO.io = { emit() {} };
+  queue.items = [];
+  context.after(() => {
+    memory.db = originalDb;
+    socketIO.io = originalIo;
+    queue.items = originalQueue;
+  });
+  context.mock.method(memory, "saveDb", () => true);
+  return collection;
+};
+
+for (const { field, edit, input, derive } of cases) {
+  // Earlier versions stored these values with the whitespace that was pasted
+  const padded = Object.fromEntries(
+    Object.entries(input).map(([name, value]) => [name, ` ${value}\n`])
+  );
+  const legacy = () => ({
+    ...padded,
+    name: "Savings ",
+    initialAddresses: 2,
+    skip: 0,
+    gapLimit: 2,
+    monitor,
+    addresses: derive(4).map((addr) => ({
+      ...addr,
+      name: `Savings  ${addr.index}`,
+      expect: { chain_in: 5000, chain_out: 0, mempool_in: 0, mempool_out: 0 },
+      monitor: { ...monitor },
+    })),
+  });
+
+  for (const [title, sent] of [
+    ["with the original name", { originalName: "Savings ", name: "Savings" }],
+    ["sent back as stored", { ...padded, name: "Savings " }],
+    ["with a trimmed original name", { originalName: "Savings", name: "Savings" }],
+  ]) {
+    test(`editing untrimmed ${field} ${title} keeps every address`, async (context) => {
+      const record = legacy();
+      const { addresses } = globalThis.structuredClone(record);
+      const collection = setupLegacy(context, field, record);
+      const queueName = field === "extendedKeys" ? "extendedKeyName" : "descriptorName";
+      queue.items = addresses.map(({ address }) => ({
+        address,
+        collectionName: "Wallet",
+        [queueName]: "Savings ",
+      }));
+
+      const result = await edit({
+        data: { ...input, collectionName: "Wallet", ...sent },
+        io: socketIO.io,
+      });
+
+      assert.deepEqual(result, { success: true });
+      const [saved] = collection[field];
+      assert.equal(saved.name, "Savings");
+      for (const [name, value] of Object.entries(input)) {
+        assert.equal(saved[name], value);
+      }
+      assert.deepEqual(
+        saved.addresses.map((a) => [a.address, a.name, a.expect]),
+        addresses.map((a) => [a.address, `Savings ${a.index}`, a.expect])
+      );
+      assert.deepEqual(
+        queue.items.map((item) => item[queueName]),
+        addresses.map(() => "Savings")
+      );
+    });
+  }
+}
+
+test("an exact original name wins over one differing by whitespace", async (context) => {
+  const record = (name) => ({ name, descriptor, addresses: derive(1) });
+  const derive = cases[1].derive;
+  const collection = setupLegacy(context, "descriptors");
+  collection.descriptors = [
+    record("Savings"),
+    { ...record("Savings "), descriptor: `pkh(${key}/1/*)` },
+  ];
+  const before = globalThis.structuredClone(collection.descriptors[0]);
+
+  const result = await editDescriptor({
+    data: {
+      collectionName: "Wallet",
+      originalName: "Savings ",
+      name: "Change",
+      descriptor: `pkh(${key}/1/*)`,
+    },
+    io: socketIO.io,
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.deepEqual(collection.descriptors[0], before);
+  assert.equal(collection.descriptors[1].name, "Change");
+});
+
+test("descriptors are trimmed and whitespace variants are duplicates", async (context) => {
+  const collection = setupLegacy(context, "descriptors");
+  const send = (handler, data) =>
+    handler({ data: { collectionName: "Wallet", ...data }, io: socketIO.io });
+
+  assert.deepEqual(
+    await send(addDescriptor, { name: " Savings\n", descriptor: `\t${descriptor} \n` }),
+    { success: true }
+  );
+  const [added] = collection.descriptors;
+  assert.deepEqual(
+    [added.name, added.descriptor, added.addresses[0].name],
+    ["Savings", descriptor, "Savings 0"]
+  );
+  assert.ok(queue.items.every((item) => item.descriptorName === "Savings"));
+
+  const other = `pkh(${key}/1/*)`;
+  assert.deepEqual(
+    await send(addDescriptor, { name: "Change", descriptor: other }),
+    { success: true }
+  );
+  const before = globalThis.structuredClone(collection.descriptors);
+  for (const data of [
+    { name: "Again", descriptor },
+    { name: "Again", descriptor: ` ${descriptor}\n` },
+    { name: " Savings ", descriptor: `pkh(${key}/2/*)` },
+  ]) {
+    assert.match((await send(addDescriptor, data)).error, /already/);
+    assert.match(
+      (await send(editDescriptor, { ...data, originalName: "Change" })).error,
+      /already/
+    );
+  }
+  for (const data of [
+    { name: " ", descriptor },
+    { name: "Blank", descriptor: "\n " },
+  ]) {
+    assert.equal((await send(addDescriptor, data)).error, "Missing required fields");
+  }
+  assert.deepEqual(collection.descriptors, before);
+
+  assert.deepEqual(
+    await send(editDescriptor, {
+      originalName: "Change",
+      name: " Spare ",
+      descriptor: ` pkh(${key}/2/*)\n`,
+    }),
+    { success: true }
+  );
+  assert.deepEqual(
+    [collection.descriptors[1].name, collection.descriptors[1].descriptor],
+    ["Spare", `pkh(${key}/2/*)`]
+  );
+
+  // A record saved untrimmed by an earlier version still counts as a duplicate
+  collection.descriptors[0].name = "Savings ";
+  collection.descriptors[0].descriptor = `${descriptor}\n`;
+  for (const data of [
+    { name: "Savings", descriptor: other },
+    { name: "Again", descriptor },
+  ]) {
+    assert.match((await send(addDescriptor, data)).error, /already/);
+  }
+});
