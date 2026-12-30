@@ -49,9 +49,19 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
 
   const handleSubmit = async () => {
     if (saving) return;
+    // Pasted values often carry spaces or newlines
+    const values = {
+      ...formData,
+      name: formData.name?.trim(),
+      descriptor: formData.descriptor?.trim(),
+    };
+    if (!values.name || !values.descriptor) {
+      setError("Name and descriptor are required");
+      return;
+    }
     const payload = descriptor
-      ? { ...formData, originalName: descriptor.name }
-      : formData;
+      ? { ...values, originalName: descriptor.name }
+      : values;
     setSaving(true);
     const result = await onSave(collectionName, payload);
     setSaving(false);

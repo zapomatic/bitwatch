@@ -7,8 +7,10 @@ import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
+import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
 
-export default async ({ data: { originalName, ...data }, io }) => {
+export default async ({ data: { originalName, ...request }, io }) => {
+  const data = trimFields(request, ["name", "descriptor"]);
   if (hasPrivateKey(data.descriptor)) {
     logger.error("editDescriptor: refused a private key");
     return { error: PRIVATE_KEY_ERROR };
@@ -32,11 +34,10 @@ export default async ({ data: { originalName, ...data }, io }) => {
     return { error: "Collection not found" };
   }
 
-  const descriptorIndex = collection.descriptors.findIndex(
-    (d) => originalName != null
-      ? d.name === originalName
-      : d.descriptor === data.descriptor
-  );
+  const descriptorIndex =
+    originalName != null
+      ? findStoredIndex(collection.descriptors, "name", originalName)
+      : findStoredIndex(collection.descriptors, "descriptor", request.descriptor);
   if (descriptorIndex === -1) {
     logger.error("editDescriptor: Descriptor not found");
     return { error: "Descriptor not found" };
@@ -46,11 +47,11 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const otherDescriptors = collection.descriptors.filter(
     (_, index) => index !== descriptorIndex
   );
-  if (otherDescriptors.some((d) => d.name === data.name)) {
+  if (otherDescriptors.some((d) => trim(d.name) === data.name)) {
     logger.error("Another descriptor with this name already exists");
     return { error: "Another descriptor with this name already exists" };
   }
-  if (otherDescriptors.some((d) => d.descriptor === data.descriptor)) {
+  if (otherDescriptors.some((d) => trim(d.descriptor) === data.descriptor)) {
     logger.error("Another descriptor with this descriptor string already exists");
     return { error: "Another descriptor with this descriptor string already exists" };
   }
@@ -60,7 +61,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const { skip, initialAddresses: count } = counts;
   const previousCount = existingDescriptor.initialAddresses || 5;
   const sameDerivation =
-    data.descriptor === existingDescriptor.descriptor &&
+    data.descriptor === trim(existingDescriptor.descriptor) &&
     skip === (existingDescriptor.skip || 0);
 
   let derived;

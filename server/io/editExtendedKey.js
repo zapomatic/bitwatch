@@ -11,8 +11,10 @@ import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
+import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
 
-export default async ({ data: { originalName, ...data }, io }) => {
+export default async ({ data: { originalName, ...request }, io }) => {
+  const data = trimFields(request, ["name", "key", "derivationPath"]);
   if (hasPrivateKey(data.key)) {
     logger.error("editExtendedKey: refused a private key");
     return { error: PRIVATE_KEY_ERROR };
@@ -37,9 +39,10 @@ export default async ({ data: { originalName, ...data }, io }) => {
   }
 
   // Several entries can share a key, so find the entry by its name
-  const lookupName = originalName ?? data.name;
-  const keyIndex = collection.extendedKeys.findIndex(
-    (k) => k.name === lookupName
+  const keyIndex = findStoredIndex(
+    collection.extendedKeys,
+    "name",
+    originalName ?? request.name
   );
   if (keyIndex === -1) {
     logger.error("editExtendedKey: Extended key not found");
@@ -47,7 +50,8 @@ export default async ({ data: { originalName, ...data }, io }) => {
   }
 
   const existingKey = collection.extendedKeys[keyIndex];
-  const derivationPath = data.derivationPath ?? existingKey.derivationPath;
+  const derivationPath =
+    data.derivationPath ?? trim(existingKey.derivationPath);
   const conflict = findExtendedKeyConflict(
     collection.extendedKeys.filter((_, i) => i !== keyIndex),
     { ...data, derivationPath }
@@ -67,8 +71,9 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const { skip, initialAddresses: count } = counts;
   const previousCount = existingKey.initialAddresses || 5;
   const sameDerivation =
-    data.key === existingKey.key &&
-    (derivationPath || "m/0") === (existingKey.derivationPath || "m/0") &&
+    data.key === trim(existingKey.key) &&
+    (derivationPath || "m/0") ===
+      (trim(existingKey.derivationPath) || "m/0") &&
     skip === (existingKey.skip || 0);
 
   let derived;
@@ -96,6 +101,8 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const updatedKey = {
     ...existingKey,
     ...data,
+    // A request without a path keeps the stored one, trimmed
+    ...(derivationPath !== undefined && { derivationPath }),
     ...counts,
     // Without notify in the request, the existing override stays
     ...("notify" in data && { notify: normalizeNotify(data.notify) }),
