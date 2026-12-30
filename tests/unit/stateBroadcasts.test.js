@@ -21,6 +21,7 @@ const { default: runQueue } = await import("../../server/lib/queue/run.js");
 const { default: createWsServer } = await import("../../server/lib/wsServer.js");
 const { default: clientState } = await import("../../server/io/client.js");
 const { default: requestState } = await import("../../server/io/requestState.js");
+const { default: handlers } = await import("../../server/io/handlers.js");
 const { default: logger } = await import("../../server/lib/logger.js");
 
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
@@ -200,6 +201,84 @@ test("state sent to a browser has the queue length, not its items", async (t) =>
     assert.equal(state.queueLength, 2);
     assert.equal("queue" in state, false);
   }
+  // StatusFooter asks on every connect, when the collections were just pushed
+  assert.equal("collections" in sent[1], false);
+});
+
+// BIP32 test vector 1, master public key
+const xpub =
+  "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+
+// Records each update as it looked when sent, so a later change does not count
+const watch = (t) => {
+  setup(t, {});
+  const sent = [];
+  const io = {
+    emit: (event, state) => sent.push(globalThis.structuredClone(state)),
+  };
+  socketIO.io = io; // the queue reports here
+  const call = async (name, data) => {
+    sent.length = 0;
+    const result = await handlers()[name]({
+      data: { collectionName: "Cold", monitor: {}, ...data },
+      io,
+    });
+    return { result, sent };
+  };
+  return call;
+};
+
+const assertOneUpdate = ({ result, sent }, queued) => {
+  assert.equal(result.success, true, result.error);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].collections, memory.db.collections);
+  assert.equal(sent[0].queueLength, queued);
+  assert.equal(queue.items.length, queued);
+};
+
+const listed = ({ collections }) =>
+  Object.values(collections.Cold).flatMap((entries) =>
+    entries.flatMap((entry) => entry.addresses ?? [entry])
+  );
+
+for (const [kind, data] of [
+  ["Address", { address: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq" }],
+  ["ExtendedKey", { key: xpub, derivationPath: "m/0", initialAddresses: 2 }],
+  ["Descriptor", { descriptor: `wpkh(${xpub}/0/*)`, initialAddresses: 2 }],
+]) {
+  test(`adding, editing and deleting with ${kind} each send one update`, async (t) => {
+    const call = watch(t);
+    const count = data.initialAddresses ?? 1;
+    const entry = { name: "Vault", ...data };
+
+    const added = await call(`add${kind}`, entry);
+    assertOneUpdate(added, count);
+    assert.ok(listed(added.sent[0]).every((record) => record.queued));
+
+    if (kind !== "Address") {
+      // Same range, so nothing new is derived
+      const edited = await call(`edit${kind}`, { ...entry, originalName: "Vault" });
+      assertOneUpdate(edited, count);
+      assert.ok(listed(edited.sent[0]).every((record) => record.queued));
+    }
+
+    const target =
+      kind === "Address"
+        ? { address: data.address }
+        : { [`${kind[0].toLowerCase()}${kind.slice(1)}Name`]: "Vault" };
+    assertOneUpdate(await call("delete", target), 0);
+  });
+}
+
+test("deleting what is not queued still sends one update, and a failure none", async (t) => {
+  const call = watch(t);
+  memory.db.collections = { Cold: { addresses: records("a", 1) } };
+
+  const missing = await call("delete", { address: "nope" });
+  assert.ok(missing.result.error);
+  assert.deepEqual(missing.sent, []);
+
+  assertOneUpdate(await call("delete", { address: "a0" }), 0);
 });
 
 test("a new connection is sent the whole Watch List state", async (t) => {

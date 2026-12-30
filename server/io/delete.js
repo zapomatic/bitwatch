@@ -3,6 +3,7 @@ import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import listAddresses from "../lib/listAddresses.js";
 import remove from "../lib/queue/remove.js";
+import queue from "../lib/queue/index.js";
 
 const listQueueRemovals = (scope) =>
   listAddresses(scope).map(({ address, ...location }) => ({
@@ -120,10 +121,13 @@ export default async ({ data, io }) => {
 
   // Remove the deleted addresses from the queue
   if (addressesToRemove.length > 0) {
-    remove(addressesToRemove);
+    remove(addressesToRemove, { emit: false });
   }
   mempool.updateTrackedAddresses();
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

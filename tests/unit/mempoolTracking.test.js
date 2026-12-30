@@ -8,6 +8,7 @@ import { WebSocketServer } from "ws";
 import deleteItem from "../../server/io/delete.js";
 import editAddress from "../../server/io/editAddress.js";
 import socketIO from "../../server/io/index.js";
+import logger from "../../server/lib/logger.js";
 import memory from "../../server/lib/memory.js";
 import mempool from "../../server/lib/mempool.js";
 import queue from "../../server/lib/queue/index.js";
@@ -100,6 +101,30 @@ test("both addresses are tracked and re-checked ahead of the queue", async (t) =
     },
   });
   assert.deepEqual((await server.waitForLists(2))[1], ["second"]);
+});
+
+test("a transaction message sends one update, and a block none", async (t) => {
+  const { server, io } = await setup(t, 2);
+  await server.waitForLists(1);
+  const sent = [];
+  io.on("updateState", (state) => sent.push(state));
+  const block = t.mock.method(logger, "block");
+
+  await server.send({
+    "multi-address-transactions": { first: {}, second: {} },
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].collections, memory.db.collections);
+  assert.equal(sent[0].queueLength, 3);
+
+  await server.send(transactions("unknown"));
+  await server.send({ block: { height: 900000, extras: { pool: "x" } } });
+  await server.send({ block: {} });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(
+    block.mock.calls.map((call) => call.arguments[0]),
+    ["New block: 900000", "New block: unknown"]
+  );
 });
 
 test("a server cap of one keeps one address live", async (t) => {
