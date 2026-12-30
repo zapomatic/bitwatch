@@ -8,7 +8,6 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 import logger from "../server/lib/logger.js";
-import { descriptorExtractPaths } from "../server/lib/descriptorExtractPaths.js";
 import { deriveAddresses } from "../server/lib/descriptors.js";
 import { deriveExtendedKeyAddresses } from "../server/lib/deriveExtendedKeyAddresses.js";
 
@@ -260,7 +259,6 @@ function generateTestDescriptors(keys) {
       name,
       {
         key: d,
-        derivationPath: descriptorExtractPaths(d),
         addresses: toFixture(deriveAddresses(d, 0, 6).data),
       },
     ])

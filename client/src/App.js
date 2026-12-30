@@ -13,13 +13,12 @@ import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import MuiAppBar from "@mui/material/AppBar";
 import Paper from "@mui/material/Paper";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Settings as SettingsIcon,
   List as WatchListIcon,
   Extension as IntegrationIcon,
 } from "./components/icons.js";
-import socketIO from "./io.js";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Integrations from "./Integrations";
@@ -109,24 +108,6 @@ function AppContent() {
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
   const Page = PAGES[path.toLowerCase()];
-
-  useEffect(() => {
-    const onReload = () => {
-      console.log("reload sent from backend");
-      window.location = "/";
-    };
-    const onInfo = (response) => {
-      console.log(`socket:info`, response);
-      setVersion(response.version);
-    };
-    socketIO.on("reload", onReload);
-    socketIO.on("info", onInfo);
-
-    return () => {
-      socketIO.off("reload", onReload);
-      socketIO.off("info", onInfo);
-    };
-  }, []);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>

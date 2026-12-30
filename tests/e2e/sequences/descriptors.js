@@ -87,7 +87,6 @@ export default async (page) => {
     const descriptors = Object.entries(testData.descriptors).map(([id, desc]) => ({
       name: id,
       descriptor: desc.key,
-      derivationPath: desc.derivationPath,
       ...settings,
       monitor: id === 'xpubSingle' ? {
         chain_in: "alert",

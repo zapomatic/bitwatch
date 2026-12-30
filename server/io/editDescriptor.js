@@ -1,7 +1,6 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
-import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
@@ -85,7 +84,6 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const updatedDescriptor = {
     ...existingDescriptor,
     ...data,
-    derivationPath: descriptorExtractPaths(data.descriptor),
     monitor: { ...monitor },
     addresses: reconcileDerivedAddresses({
       existing: existingDescriptor,

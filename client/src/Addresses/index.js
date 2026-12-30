@@ -248,53 +248,7 @@ export default function Addresses() {
           descriptorName,
           message,
         });
-      } else if (address && descriptorName) {
-        setDeleteDialog({
-          open: true,
-          address,
-          collectionName,
-          extendedKeyName: null,
-          descriptorName,
-          message: `Remove address ${address} from descriptor "${descriptorName}"?`,
-        });
-      } else if (address && extendedKeyName) {
-        setDeleteDialog({
-          open: true,
-          address,
-          collectionName,
-          extendedKeyName,
-          descriptorName: null,
-          message: `Remove address ${address} from extended key "${extendedKeyName}"?`,
-        });
-      } else if (address) {
-        setDeleteDialog({
-          open: true,
-          address,
-          collectionName,
-          extendedKeyName: null,
-          descriptorName: null,
-          message: `Remove address ${address} from collection "${collectionName}"?`,
-        });
-      } else if (descriptorName) {
-        setDeleteDialog({
-          open: true,
-          collectionName,
-          address: null,
-          extendedKeyName: null,
-          descriptorName,
-          message: `Delete descriptor "${descriptorName}" and all its derived addresses?`,
-        });
-      } else if (extendedKeyName) {
-        setDeleteDialog({
-          open: true,
-          collectionName,
-          address: null,
-          extendedKeyName,
-          descriptorName: null,
-          message: `Delete extended key "${extendedKeyName}" and all its derived addresses?`,
-        });
       } else if (collectionName) {
-        // Handle direct collection name string (only for collection deletion)
         setDeleteDialog({
           open: true,
           collectionName,

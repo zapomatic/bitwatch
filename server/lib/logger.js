@@ -34,13 +34,11 @@ const logger = {
   network: (message) => {
     console.log(`[${new Date().toISOString()}] 🌐 ${message}`);
   },
-  data: (message) => console.log(formatMessage(`📊 ${message}`)),
 
   // WebSocket related
   websocket: (message) => {
     console.log(`[${new Date().toISOString()}] 🔌 ${message}`);
   },
-  wsState: (message) => console.log(formatMessage(`🔄 ${message}`)),
 
   // Mempool related
   mempool: (message) => {
@@ -49,7 +47,6 @@ const logger = {
   block: (message) => {
     console.log(`[${new Date().toISOString()}] 🧊 ${message}`);
   },
-  transaction: (message) => console.log(formatMessage(`💸 ${message}`)),
 
   // System related
   system: (message) => console.log(formatMessage(`🚀 ${message}`)),
@@ -63,14 +60,6 @@ const logger = {
     console.log(`[${new Date().toISOString()}] 🔄 ${message}`);
   },
 
-  // Helper for error handling with callbacks
-  errorCallback: (message, cb) => {
-    console.log(`[${new Date().toISOString()}] ❌ ${message}`);
-    if (cb && typeof cb === "function") {
-      cb({ success: false, error: message });
-    }
-    return false;
-  },
 };
 
 export default logger;

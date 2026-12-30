@@ -179,7 +179,6 @@ test.describe("Bitwatch", () => {
      const descKeys = Object.entries(testData.descriptors).map(([id, desc]) => ({
       name: id,
       descriptor: desc.key,
-      derivationPath: desc.derivationPath,
       ...settings,
       monitor: {
         chain_in: "auto-accept",
