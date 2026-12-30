@@ -2,6 +2,7 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import listAddresses from "./listAddresses.js";
 import enqueue from "./queue/enqueue.js";
+import { canonicalAddress } from "./bitcoin.js";
 import { URL } from "url";
 import { isDeepStrictEqual } from "util";
 
@@ -40,7 +41,7 @@ const updateTrackedAddresses = () => {
     ...new Set(
       listAddresses()
         .filter(({ address }) => address.trackWebsocket)
-        .map(({ address }) => address.address)
+        .map(({ address }) => canonicalAddress(address.address))
     ),
   ].slice(0, maxTrackedAddresses);
 
@@ -68,7 +69,8 @@ const handleTrackingError = (message) => {
 // balance, so re-check each named address ahead of the rest of the queue
 const recheckAddresses = (named) => {
   for (const { address, ...location } of listAddresses()) {
-    if (Object.hasOwn(named, address.address)) {
+    // Enqueue the stored spelling, which is what the record is found by
+    if (Object.hasOwn(named, canonicalAddress(address.address))) {
       enqueue({ ...location, address: address.address }, { first: true });
     }
   }

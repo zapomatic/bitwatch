@@ -92,6 +92,11 @@ export const encodeSegwitAddress = (version, program) => {
   return `bc1${words.map((word) => BECH32[word]).join("")}`;
 };
 
+// Uppercase Bech32 (common in QR codes) names the same address as lowercase,
+// which is the form Mempool uses. Base58 addresses are case-sensitive.
+export const canonicalAddress = (address) =>
+  /^BC1/.test(address) ? address.toLowerCase() : address;
+
 // The witness version and program of a mainnet segwit address, or null
 export const decodeSegwitAddress = (address) => {
   // Mixed case is not allowed

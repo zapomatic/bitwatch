@@ -2,28 +2,31 @@ import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
-import { isAddress } from "../lib/bitcoin.js";
+import { canonicalAddress, isAddress } from "../lib/bitcoin.js";
 
 export default async ({ data, io }) => {
-  const address = typeof data.address === "string" ? data.address.trim() : "";
+  const input = typeof data.address === "string" ? data.address.trim() : "";
   const monitor = data.monitor || memory.db.monitor;
-  logger.info(`Adding address ${shortAddress(address)}`);
+  logger.info(`Adding address ${shortAddress(input)}`);
   logger.debug(
     `Adding address ${data.collectionName}/${data.name}, ${
-      address
+      input
     }, ${getMonitorLog(monitor)}, ${
       data.trackWebsocket ? "trackWebsocket" : "no trackWebsocket"
     }`
   );
 
-  if (!isAddress(address)) {
-    logger.error(`addAddress: Invalid Bitcoin address ${shortAddress(address)}`);
+  if (!isAddress(input)) {
+    logger.error(`addAddress: Invalid Bitcoin address ${shortAddress(input)}`);
     return { error: "Not a valid Bitcoin address" };
   }
 
+  // Rewritten only once valid, so mixed case is still refused
+  const address = canonicalAddress(input);
+
   // Check if address already exists
   const existing = memory.db.collections[data.collectionName];
-  if (existing?.addresses.some((addr) => addr.address === address)) {
+  if (existing?.addresses.some((addr) => canonicalAddress(addr.address) === address)) {
     logger.error(`addAddress: ${shortAddress(address)} already exists in this collection`);
     return { error: "Address already exists in this collection" };
   }
