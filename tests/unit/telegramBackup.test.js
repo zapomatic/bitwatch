@@ -3,18 +3,60 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import TelegramClient from "../../server/lib/telegramClient.js";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-backup-"));
 process.env.DATA_DIR = dataDir;
+after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 const { default: memory } = await import("../../server/lib/memory.js");
 const { default: telegram } = await import("../../server/lib/telegram.js");
 const { default: importCollections } = await import(
   "../../server/io/importCollections.js"
 );
+
+// Same fake key data as tests/unit/privateKeyRefusal.test.js (BIP32 test vector 1)
+const XPRV =
+  "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+const XPUB =
+  "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+
+// Writes the database, starts the bot and returns the sent documents and replies.
+// Each test gets its own mocks; the shared temp directory is removed once at the end.
+const startBackupBot = async (t, db) => {
+  fs.writeFileSync(memory.dbFile, JSON.stringify(db));
+  memory.db = memory.loadDb();
+
+  const commands = [];
+  const sent = [];
+  const replies = [];
+  t.mock.method(TelegramClient.prototype, "getMe", async () => ({}));
+  t.mock.method(TelegramClient.prototype, "startPolling", async () => {});
+  t.mock.method(TelegramClient.prototype, "isPolling", () => false);
+  t.mock.method(TelegramClient.prototype, "on", () => {});
+  t.mock.method(TelegramClient.prototype, "onText", (pattern, callback) =>
+    commands.push({ pattern, callback })
+  );
+  t.mock.method(TelegramClient.prototype, "sendMessage", async (...args) =>
+    replies.push(args)
+  );
+  t.mock.method(TelegramClient.prototype, "sendDocument", async (...args) =>
+    sent.push(args)
+  );
+  const originalEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  t.after(async () => {
+    await telegram.cleanup();
+    process.env.NODE_ENV = originalEnv;
+  });
+
+  await telegram.init();
+  const backupCommand = commands.find((c) => c.pattern.test("/backup"));
+  await backupCommand.callback({ chat: { id: 42 } }, ["/backup"]);
+  return { sent, replies };
+};
 
 test("/backup sends the database without the bot token", async (t) => {
   const token = "123456:secret-bot-token";
@@ -29,36 +71,10 @@ test("/backup sends the database without the bot token", async (t) => {
       ],
     },
   };
-  fs.writeFileSync(
-    memory.dbFile,
-    JSON.stringify({ telegram: { token, chatId: "42" }, collections })
-  );
-  memory.db = memory.loadDb();
-
-  const commands = [];
-  const sent = [];
-  t.mock.method(TelegramClient.prototype, "getMe", async () => ({}));
-  t.mock.method(TelegramClient.prototype, "startPolling", async () => {});
-  t.mock.method(TelegramClient.prototype, "isPolling", () => false);
-  t.mock.method(TelegramClient.prototype, "on", () => {});
-  t.mock.method(TelegramClient.prototype, "onText", (pattern, callback) =>
-    commands.push({ pattern, callback })
-  );
-  t.mock.method(TelegramClient.prototype, "sendMessage", async () => {});
-  t.mock.method(TelegramClient.prototype, "sendDocument", async (...args) =>
-    sent.push(args)
-  );
-  const originalEnv = process.env.NODE_ENV;
-  process.env.NODE_ENV = "production";
-  t.after(async () => {
-    await telegram.cleanup();
-    process.env.NODE_ENV = originalEnv;
-    fs.rmSync(dataDir, { recursive: true, force: true });
+  const { sent } = await startBackupBot(t, {
+    telegram: { token, chatId: "42" },
+    collections,
   });
-
-  await telegram.init();
-  const backupCommand = commands.find((c) => c.pattern.test("/backup"));
-  await backupCommand.callback({ chat: { id: 42 } }, ["/backup"]);
 
   assert.equal(sent.length, 1);
   const [chatId, document, fileOptions] = sent[0];
@@ -88,3 +104,32 @@ test("/backup sends the database without the bot token", async (t) => {
     },
   });
 });
+
+const empty = { addresses: [], extendedKeys: [], descriptors: [] };
+for (const [where, collections] of Object.entries({
+  "an extended key": { Cold: { ...empty, extendedKeys: [{ key: XPRV, addresses: [] }] } },
+  "a descriptor": {
+    Cold: {
+      ...empty,
+      descriptors: [{ descriptor: `wpkh([3442193e/84h/0h/0h]${XPRV}/0/*)`, addresses: [] }],
+    },
+  },
+  // In JSON text the "\n" would run into the key and hide it from the pattern
+  "a name, after a newline": {
+    Cold: { ...empty, extendedKeys: [{ key: XPUB, name: `\n${XPRV}`, addresses: [] }] },
+  },
+  "a collection name": { [XPRV]: empty },
+})) {
+  test(`/backup refuses a private key in ${where}`, async (t) => {
+    const { sent, replies } = await startBackupBot(t, {
+      telegram: { token: "123456:test-token", chatId: "42" },
+      collections,
+    });
+    assert.equal(sent.length, 0);
+    assert.equal(replies.length, 1);
+    const [chatId, text] = replies[0];
+    assert.equal(chatId, 42);
+    assert.match(text, /not sent because the database contains a private key/);
+    assert.ok(!text.includes("xprv"));
+  });
+}

@@ -2,6 +2,7 @@ import fs from "fs";
 import memory, { trimChatId } from "./memory.js";
 import logger, { shortAddress } from "./logger.js";
 import TelegramClient from "./telegramClient.js";
+import { hasPrivateKey } from "./extendedKeyUtils.js";
 import {
   acceptChanges,
   addAddressFromCommand,
@@ -255,14 +256,24 @@ const connect = async (sendTestMessage) => {
     // The main chat may be a group, so the bot token must not leave the server.
     const backup = JSON.parse(fs.readFileSync(memory.dbFile, "utf8"));
     delete backup.telegram?.token;
-    await currentBot.sendDocument(
-      chatId,
-      Buffer.from(JSON.stringify(backup, null, 2)),
-      {
-        caption: "Bitwatch database backup. The bot token is not included.",
-        filename: "bitwatch-backup.json",
-      }
-    );
+    const text = JSON.stringify(backup, null, 2);
+    // Check each parsed string, not the JSON text: a value that starts with a newline
+    // becomes "\n" in the text, which hides an xprv from the key pattern.
+    let containsPrivateKey = false;
+    JSON.parse(text, (key, value) => {
+      containsPrivateKey ||= hasPrivateKey(key) || hasPrivateKey(value);
+      return value;
+    });
+    if (containsPrivateKey) {
+      return {
+        error:
+          "The backup was not sent because the database contains a private key. Replace that key with its public key (xpub) in Bitwatch, then run /backup again.",
+      };
+    }
+    await currentBot.sendDocument(chatId, Buffer.from(text), {
+      caption: "Bitwatch database backup. The bot token is not included.",
+      filename: "bitwatch-backup.json",
+    });
   });
 
   currentBot.on("message", async (msg) => {
