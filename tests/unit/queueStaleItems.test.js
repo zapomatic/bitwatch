@@ -144,6 +144,7 @@ test("import empties the waiting queue and protects replacement rows from older 
     success: true,
   });
   assert.deepEqual(queue.items, []);
+  const [installed] = memory.db.collections.Main.addresses;
   enqueue({ collectionName: "Main" });
 
   respond(response);
@@ -151,8 +152,8 @@ test("import empties the waiting queue and protects replacement rows from older 
 
   assert.deepEqual(paths, ["/api/address/address"]);
   assert.equal(record.actual, null);
-  assert.equal(replacement.queued, true);
-  assert.equal(replacement.actual, null);
+  assert.equal(installed.queued, true);
+  assert.equal(installed.actual, null);
   assert.equal(queue.items.length, 1);
   assert.equal(memory.state.apiState, "GOOD");
   assert.ok(statuses.every((status) => status === "GOOD"));

@@ -28,7 +28,10 @@ import "../theme.css";
 import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
 import CollectionRow from "./CollectionRow.js";
-import { calculateCollectionTotals } from "../utils/collection.js";
+import {
+  calculateCollectionTotals,
+  stripEphemeral,
+} from "../utils/collection.js";
 import { defaultMonitorSettings, getExplorerUrl } from "../config";
 import {
   getStoredExpandedState,
@@ -382,7 +385,7 @@ export default function Addresses() {
 
   const handleExport = () => {
     const exportData = {
-      collections: collections,
+      collections: stripEphemeral(collections),
     };
 
     const blob = new Blob([JSON.stringify(exportData, null, 2)], {
@@ -435,7 +438,7 @@ export default function Addresses() {
       for (const [name, collection] of Object.entries(
         parseResult.collections
       )) {
-        if (!collection.addresses || !Array.isArray(collection.addresses)) {
+        if (!collection || !Array.isArray(collection.addresses)) {
           setImportDialog({
             open: true,
             file: null,
@@ -444,7 +447,7 @@ export default function Addresses() {
           return;
         }
         for (const addr of collection.addresses) {
-          if (!addr.address || !addr.name || !addr.expect) {
+          if (!addr?.address || !addr.name || !addr.expect) {
             setImportDialog({
               open: true,
               file: null,
@@ -456,7 +459,7 @@ export default function Addresses() {
         if (collection.extendedKeys) {
           for (const extKey of collection.extendedKeys) {
             if (
-              !extKey.key ||
+              !extKey?.key ||
               !extKey.name ||
               !extKey.derivationPath ||
               !extKey.addresses

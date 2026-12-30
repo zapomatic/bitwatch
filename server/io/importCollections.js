@@ -1,9 +1,37 @@
-import memory from "../lib/memory.js";
+import memory, { toPersistedCollections } from "../lib/memory.js";
 import queue from "../lib/queue/index.js";
 import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import repairTaprootAddresses from "../lib/repairTaprootAddresses.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
+
+const isObject = (value) =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const isObjectList = (value) => Array.isArray(value) && value.every(isObject);
+
+// Imported records as a restart would load them, not yet checked: a backup holds
+// whatever was on screen when it was exported
+const normalizeCollections = (collections) => {
+  // The round trip drops unset keys and gives each record its own monitor
+  const normalized = JSON.parse(
+    JSON.stringify(toPersistedCollections(collections, memory.db.monitor))
+  );
+  for (const collection of Object.values(normalized)) {
+    const sets = [
+      collection,
+      ...(collection.extendedKeys ?? []),
+      ...(collection.descriptors ?? []),
+    ];
+    for (const address of sets.flatMap((set) => set.addresses)) {
+      Object.assign(address, {
+        actual: null,
+        error: false,
+        errorMessage: null,
+      });
+    }
+  }
+  return normalized;
+};
 
 export default async ({ data, io }) => {
   logger.info("Importing collections");
@@ -15,14 +43,20 @@ export default async ({ data, io }) => {
 
   // Validate the structure of each collection
   for (const [name, collection] of Object.entries(data.collections)) {
-    if (!collection.addresses || !Array.isArray(collection.addresses)) {
+    if (
+      !isObject(collection) ||
+      !Array.isArray(collection.addresses) ||
+      [collection.extendedKeys, collection.descriptors].some(
+        (list) => list != null && !isObjectList(list)
+      )
+    ) {
       logger.error(`Invalid collection structure for ${name}`);
       return { error: `Invalid collection structure for ${name}` };
     }
 
     // Validate each address in the collection
     for (const addr of collection.addresses) {
-      if (!addr.address || !addr.name || !addr.expect) {
+      if (!isObject(addr) || !addr.address || !addr.name || !addr.expect) {
         logger.error(`Invalid address structure in collection ${name}`);
         return { error: `Invalid address structure in collection ${name}` };
       }
@@ -35,7 +69,7 @@ export default async ({ data, io }) => {
           !extKey.key ||
           !extKey.name ||
           !extKey.derivationPath ||
-          !extKey.addresses
+          !isObjectList(extKey.addresses)
         ) {
           logger.error(`Invalid extended key structure in collection ${name}`);
           return {
@@ -54,7 +88,11 @@ export default async ({ data, io }) => {
     // Validate descriptors if present
     if (collection.descriptors) {
       for (const desc of collection.descriptors) {
-        if (!desc.descriptor || !desc.name || !desc.addresses) {
+        if (
+          !desc.descriptor ||
+          !desc.name ||
+          !isObjectList(desc.addresses)
+        ) {
           logger.error(`Invalid descriptor structure in collection ${name}`);
           return {
             error: `Invalid descriptor structure in collection ${name}`,
@@ -75,7 +113,7 @@ export default async ({ data, io }) => {
 
   // Replace the existing collections with the imported ones
   const saved = memory.commit(() => {
-    memory.db.collections = data.collections;
+    memory.db.collections = normalizeCollections(data.collections);
   });
   if (!saved) {
     logger.error("Failed to save imported collections");

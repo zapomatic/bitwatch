@@ -52,3 +52,26 @@ export const calculateCollectionTotals = (collection) => {
 
   return { ...totals, addressCount: allAddresses.length };
 };
+
+// A copy of the watch list without what only describes the running server: the
+// last fetched balances, their errors and the refresh queue.
+export const stripEphemeral = (collections) => {
+  const strip = (set) => ({
+    ...set,
+    addresses: (set.addresses || []).map(
+      // eslint-disable-next-line no-unused-vars
+      ({ actual, queued, error, errorMessage, ...address }) => address
+    ),
+  });
+
+  return Object.fromEntries(
+    Object.entries(collections).map(([name, collection]) => [
+      name,
+      {
+        ...strip(collection),
+        extendedKeys: collection.extendedKeys?.map(strip),
+        descriptors: collection.descriptors?.map(strip),
+      },
+    ])
+  );
+};

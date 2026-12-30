@@ -72,5 +72,18 @@ test("/backup sends the database without the bot token", async (t) => {
   memory.db.collections = {};
   const result = await importCollections({ data: backup, io: { emit() {} } });
   assert.deepEqual(result, { success: true });
-  assert.deepEqual(memory.db.collections, collections);
+  const [vault] = collections.Cold.addresses;
+  assert.deepEqual(memory.db.collections, {
+    Cold: {
+      addresses: [
+        {
+          ...vault,
+          monitor: memory.db.monitor,
+          actual: null,
+          error: false,
+          errorMessage: null,
+        },
+      ],
+    },
+  });
 });
