@@ -9,7 +9,7 @@ import logger, { shortAddress } from "./logger.js";
 // this long is abandoned so the queue can move on to the next address.
 const REQUEST_TIMEOUT_MS = 30000;
 
-const attemptCall = async (addr, testResponse, timeoutMs = REQUEST_TIMEOUT_MS) => {
+const attemptCall = async (addr, timeoutMs = REQUEST_TIMEOUT_MS) => {
   return new Promise((resolve, reject) => {
     const api = url.parse(memory.db.api);
     const options = {
@@ -32,12 +32,6 @@ const attemptCall = async (addr, testResponse, timeoutMs = REQUEST_TIMEOUT_MS) =
 
     const currentOpt = { ...options };
     currentOpt.path = `${options.path}/${addr}`;
-
-    // If we have a test response, add it to the headers
-    if (testResponse) {
-      logger.debug(`getAddressBalance with test response for ${addr}`);
-      currentOpt.headers["x-test-response"] = testResponse;
-    }
 
     const req = (api.protocol === "https:" ? https : http).request(
       currentOpt,
@@ -134,7 +128,6 @@ const attemptCall = async (addr, testResponse, timeoutMs = REQUEST_TIMEOUT_MS) =
 export default async (
   addr,
   onRateLimit,
-  testResponse,
   { timeoutMs = REQUEST_TIMEOUT_MS } = {}
 ) => {
   let retryCount = 0;
@@ -142,7 +135,7 @@ export default async (
   const baseDelay = 2000; // Start with 2 seconds
 
   while (retryCount < maxRetries) {
-    const result = await attemptCall(addr, testResponse, timeoutMs).catch((e) => {
+    const result = await attemptCall(addr, timeoutMs).catch((e) => {
       return { error: true, message: e.message };
     });
     if (!result.error) {
