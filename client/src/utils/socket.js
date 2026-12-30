@@ -109,7 +109,6 @@ export const createSocket = (url) => {
     },
     on: (event, fn) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),
     off: (event, fn) => listeners.set(event, (listeners.get(event) ?? []).filter((listener) => listener !== fn)),
-    removeAllListeners: (event) => listeners.delete(event),
     disconnect() {
       closed = true;
       clearTimeout(retryTimer);

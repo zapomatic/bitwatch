@@ -32,7 +32,7 @@ export const getExplorerUrl = (settings, hostname) => {
   return api || DEFAULT_CONFIG.api;
 };
 
-export const DEFAULT_EXPECTED_BALANCES = {
+const DEFAULT_EXPECTED_BALANCES = {
   chain_in: 0,
   chain_out: 0,
   mempool_in: 0,

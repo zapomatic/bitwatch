@@ -274,6 +274,7 @@ const CollectionRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -286,6 +287,7 @@ const CollectionRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
