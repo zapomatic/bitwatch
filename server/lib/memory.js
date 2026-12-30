@@ -74,10 +74,6 @@ const loadDb = () => {
   db.apiParallelLimit =
     toPositiveNumber(db.apiParallelLimit) ?? sampleDb.apiParallelLimit;
 
-  if (process.env.DEBUG) {
-    db.debugLogging = true;
-  }
-
   return db;
 };
 
