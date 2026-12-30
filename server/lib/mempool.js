@@ -5,6 +5,7 @@ import enqueue from "./queue/enqueue.js";
 import queue from "./queue/index.js";
 import { canonicalAddress } from "./bitcoin.js";
 import { URL } from "url";
+import { trimTrailingSlashes } from "./normalizeUrl.js";
 import { isDeepStrictEqual } from "util";
 
 let subscribedAddresses = []; // list last sent on this connection
@@ -231,7 +232,7 @@ const buildWebSocketUrl = () => {
   const protocol = apiUrl.protocol === "https:" ? "wss" : "ws";
 
   // Construct and log the full WebSocket URL
-  const wsUrl = `${protocol}://${apiUrl.host}/api/v1/ws`;
+  const wsUrl = `${protocol}://${apiUrl.host}${trimTrailingSlashes(apiUrl.pathname)}/api/v1/ws`;
   logger.network(`Mempool websocket: ${wsUrl}`);
 
   return wsUrl;

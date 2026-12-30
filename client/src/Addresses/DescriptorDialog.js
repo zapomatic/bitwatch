@@ -9,6 +9,7 @@ import {
   Box,
   Alert,
   Grid,
+  Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
@@ -80,7 +81,6 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          {error && <Alert severity="error">{error}</Alert>}
           <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
@@ -182,6 +182,12 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
             }
             title="Default Monitoring Settings"
           />
+          {descriptor && (
+            <Typography variant="caption" color="text.secondary">
+              Changing these settings updates all existing derived addresses for
+              this descriptor.
+            </Typography>
+          )}
           <TextField
             label="Notification Chat ID (optional)"
             value={formData.notify?.chatId || ""}
@@ -197,6 +203,11 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
           />
         </Box>
       </DialogContent>
+      {error && (
+        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
+          {error}
+        </Alert>
+      )}
       <DialogActions>
         <Button
           onClick={onClose}

@@ -28,15 +28,16 @@ export default async ({ data: request, io }) => {
     return { error: "Missing required fields" };
   }
 
-  // Check if descriptor already exists
-  if (
-    memory.db.collections[data.collectionName]?.descriptors?.some(
-      (d) =>
-        trim(d.name) === data.name || trim(d.descriptor) === data.descriptor
-    )
-  ) {
-    logger.error("Descriptor with this name or key already exists");
-    return { error: "Descriptor with this name or key already exists" };
+  // Check if descriptor already exists. Two branches of one xpub are separate
+  // descriptors, so only a repeated name or descriptor string is a collision.
+  const existing = memory.db.collections[data.collectionName]?.descriptors ?? [];
+  if (existing.some((d) => trim(d.name) === data.name)) {
+    logger.error("A descriptor with this name already exists");
+    return { error: "A descriptor with this name already exists" };
+  }
+  if (existing.some((d) => trim(d.descriptor) === data.descriptor)) {
+    logger.error("This descriptor already exists in this collection");
+    return { error: "This descriptor already exists in this collection" };
   }
 
   // Get all addresses in one batch

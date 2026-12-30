@@ -149,3 +149,79 @@ test("collection checks, Telegram alerts and edits keep watch details out of def
     }
   );
 });
+
+const recordRequests = async (api, fn, host = "127.0.0.1") => {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ url: req.url, origin: req.headers.origin });
+    res.writeHead(200);
+    res.end(JSON.stringify({ chain_stats: { funded_txo_sum: 1, spent_txo_sum: 0 } }));
+  });
+  await new Promise((r) => server.listen(0, host, r));
+  const port = server.address().port;
+  memory.db = { ...(memory.db || {}), api: api(port) };
+  try {
+    await fn();
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+  return seen;
+};
+
+test("a subpath endpoint keeps its base path, with or without a trailing slash", async () => {
+  for (const suffix of ["/mempool", "/mempool/"]) {
+    const seen = await recordRequests(
+      (port) => `http://127.0.0.1:${port}${suffix}`,
+      async () => {
+        const r = await getAddressBalance("addr");
+        assert.equal(r.error, undefined);
+      }
+    );
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, "/mempool/api/address/addr");
+    assert.match(seen[0].origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+  }
+});
+
+test("a root endpoint requests /api/address without a double slash", async () => {
+  for (const suffix of ["", "/"]) {
+    const seen = await recordRequests(
+      (port) => `http://127.0.0.1:${port}${suffix}`,
+      async () => {
+        await getAddressBalance("addr");
+      }
+    );
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, "/api/address/addr");
+  }
+});
+
+test("an IPv6 endpoint is reachable", async (t) => {
+  const probe = http.createServer();
+  const ipv6 = await new Promise((resolve) => {
+    probe.once("error", () => resolve(false));
+    probe.listen(0, "::1", () => resolve(true));
+  });
+  if (!ipv6) {
+    t.skip("no IPv6 loopback on this machine");
+    return;
+  }
+  await new Promise((r) => probe.close(r));
+  const seen = await recordRequests(
+    (port) => `http://[::1]:${port}`,
+    async () => {
+      const r = await getAddressBalance("addr");
+      assert.equal(r.error, undefined);
+    },
+    "::1"
+  );
+  assert.equal(seen[0].url, "/api/address/addr");
+});
+
+test("a missing or invalid endpoint returns an error instead of throwing", async () => {
+  for (const api of [undefined, "", "not a url"]) {
+    memory.db = { ...(memory.db || {}), api };
+    const r = await getAddressBalance("addr");
+    assert.equal(r.error, true);
+  }
+});
