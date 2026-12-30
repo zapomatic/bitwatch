@@ -1,10 +1,14 @@
 // `node build.mjs` writes the production client to ./build.
 // `node build.mjs --serve <port>` serves a development copy on 127.0.0.1,
 // rebuilding and reloading the page on changes under src/.
+// With --no-reload it serves a one-off build from a temporary directory, so it
+// can run beside `npm run dev` in the same checkout.
 /* global console, process, URL */
 import { context } from "esbuild";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -17,7 +21,22 @@ const { values: args } = parseArgs({
   },
 });
 const dev = args.serve !== undefined;
-const out = at(dev ? "./.dev" : "./build");
+const oneOff = dev && args["no-reload"];
+
+const temporaryOut = () => {
+  // Resolved because the macOS temporary directory is behind a symlink
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "bitwatch-client-e2e-")));
+  process.on("exit", () =>
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+  );
+  // A signal skips the exit handler unless it is turned into an exit
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => process.exit(0));
+  }
+  return dir;
+};
+
+const out = oneOff ? temporaryOut() : at(dev ? "./.dev" : "./build");
 
 const writeHtml = {
   name: "html",
@@ -30,7 +49,7 @@ const writeHtml = {
       let tags =
         `<link rel="stylesheet" href="/static/${basename(cssBundle)}">` +
         `<script defer src="/static/${basename(script)}"></script>`;
-      if (dev && !args["no-reload"]) {
+      if (dev && !oneOff) {
         tags += `<script>new EventSource("/esbuild").addEventListener("change", () => location.reload())</script>`;
       }
       const html = await readFile(at("./public/index.html"), "utf8");
@@ -41,7 +60,7 @@ const writeHtml = {
     }),
 };
 
-await rm(out, { recursive: true, force: true });
+if (!oneOff) await rm(out, { recursive: true, force: true });
 await cp(at("./public"), out, { recursive: true });
 
 const ctx = await context({
@@ -67,11 +86,11 @@ if (dev) {
   // A source error is printed by esbuild; keep serving so that fixing it recovers.
   // Without reload (the e2e tests) nobody will fix it, so fail before serving.
   await ctx.rebuild().catch(async () => {
-    if (!args["no-reload"]) return;
+    if (!oneOff) return;
     await ctx.dispose();
     process.exit(1);
   });
-  await ctx.watch();
+  if (!oneOff) await ctx.watch();
   const { port } = await ctx.serve({
     host: "127.0.0.1",
     port: Number(args.serve),

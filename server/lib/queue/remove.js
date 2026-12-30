@@ -1,8 +1,7 @@
 import queue, { locationKey } from "./index.js";
 import logger from "../logger.js";
-import memory from "../memory.js";
-import emitState from "../emitState.js";
 
+// The caller sends the state update, once its whole change is made
 export default (addresses) => {
   const initialLength = queue.items.length;
   const removed = new Set(addresses.map(locationKey));
@@ -14,9 +13,5 @@ export default (addresses) => {
     logger.debug(
       `Removed ${removedCount} items from queue. Queue size: ${queue.items.length}`
     );
-    emitState({
-      collections: memory.db.collections,
-      queueLength: queue.items.length,
-    });
   }
 };

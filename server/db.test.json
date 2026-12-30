@@ -1,7 +1,7 @@
 {
   "collections": {},
   "api": "http://localhost:3006",
-  "apiDelay": 2000,
+  "apiDelay": 50,
   "apiParallelLimit": 10,
   "debugLogging": false,
   "telegram": {

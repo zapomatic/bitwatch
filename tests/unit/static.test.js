@@ -1,8 +1,9 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import {
+import fs, {
   chmodSync,
   mkdirSync,
   mkdtempSync,
@@ -11,11 +12,14 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import fsPromises from "node:fs/promises";
 import http from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { WebSocket } from "ws";
 import serveStatic from "../../server/lib/static.js";
 import { connect, emitWithAck } from "./helpers/websocket.js";
@@ -23,6 +27,15 @@ import { connect, emitWithAck } from "./helpers/websocket.js";
 const INDEX = "<!doctype html>index";
 // Far larger than the socket buffers, so a download can be left unfinished
 const BIG = "x".repeat(32 * 1024 * 1024);
+// Random, so that it stays large when compressed
+const NOISE = randomBytes(16 * 1024 * 1024).toString("base64");
+const BUNDLE = "console.log(1);\n".repeat(200);
+const HASHED = [
+  "static/index.ABCD2345.js",
+  "static/index.ABCD2345.js.map",
+  "static/index.ZYXW7654.css",
+  "static/roboto-latin-400-normal.QRST2345.woff2",
+];
 
 const temp = mkdtempSync(path.join(tmpdir(), "bitwatch-static-"));
 const root = path.join(temp, "build");
@@ -37,6 +50,10 @@ before(async () => {
   write("build/static/js/main.js", "console.log(1)");
   write("build/favicon.ico", "icon");
   write("build/big.bin", BIG);
+  write("build/noise.txt", NOISE);
+  for (const name of HASHED) write(`build/${name}`, BUNDLE);
+  write("build/static/index.licenses.txt", BUNDLE);
+  write("build/bundle.png", BUNDLE);
   write("build/.env", "SECRET");
   write("build/locked.txt", "locked");
   chmodSync(path.join(root, "locked.txt"), 0o000);
@@ -61,13 +78,13 @@ const get = (url, { method = "GET", headers, to = port } = {}) =>
     http
       .request({ host: "127.0.0.1", port: to, path: url, method, headers })
       .on("response", (res) => {
-        let body = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => (body += chunk));
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
         res.on("error", reject);
-        res.on("end", () =>
-          resolve({ status: res.statusCode, headers: res.headers, body })
-        );
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks);
+          resolve({ status: res.statusCode, headers: res.headers, raw, body: raw.toString() });
+        });
       })
       .on("error", reject)
       .end();
@@ -112,6 +129,132 @@ test("answers 304 when the browser already has the file", async () => {
   }
   const stale = await get("/", { headers: { "If-None-Match": 'W/"0-0"' } });
   assert.equal(stale.status, 200);
+});
+
+const accept = (value, extra) => ({ headers: { "Accept-Encoding": value, ...extra } });
+const DECODE = { br: brotliDecompressSync, gzip: gunzipSync };
+
+test("compresses text files with the encoding the browser accepts", async () => {
+  for (const [header, encoding] of [
+    ["gzip, deflate, br, zstd", "br"],
+    ["gzip", "gzip"],
+    ["GZip;Q=0.5, BR", "br"],
+    ["br;q=0, gzip", "gzip"],
+    ["br ; q=0.0 , gzip;q=0.1", "gzip"],
+    ["*", "br"],
+    ["br;q=0, *", "gzip"],
+  ]) {
+    const res = await get("/static/index.ABCD2345.js", accept(header));
+    assert.equal(res.headers["content-encoding"], encoding, header);
+    assert.equal(res.headers["content-length"], undefined, header);
+    assert.equal(res.headers.vary, "Accept-Encoding", header);
+    assert.ok(res.raw.length < BUNDLE.length / 2, header);
+    assert.equal(DECODE[encoding](res.raw).toString(), BUNDLE, header);
+  }
+  const map = await get("/static/index.ABCD2345.js.map", accept("br"));
+  assert.equal(map.headers["content-encoding"], "br");
+});
+
+test("sends text files as they are when no encoding is accepted", async () => {
+  for (const header of ["", "identity", "deflate", "gzip;q=0, br;q=0", "*;q=0"]) {
+    const res = await get("/static/index.ABCD2345.js", accept(header));
+    assert.equal(res.headers["content-encoding"], undefined, header);
+    assert.equal(res.headers["content-length"], String(BUNDLE.length), header);
+    assert.equal(res.headers.vary, "Accept-Encoding", header);
+    assert.equal(res.body, BUNDLE, header);
+  }
+  const none = await get("/static/index.ABCD2345.js");
+  assert.equal(none.headers["content-encoding"], undefined);
+  assert.equal(none.headers.vary, "Accept-Encoding");
+});
+
+test("leaves small files and images uncompressed", async () => {
+  for (const url of ["/static/js/main.js", "/bundle.png"]) {
+    const res = await get(url, accept("br, gzip"));
+    assert.equal(res.headers["content-encoding"], undefined, url);
+    assert.equal(res.headers.vary, undefined, url);
+  }
+});
+
+test("gives each encoding its own ETag", async () => {
+  const url = "/static/index.ABCD2345.js";
+  const etags = {};
+  for (const encoding of ["identity", "gzip", "br"]) {
+    etags[encoding] = (await get(url, accept(encoding))).headers.etag;
+  }
+  assert.equal(new Set(Object.values(etags)).size, 3);
+  for (const [encoding, etag] of Object.entries(etags)) {
+    for (const [other, value] of Object.entries(etags)) {
+      const res = await get(url, accept(encoding, { "If-None-Match": value }));
+      assert.equal(res.status, other === encoding ? 304 : 200, `${other} for ${encoding}`);
+      assert.equal(res.headers.etag, etag);
+      assert.equal(res.headers.vary, "Accept-Encoding");
+    }
+  }
+});
+
+test("answers HEAD for a compressed file without reading it", async (t) => {
+  const url = "/static/index.ABCD2345.js";
+  const full = await get(url, accept("br"));
+  const open = t.mock.method(fs, "createReadStream");
+  syncBuiltinESMExports();
+  t.after(() => {
+    open.mock.restore();
+    syncBuiltinESMExports();
+  });
+  const head = await get(url, { method: "HEAD", ...accept("br") });
+  for (const name of ["content-encoding", "content-type", "etag", "vary", "cache-control"]) {
+    assert.equal(head.headers[name], full.headers[name], name);
+  }
+  assert.equal(head.headers["content-length"], undefined);
+  assert.equal(head.body, "");
+  assert.equal(open.mock.callCount(), 0);
+});
+
+test("lets the browser keep hashed build files for good", async () => {
+  const immutable = "public, max-age=31536000, immutable";
+  for (const name of HASHED) {
+    const res = await get(`/${name}`);
+    assert.equal(res.headers["cache-control"], immutable, name);
+    const cached = await get(`/${name}`, { headers: { "If-None-Match": res.headers.etag } });
+    assert.equal(cached.headers["cache-control"], immutable, name);
+  }
+  for (const url of ["/", "/index.html", "/static/index.licenses.txt"]) {
+    assert.equal((await get(url)).headers["cache-control"], "public, max-age=0", url);
+  }
+});
+
+test("does not let the browser keep the page served for a missing hashed file", async () => {
+  for (const url of ["/static/index.OLDHASH2.js", "/static/index.OLDHASH2.css"]) {
+    const res = await get(url);
+    assert.equal(res.body, INDEX, url);
+    assert.equal(res.headers["cache-control"], "public, max-age=0", url);
+  }
+});
+
+test("resolves the folder once, after it exists", async (t) => {
+  const later = path.join(temp, "later");
+  const other = http.createServer(serveStatic(later));
+  other.listen(0, "127.0.0.1");
+  await once(other, "listening");
+  const resolve = t.mock.method(fsPromises, "realpath");
+  syncBuiltinESMExports();
+  t.after(() => {
+    resolve.mock.restore();
+    syncBuiltinESMExports();
+    other.closeAllConnections();
+    other.close();
+  });
+  const to = other.address().port;
+
+  assert.equal((await get("/", { to })).status, 404);
+  mkdirSync(later);
+  writeFileSync(path.join(later, "index.html"), INDEX);
+  assert.equal((await get("/", { to })).status, 200);
+
+  resolve.mock.resetCalls();
+  assert.equal((await get("/config", { to })).status, 200);
+  assert.ok(resolve.mock.calls.every((call) => call.arguments[0] !== later));
 });
 
 test("the page, its files and the refusal cannot be framed by other sites", async () => {
@@ -183,9 +326,12 @@ test("closes the file when the browser leaves mid-download", {
   const openFiles = () => readdirSync("/dev/fd").length;
   const before = openFiles();
   for (let i = 0; i < 20; i++) {
-    const req = http.get({ host: "127.0.0.1", port, path: "/big.bin" });
-    await once(req, "response");
-    req.destroy();
+    for (const [url, encoding] of [["/big.bin"], ["/noise.txt", "br"], ["/noise.txt", "gzip"]]) {
+      const headers = encoding ? { "Accept-Encoding": encoding } : {};
+      const req = http.get({ host: "127.0.0.1", port, path: url, headers });
+      await once(req, "response");
+      req.destroy();
+    }
   }
   await delay(500);
   assert.ok(openFiles() < before + 10, `${before} -> ${openFiles()} open files`);

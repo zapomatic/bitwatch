@@ -3,6 +3,7 @@ import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
 import { canonicalAddress, isAddress } from "../lib/bitcoin.js";
+import queue from "../lib/queue/index.js";
 
 export default async ({ data, io }) => {
   const input = typeof data.address === "string" ? data.address.trim() : "";
@@ -55,15 +56,21 @@ export default async ({ data, io }) => {
     return { error: "Failed to save address" };
   }
 
-  enqueue({
-    collectionName: data.collectionName,
-    address,
-  });
+  enqueue(
+    {
+      collectionName: data.collectionName,
+      address,
+    },
+    { emit: false }
+  );
 
   if (data.trackWebsocket) {
     mempool.updateTrackedAddresses();
   }
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true, record: true };
 };

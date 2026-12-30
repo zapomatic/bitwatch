@@ -72,7 +72,7 @@ test("constructs an idle client and sends getMe and HTML messages over HTTP", { 
 
   assert.deepEqual(await bot.getMe(), user);
   assert.deepEqual(await bot.sendMessage("42", "<b>⚡ café</b>", { parse_mode: "HTML" }), sent);
-  assert.deepEqual(timeout.mock.calls.map(({ arguments: args }) => args), [[30_000], [30_000]]);
+  assert.deepEqual(timeout.mock.calls.map(({ arguments: args }) => args), [[45_000], [45_000]]);
   assert.deepEqual(calls.map(({ method, url, data }) => ({ method, url, data })), [
     { method: "POST", url: `/bot${TOKEN}/getMe`, data: {} },
     {
@@ -172,8 +172,8 @@ test("dispatches all text matches after message events, advances the offset and 
   ]);
   assert.ok(calls[1].time - calls[0].time >= 285);
   assert.deepEqual(calls.map(({ url, data }) => [url, data]), [
-    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 10 }],
-    [`/bot${TOKEN}/getUpdates`, { offset: 44, timeout: 10 }],
+    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 30 }],
+    [`/bot${TOKEN}/getUpdates`, { offset: 44, timeout: 30 }],
     [`/bot${TOKEN}/getUpdates`, { offset: 44, limit: 1, timeout: 0 }],
   ]);
 });
@@ -194,9 +194,9 @@ test("a poll conflict deletes the webhook and retries before dispatching message
   await bot.stopPolling();
   assert.deepEqual(errors, []);
   assert.deepEqual(calls.map(({ url, data }) => [url, data]), [
-    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 10 }],
+    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 30 }],
     [`/bot${TOKEN}/deleteWebhook`, {}],
-    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 10 }],
+    [`/bot${TOKEN}/getUpdates`, { offset: 0, timeout: 30 }],
   ]);
 });
 

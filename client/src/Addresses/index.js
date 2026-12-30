@@ -373,26 +373,16 @@ export default function Addresses() {
 
   // refresh all collections
   const handleRefresh = useCallback(() => {
-    const collectionNames = Object.keys(collections);
-    if (collectionNames.length === 0) return;
+    if (Object.keys(collections).length === 0) return;
 
-    let pendingAcknowledgements = collectionNames.length;
-    let hasErrors = false;
-    for (const collectionName of collectionNames) {
-      socketIO.emit("refreshBalance", { collectionName }, (response) => {
-        if (response?.error) hasErrors = true;
-        pendingAcknowledgements -= 1;
-        if (pendingAcknowledgements === 0) {
-          setNotification({
-            open: true,
-            message: hasErrors
-              ? "Some balance refreshes could not be queued"
-              : "Balance refresh queued",
-            severity: hasErrors ? "warning" : "success",
-          });
-        }
+    // A request that names nothing refreshes every collection
+    socketIO.emit("refreshBalance", {}, (response) => {
+      setNotification({
+        open: true,
+        message: response?.error || "Balance refresh queued",
+        severity: response?.error ? "error" : "success",
       });
-    }
+    });
   }, [collections]);
 
   const handleCloseNotification = () => {
