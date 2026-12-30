@@ -3,7 +3,7 @@ import logger from "../logger.js";
 import memory from "../memory.js";
 import emitState from "../emitState.js";
 
-export default (addresses) => {
+export default (addresses, { emit = true } = {}) => {
   const initialLength = queue.items.length;
   const removed = new Set(addresses.map(locationKey));
   queue.items = queue.items.filter(
@@ -14,9 +14,11 @@ export default (addresses) => {
     logger.debug(
       `Removed ${removedCount} items from queue. Queue size: ${queue.items.length}`
     );
-    emitState({
-      collections: memory.db.collections,
-      queueLength: queue.items.length,
-    });
+    if (emit) {
+      emitState({
+        collections: memory.db.collections,
+        queueLength: queue.items.length,
+      });
+    }
   }
 };
