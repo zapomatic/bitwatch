@@ -8,6 +8,7 @@ import telegram from "./telegram.js";
 import getAddressObj from "./getAddressObj.js";
 import resolveNotifyChatId from "./resolveNotifyChatId.js";
 import savedKeyError from "./savedKeyError.js";
+import enqueue from "./queue/enqueue.js";
 
 // Records with an alert in flight, so a check that lands during a send does not
 // send it again. Anything new it saw is picked up by the next check.
@@ -206,6 +207,19 @@ export default async ({
             descriptorName ? "descriptor" : "extended key"
           }: ${additionalAddressRecords.map((a) => a.index).join(", ")}`
         );
+        // Check them in this polling cycle. The queue runner broadcasts the state
+        // after its batch, so no update is sent for each one here.
+        for (const record of additionalAddressRecords) {
+          enqueue(
+            {
+              collectionName,
+              extendedKeyName,
+              descriptorName,
+              address: record.address,
+            },
+            { emit: false }
+          );
+        }
       }
     }
   }
