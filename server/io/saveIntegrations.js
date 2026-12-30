@@ -20,6 +20,9 @@ export default async ({ data }) => {
   // keeps the stored token and an empty string clears it.
   const { hasToken: _hasToken, ...config } = data?.telegram || {};
   config.token ??= memory.db.telegram?.token;
+  for (const field of ["token", "chatId"]) {
+    if (typeof config[field] === "string") config[field] = config[field].trim();
+  }
 
   logger.processing(`Saving integrations configuration`);
 

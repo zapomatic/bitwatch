@@ -1,4 +1,4 @@
-import memory from "../lib/memory.js";
+import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
 import getAddressObj from "../lib/getAddressObj.js";
@@ -50,7 +50,7 @@ export default async ({ data, io }) => {
       name,
       trackWebsocket,
       monitor,
-      notify: notify?.chatId ? { chatId: notify.chatId } : undefined,
+      notify: normalizeNotify(notify),
     });
   });
   if (!saved) {

@@ -1,4 +1,4 @@
-import memory from "../lib/memory.js";
+import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
 import enqueue from "../lib/queue/enqueue.js";
@@ -62,7 +62,7 @@ export default async ({ data, io }) => {
     skip: data.skip || 0,
     initialAddresses: data.initialAddresses || 5,
     monitor: { ...data.monitor },
-    notify: data.notify?.chatId ? { chatId: data.notify.chatId } : undefined,
+    notify: normalizeNotify(data.notify),
     addresses: allAddressesResult.data.map((addr) => ({
       address: addr.address,
       name: `${data.name} ${addr.index}`,

@@ -60,3 +60,12 @@ test("a new token replaces the saved one and an empty one removes it", async () 
   assert.equal(stored().token, "");
   assert.equal((await getIntegrations()).telegram.hasToken, false);
 });
+
+test("saving trims the token and chat ID, and blank counts as empty", async () => {
+  await save({ token: " 456:new\n", chatId: " 2 " });
+  assert.deepEqual(stored(), { token: "456:new", chatId: "2" });
+
+  const cleared = await save({ token: "  ", chatId: " 2 " });
+  assert.match(cleared.warning, /Telegram stays off/);
+  assert.deepEqual(stored(), { token: "", chatId: "2" });
+});

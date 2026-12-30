@@ -1,13 +1,14 @@
-import memory from "../lib/memory.js";
+import memory, { normalizeNotify } from "../lib/memory.js";
 import queue, { activeItems } from "../lib/queue/index.js";
 import logger from "../lib/logger.js";
 
 export default async ({ data, io }) => {
   const { oldName, newName = oldName, notify } = data;
+  const override = normalizeNotify(notify);
   logger.info(
     `editCollection ${oldName}${
       newName !== oldName ? ` -> ${newName}` : ""
-    }${notify !== undefined ? ` (notification override ${notify?.chatId ? "set" : "cleared"})` : ""}`
+    }${notify !== undefined ? ` (notification override ${override ? "set" : "cleared"})` : ""}`
   );
 
   if (!oldName) {
@@ -36,8 +37,8 @@ export default async ({ data, io }) => {
     // Apply a notification chat ID override when provided (blank clears it)
     if (notify !== undefined) {
       const collection = memory.db.collections[newName];
-      if (notify?.chatId) {
-        collection.notify = { chatId: notify.chatId };
+      if (override) {
+        collection.notify = override;
       } else {
         delete collection.notify;
       }
