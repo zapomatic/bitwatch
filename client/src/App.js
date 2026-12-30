@@ -13,7 +13,8 @@ import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import MuiAppBar from "@mui/material/AppBar";
 import Paper from "@mui/material/Paper";
-import React, { useState } from "react";
+import Tooltip from "@mui/material/Tooltip";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Settings as SettingsIcon,
   List as WatchListIcon,
@@ -105,6 +106,12 @@ const PAGES = {
   "/config": Configuration,
 };
 
+const PAGE_TITLES = {
+  "/": "Watch List",
+  "/integrations": "Integrations",
+  "/config": "Configuration",
+};
+
 function NotFound({ path, onHome }) {
   return (
     <Box className="crystal-panel" sx={{ p: 3, textAlign: "center" }}>
@@ -125,6 +132,12 @@ function AppContent() {
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
   const Page = PAGES[path.toLowerCase()];
+  const mainRef = useRef(null);
+
+  useEffect(() => {
+    const name = PAGE_TITLES[path.toLowerCase()] ?? "Page not found";
+    document.title = `${name} — Bitwatch`;
+  }, [path]);
 
   return (
     <Box
@@ -187,52 +200,58 @@ function AppContent() {
             aria-label="Primary"
             sx={{ display: "flex", gap: 1, alignItems: "center" }}
           >
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Watch List"
-              aria-current={path.toLowerCase() === "/" ? "page" : undefined}
-              title="Watch List"
-              data-testid="watch-list-button"
-            >
-              <WatchListIcon />
-            </IconButton>
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/integrations")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Integrations"
-              aria-current={
-                path.toLowerCase() === "/integrations" ? "page" : undefined
-              }
-              title="Integrations"
-              data-testid="integrations-button"
-            >
-              <IntegrationIcon />
-            </IconButton>
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/config")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Settings"
-              aria-current={
-                path.toLowerCase() === "/config" ? "page" : undefined
-              }
-              title="Settings"
-              data-testid="settings-button"
-            >
-              <SettingsIcon />
-            </IconButton>
+            <Tooltip title="Watch List">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Watch List"
+                aria-current={path.toLowerCase() === "/" ? "page" : undefined}
+                data-testid="watch-list-button"
+              >
+                <WatchListIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Integrations">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/integrations")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Integrations"
+                aria-current={
+                  path.toLowerCase() === "/integrations" ? "page" : undefined
+                }
+                data-testid="integrations-button"
+              >
+                <IntegrationIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Settings">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/config")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Settings"
+                aria-current={
+                  path.toLowerCase() === "/config" ? "page" : undefined
+                }
+                data-testid="settings-button"
+              >
+                <SettingsIcon />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Toolbar>
       </AppBar>
       <Box
         component="main"
+        ref={mainRef}
+        tabIndex={-1}
         sx={{
+          "&:focus": { outline: "none" },
           backgroundColor: (theme) =>
             theme.palette.mode === "light"
               ? theme.palette.grey[100]
@@ -259,7 +278,14 @@ function AppContent() {
                 {Page ? (
                   <Page />
                 ) : (
-                  <NotFound path={path} onHome={() => navigate("/")} />
+                  <NotFound
+                    path={path}
+                    onHome={() => {
+                      navigate("/");
+                      // The button unmounts here, so move focus to <main>
+                      mainRef.current?.focus();
+                    }}
+                  />
                 )}
               </Paper>
             </Grid>
