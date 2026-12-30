@@ -1,11 +1,19 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
-import { deriveAddresses, deriveAddress } from "../lib/descriptors.js";
+import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
 import { descriptorExtractPaths } from "../lib/descriptorExtractPaths.js";
 import enqueue from "../lib/queue/enqueue.js";
+import remove from "../lib/queue/remove.js";
+import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
-export default async ({ data, io }) => {
+export default async ({ data: { originalName, ...data }, io }) => {
+  if (hasPrivateKey(data.descriptor)) {
+    logger.error("editDescriptor: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   logger.info(
     `editDescriptor: ${data.collectionName}/${data.name}, gap ${
       data.gapLimit
@@ -24,43 +32,47 @@ export default async ({ data, io }) => {
     return { error: "Collection not found" };
   }
 
-  // Find descriptor by its descriptor string
   const descriptorIndex = collection.descriptors.findIndex(
-    (d) => d.descriptor === data.descriptor
+    (d) => originalName != null
+      ? d.name === originalName
+      : d.descriptor === data.descriptor
   );
   if (descriptorIndex === -1) {
     logger.error("editDescriptor: Descriptor not found");
     return { error: "Descriptor not found" };
   }
 
-  // Get existing descriptor
   const existingDescriptor = collection.descriptors[descriptorIndex];
-
-  // Only check for name conflicts if the name is actually changing
-  if (data.name !== existingDescriptor.name) {
-    const nameExists = collection.descriptors.some((d) => d.name === data.name);
-    if (nameExists) {
-      logger.error("Another descriptor with this name already exists");
-      return { error: "Another descriptor with this name already exists" };
-    }
+  const otherDescriptors = collection.descriptors.filter(
+    (_, index) => index !== descriptorIndex
+  );
+  if (otherDescriptors.some((d) => d.name === data.name)) {
+    logger.error("Another descriptor with this name already exists");
+    return { error: "Another descriptor with this name already exists" };
+  }
+  if (otherDescriptors.some((d) => d.descriptor === data.descriptor)) {
+    logger.error("Another descriptor with this descriptor string already exists");
+    return { error: "Another descriptor with this descriptor string already exists" };
   }
 
   const skip = (data.skip ?? existingDescriptor.skip) || 0;
   const count = (data.initialAddresses ?? existingDescriptor.initialAddresses) || 5;
   const previousCount = existingDescriptor.initialAddresses || 5;
-  const sameSkip = skip === (existingDescriptor.skip || 0);
+  const sameDerivation =
+    data.descriptor === existingDescriptor.descriptor &&
+    skip === (existingDescriptor.skip || 0);
 
   let derived;
-  if (!sameSkip || count !== previousCount) {
-    // Validate by trying to derive the first address.
-    try {
-      deriveAddress(data.descriptor, 0);
-    } catch (error) {
-      logger.error(`Invalid descriptor: ${error.message}`);
-      return { error: `Invalid descriptor: ${error.message}` };
-    }
-
+  if (!sameDerivation || count !== previousCount) {
     const result = deriveAddresses(data.descriptor, 0, count, skip);
+    // An empty batch (a count below one) has not shown the descriptor to be valid
+    const invalid =
+      (!result.success || !result.data.length) &&
+      descriptorError(data.descriptor);
+    if (invalid) {
+      logger.error(invalid);
+      return { error: invalid };
+    }
     if (!result.success) {
       logger.error(`Failed to derive addresses: ${result.error}`);
       return { error: result.error || "Failed to derive addresses" };
@@ -70,7 +82,7 @@ export default async ({ data, io }) => {
 
   const previousMonitor = existingDescriptor.monitor || memory.db.monitor;
   const monitor = data.monitor || previousMonitor;
-  collection.descriptors[descriptorIndex] = {
+  const updatedDescriptor = {
     ...existingDescriptor,
     ...data,
     derivationPath: descriptorExtractPaths(data.descriptor),
@@ -81,17 +93,31 @@ export default async ({ data, io }) => {
       previousMonitor,
       monitor,
       derived,
-      keepTrailing: sameSkip && count > previousCount,
+      keepTrailing: sameDerivation && count > previousCount,
     }),
   };
+
+  const saved = memory.commit(() => {
+    collection.descriptors[descriptorIndex] = updatedDescriptor;
+  });
+  if (!saved) {
+    logger.error("Failed to save descriptor changes");
+    return { error: "Failed to save descriptor changes" };
+  }
+
+  remove(existingDescriptor.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    descriptorName: existingDescriptor.name,
+  })));
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     descriptorName: data.name,
   });
+  mempool.updateTrackedAddresses();
 
-  memory.saveDb();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

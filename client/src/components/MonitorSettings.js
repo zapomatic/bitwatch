@@ -8,18 +8,24 @@ import {
   MenuItem,
   Box,
 } from "@mui/material";
-import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import {
+  NotificationsActive as NotificationsActiveIcon,
+  CheckCircle as CheckCircleIcon,
+} from "./icons.js";
 
 const MonitorSettings = ({
   value,
   onChange,
   title = "Monitoring Settings",
 }) => {
+  const id = React.useId();
   const renderMonitorSelect = (label, value, onChange) => (
     <FormControl fullWidth>
-      <InputLabel>{label}</InputLabel>
+      <InputLabel id={`${id}-${label.toLowerCase().replaceAll(" ", "-")}`}>
+        {label}
+      </InputLabel>
       <Select
+        labelId={`${id}-${label.toLowerCase().replaceAll(" ", "-")}`}
         value={value}
         onChange={onChange}
         label={label}
@@ -71,7 +77,7 @@ const MonitorSettings = ({
 
   return (
     <>
-      <Typography variant="subtitle1" sx={{ mt: 2 }}>
+      <Typography component="h3" variant="subtitle1" sx={{ mt: 2 }}>
         {title}
       </Typography>
       <Grid

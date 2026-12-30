@@ -21,6 +21,23 @@ const getCollectionNames = async (page) => {
   return names;
 };
 
+const storedExpandedStates = (page) =>
+  page.evaluate(() =>
+    JSON.parse(window.localStorage.getItem("bitwatch_expanded_collections") || "{}")
+  );
+
+const expandToggle = (page, name) =>
+  page
+    .locator("tr.collection-row", { has: page.getByTestId(`${name}-name`) })
+    .locator("button")
+    .first();
+
+// Collapsing needs two clicks: an untouched empty collection starts closed
+const saveCollapsedState = async (page, name) => {
+  await expandToggle(page, name).click();
+  await expandToggle(page, name).click();
+};
+
 export default async (page) => {
   // Navigate to addresses page
   await findAndClick(page, "watch-list-button");
@@ -67,6 +84,11 @@ export default async (page) => {
   expect(namesDescAgain).toEqual(["Test 42", "Test 2", "Donations Collection"]);
   console.log("Verified back to descending sort order");
 
+  await saveCollapsedState(page, "Test 42");
+  await saveCollapsedState(page, "Donations Collection");
+  const saved = (await storedExpandedStates(page))["Donations Collection"];
+  expect(typeof saved).toBe("boolean");
+
   // Delete Test 42 collection
   await findAndClick(page, "Test 42-delete-button");
   await expect(
@@ -76,6 +98,9 @@ export default async (page) => {
     allowOverlay: true,
   });
   await expect(page.getByTestId("Test 42-name")).not.toBeVisible();
+  await expect
+    .poll(async () => Object.keys(await storedExpandedStates(page)))
+    .not.toContain("Test 42");
   console.log("Deleted Test 42 collection");
 
   // Delete Test 2 collection
@@ -102,6 +127,12 @@ export default async (page) => {
   // Wait for the edit input to be visible and fill in new name
   const editInput = page.getByTestId("Donations Collection-edit-input");
   await expect(editInput).toBeVisible({ timeout: 10000 });
+  // Typing and cancelling leaves the saved state alone
+  const before = await storedExpandedStates(page);
+  await editInput.fill("Never saved");
+  await editInput.press("Escape");
+  expect(await storedExpandedStates(page)).toEqual(before);
+  await findAndClick(page, "Donations Collection-edit");
   await editInput.fill("Donations Clicked");
   console.log("Filled in new collection name: Donations Clicked");
 
@@ -118,6 +149,9 @@ export default async (page) => {
   // Wait for the name to update
   await expect(page.getByTestId("Donations Collection-name")).not.toBeVisible();
   await expect(page.getByTestId("Donations Clicked-name")).toBeVisible();
+  await expect
+    .poll(() => storedExpandedStates(page))
+    .toEqual({ "Donations Clicked": saved });
   console.log("Verified collection was renamed to: Donations Clicked");
 
   // Now edit again and use Enter key
@@ -140,7 +174,19 @@ export default async (page) => {
   // Wait for the name to update to final name
   await expect(page.getByTestId("Donations Clicked-name")).not.toBeVisible();
   await expect(page.getByTestId("Donations-name")).toBeVisible();
+  await expect
+    .poll(() => storedExpandedStates(page))
+    .toEqual({ Donations: saved });
   console.log("Verified collection was renamed to: Donations");
+
+  // Later sequences expect this collection to be open. A click can be lost
+  // while the renamed row settles, so retry until it is saved as open.
+  await expect(async () => {
+    if (!(await storedExpandedStates(page)).Donations) {
+      await expandToggle(page, "Donations").click();
+    }
+    expect((await storedExpandedStates(page)).Donations).toBe(true);
+  }).toPass({ timeout: 10000 });
 
   // Set a per-collection Telegram notification chat ID (issue #20)
   await findAndClick(page, "Donations-notify-button");

@@ -17,8 +17,9 @@ import saveConfig from "./saveConfig.js";
 import saveExpected from "./saveExpected.js";
 import saveIntegrations from "./saveIntegrations.js";
 
-// Export an object with event names as keys mapping to their handlers
-export default {
+// Event names mapped to their handlers. A function, so that handlers in an import
+// cycle with the WebSocket handlers (through the queue) are read after loading.
+export default () => ({
   addAddress,
   addCollection,
   addDescriptor,
@@ -37,4 +38,4 @@ export default {
   saveConfig,
   saveExpected,
   saveIntegrations,
-};
+});

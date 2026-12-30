@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { WebSocketServer } from "ws";
+import deleteItem from "../../server/io/delete.js";
+import editAddress from "../../server/io/editAddress.js";
+import socketIO from "../../server/io/index.js";
+import memory from "../../server/lib/memory.js";
+import mempool from "../../server/lib/mempool.js";
+import queue from "../../server/lib/queue/index.js";
+
+// Behaves like Mempool: each list replaces the last, and a list over the cap
+// is answered with an error and tracks nothing
+const startMempool = async (t, maxTracked) => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  t.after(async () => {
+    for (const socket of server.clients) socket.terminate();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const lists = [];
+  server.on("connection", (socket) => {
+    socket.on("message", (data) => {
+      const addresses = JSON.parse(data)["track-addresses"];
+      if (!addresses) return;
+      lists.push(addresses);
+      if (addresses.length > maxTracked) {
+        socket.send(
+          JSON.stringify({
+            "track-addresses-error": `too many addresses requested, this connection supports tracking a maximum of ${maxTracked} addresses`,
+          })
+        );
+      }
+      server.emit("list");
+    });
+    socket.send(JSON.stringify({ mempoolInfo: {} }));
+  });
+
+  await once(server, "listening");
+  const waitForLists = async (count) => {
+    const signal = globalThis.AbortSignal.timeout(3000);
+    while (lists.length < count) await once(server, "list", { signal });
+    return lists;
+  };
+  const send = async (message) => {
+    for (const socket of server.clients) socket.send(JSON.stringify(message));
+    await delay(100);
+  };
+  return { lists, waitForLists, send, api: `http://127.0.0.1:${server.address().port}` };
+};
+
+const setup = async (t, maxTracked) => {
+  const server = await startMempool(t, maxTracked);
+  const record = (address) => ({ address, name: address, trackWebsocket: true });
+  memory.db = {
+    api: server.api,
+    collections: {
+      wallet: {
+        addresses: [record("first")],
+        extendedKeys: [{ name: "key", addresses: [record("second")] }],
+      },
+    },
+  };
+  t.mock.method(memory, "saveDb", () => true);
+  queue.items = [{ address: "waiting", collectionName: "wallet" }];
+  const io = new EventEmitter();
+  socketIO.io = io; // the queue reports its state here
+  mempool.reconnect(io); // closes the previous test's connection
+  return { server, io };
+};
+
+const transactions = (address) => ({
+  "multi-address-transactions": {
+    [address]: { mempool: [{ txid: "new" }], confirmed: [], removed: [] },
+  },
+});
+
+const queued = () => queue.items.map(({ address }) => address);
+
+test("both addresses are tracked and re-checked ahead of the queue", async (t) => {
+  const { server, io } = await setup(t, 2);
+  assert.deepEqual(await server.waitForLists(1), [["first", "second"]]);
+
+  await server.send(transactions("second"));
+  await server.send(transactions("second"));
+  assert.deepEqual(queued(), ["second", "waiting"]);
+  assert.equal(queue.items[0].extendedKeyName, "key");
+
+  await editAddress({
+    io,
+    data: {
+      collectionName: "wallet",
+      address: "first",
+      name: "first",
+      monitor: {},
+      trackWebsocket: false,
+    },
+  });
+  assert.deepEqual((await server.waitForLists(2))[1], ["second"]);
+});
+
+test("a server cap of one keeps one address live", async (t) => {
+  const { server } = await setup(t, 1);
+  assert.deepEqual(await server.waitForLists(2), [["first", "second"], ["first"]]);
+
+  // The cap is remembered, so an unchanged selection is not sent again
+  assert.equal(mempool.updateTrackedAddresses(), true);
+  await delay(100);
+  assert.equal(server.lists.length, 2);
+
+  memory.db.collections.wallet.addresses[0].trackWebsocket = false;
+  mempool.updateTrackedAddresses();
+  assert.deepEqual((await server.waitForLists(3))[2], ["second"]);
+});
+
+test("deleting a key untracks only addresses with no remaining tracked copy", async (t) => {
+  const { server, io } = await setup(t, 3);
+  await server.waitForLists(1);
+
+  const { collections } = memory.db;
+  const key = collections.wallet.extendedKeys[0];
+  collections.backup = { addresses: [{ ...key.addresses[0] }] };
+  key.addresses.push({ address: "third", trackWebsocket: true });
+  mempool.updateTrackedAddresses();
+  assert.deepEqual((await server.waitForLists(2))[1], ["first", "second", "third"]);
+
+  assert.deepEqual(
+    await deleteItem({ data: { collectionName: "wallet", extendedKeyName: "key" }, io }),
+    { success: true }
+  );
+  assert.deepEqual((await server.waitForLists(3))[2], ["first", "second"]);
+});

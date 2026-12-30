@@ -1,8 +1,8 @@
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
-import * as bitcoin from "bitcoinjs-lib";
 import logger from "./logger.js";
 import { convertExtendedKey, getKeyNetwork } from "./extendedKeyUtils.js";
+import { scriptAddress } from "./scriptAddress.js";
 
 const bip32 = BIP32Factory(ecc);
 
@@ -208,11 +208,12 @@ export const parseDescriptor = (descriptor) => {
 // Derive addresses from a descriptor
 export const deriveAddresses = (descriptor, startIndex, count, skip = 0) => {
   const addresses = [];
+  let derive;
   for (let i = 0; i < count; i++) {
     const index = startIndex + skip + i;
     try {
-      const address = deriveAddress(descriptor, index);
-      addresses.push(address);
+      derive ??= compileDescriptor(descriptor);
+      addresses.push(derive(index));
     } catch (error) {
       logger.error(`Failed to derive address at index ${index}: ${error.message}`);
       return {
@@ -241,90 +242,113 @@ function parseDescriptorType(descriptor) {
   return { wrappers, inner };
 }
 
-// Derive a single address from a descriptor
-export const deriveAddress = (descriptor, index) => {
-  const { wrappers, inner } = parseDescriptorType(descriptor);
-  let isMulti = wrappers.includes("multi") || wrappers.includes("sortedmulti");
-  let isSorted = wrappers.includes("sortedmulti");
-  let threshold = 1;
-  let keys = [];
+// Script type for each chain of wrappers, outermost first, without multi()
+const SINGLE_KEY_TYPES = {
+  pkh: "p2pkh",
+  wpkh: "p2wpkh",
+  "sh,wpkh": "p2sh-p2wpkh",
+  wsh: "p2wsh",
+  "sh,wsh": "p2sh-p2wsh",
+  tr: "p2tr",
+};
+const MULTISIG_TYPES = { sh: "p2sh", wsh: "p2wsh", "sh,wsh": "p2sh-p2wsh" };
+
+// One key of a descriptor, decoded and derived up to its first "*". Returns the
+// public key at an index.
+const compileKey = (key) => {
+  const keyMatch = key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/);
+  const xpub = keyMatch ? keyMatch[2] : key;
+  const path = keyMatch && keyMatch[3] ? keyMatch[3].replace(/^\//, "") : "";
+  const segments = path ? path.split("/") : ["*"];
+
+  const step = (node, seg, index) => {
+    if (seg === "*") return node.derive(index);
+    if (/^\d+$/.test(seg)) return node.derive(parseInt(seg, 10));
+    // An xpub cannot derive hardened children, and parseInt would silently
+    // turn "0'" or "0h" into "0", watching the wrong branch.
+    throw new Error(
+      `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+    );
+  };
+
+  const wildcard = segments.indexOf("*");
+  const fixed = wildcard === -1 ? segments.length : wildcard;
+  const base = segments
+    .slice(0, fixed)
+    .reduce(step, bip32.fromBase58(xpub, getKeyNetwork(xpub)));
+  const rest = segments.slice(fixed);
+
+  return (index) =>
+    rest.reduce((node, seg) => step(node, seg, index), base).publicKey;
+};
+
+// Parse a descriptor once and return the function that derives it at an index
+export const compileDescriptor = (descriptor) => {
+  // Wallet exports end in a checksum, which is dropped without being verified
+  const text = descriptor.trim().replace(/#.{8}$/, "");
+  if (text.includes("<") && text.includes(";")) {
+    throw new Error(
+      "Add receive and change as two descriptors: one ending in /0/* and one ending in /1/*."
+    );
+  }
+  const { wrappers, inner } = parseDescriptorType(text);
+  const isMulti =
+    wrappers.includes("multi") || wrappers.includes("sortedmulti");
+  const isSorted = wrappers.includes("sortedmulti");
+  let threshold;
+  let keys = [inner];
   if (isMulti) {
     const multiMatch = inner.match(/^(\d+),(.+)$/);
     if (!multiMatch) throw new Error("Invalid multi descriptor");
     threshold = parseInt(multiMatch[1], 10);
     keys = multiMatch[2].split(",").map((k) => k.trim());
-  } else {
-    keys = [inner];
   }
+  const chain = isMulti ? wrappers.slice(0, -1) : wrappers;
+  const type = (isMulti ? MULTISIG_TYPES : SINGLE_KEY_TYPES)[chain.join()];
 
-  // Derive all public keys
-  const pubs = keys.map((key) => {
-    const keyMatch = key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/);
-    const xpub = keyMatch ? keyMatch[2] : key;
-    const path = keyMatch && keyMatch[3] ? keyMatch[3].replace(/^\//, "") : "";
-    let node = bip32.fromBase58(xpub, getKeyNetwork(xpub));
-    if (path) {
-      for (const seg of path.split("/")) {
-        node =
-          seg === "*" ? node.derive(index) : node.derive(parseInt(seg, 10));
-      }
-    } else {
-      node = node.derive(index);
-    }
-    return node.publicKey;
-  });
+  // Keys are compiled on first use, so that of several faults the same one is
+  // reported as when each key was decoded and derived in turn
+  const compiled = [];
 
-  // Build the right payment
-  let payment;
-  if (isMulti) {
-    const usePubs = isSorted ? [...pubs].sort(Buffer.compare) : pubs;
-    const ms = bitcoin.payments.p2ms({ m: threshold, pubkeys: usePubs });
-    if (wrappers[0] === "wsh") {
-      payment = bitcoin.payments.p2wsh({ redeem: ms });
-    } else if (wrappers[0] === "sh") {
-      payment = bitcoin.payments.p2sh({ redeem: ms });
-    } else {
-      throw new Error("Unsupported multisig wrapper");
+  return (index) => {
+    const pubs = keys.map((key, i) => (compiled[i] ??= compileKey(key))(index));
+
+    if (!type) {
+      throw new Error(
+        isMulti
+          ? "Unsupported multisig wrapper"
+          : "Unsupported descriptor type: " + wrappers.join("(")
+      );
     }
-  } else if (wrappers[0] === "pkh") {
-    payment = bitcoin.payments.p2pkh({ pubkey: pubs[0] });
-  } else if (wrappers[0] === "wpkh") {
-    payment = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-  } else if (wrappers[0] === "sh" && wrappers[1] === "wpkh") {
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    payment = bitcoin.payments.p2sh({ redeem: p2wpkh });
-  } else if (wrappers[0] === "sh" && wrappers[1] === "wsh") {
-    // sh(wsh(...))
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    const p2wsh = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-    payment = bitcoin.payments.p2sh({ redeem: p2wsh });
-  } else if (wrappers[0] === "wsh" && wrappers.length === 1) {
-    // wsh(single-key) → wrap P2WPKH in P2WSH
-    const p2wpkh = bitcoin.payments.p2wpkh({ pubkey: pubs[0] });
-    payment = bitcoin.payments.p2wsh({ redeem: p2wpkh });
-  } else if (wrappers[0] === "tr") {
-    // Taproot (BIP86) expects x-only pubkey (32 bytes)
-    // Extract the original extended key from the descriptor
-    const keyMatch = inner.match(
-      /^(\[.*\])?([A-Za-z0-9]+[1-9A-HJ-NP-Za-km-z]+)(\/.*)?$/
-    );
-    if (!keyMatch) throw new Error("Invalid key format in Taproot descriptor");
-    const xpub = keyMatch[2];
-    const network = getKeyNetwork(xpub);
-    payment = bitcoin.payments.p2tr({
-      pubkey: pubs[0].subarray(1, 33), // Convert 33-byte pubkey to 32-byte x-only
-      network,
+
+    const address = scriptAddress({
+      type,
+      // BIP67 order depends on the derived keys, so it differs between indices
+      pubkeys: isSorted ? pubs.sort(Buffer.compare) : pubs,
+      threshold,
     });
-  } else {
-    throw new Error("Unsupported descriptor type: " + wrappers.join("("));
-  }
 
-  if (!payment?.address) {
-    throw new Error("Failed to generate address");
-  }
+    if (!address) {
+      throw new Error("Failed to generate address");
+    }
 
-  return {
-    address: payment.address,
-    index,
+    return {
+      address,
+      index,
+    };
   };
+};
+
+// Derive a single address from a descriptor
+export const deriveAddress = (descriptor, index) =>
+  compileDescriptor(descriptor)(index);
+
+// What to tell the user about a descriptor that cannot be derived at all, or null
+export const descriptorError = (descriptor) => {
+  try {
+    deriveAddress(descriptor, 0);
+    return null;
+  } catch (error) {
+    return `Invalid descriptor: ${error.message}`;
+  }
 };

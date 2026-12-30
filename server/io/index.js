@@ -1,6 +1,7 @@
-import { Server as io } from "socket.io";
+import createWsServer from "../lib/wsServer.js";
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
+import isAllowedOrigin from "../lib/isAllowedOrigin.js";
 import handlers from "./handlers.js";
 
 const socketIO = {
@@ -8,47 +9,22 @@ const socketIO = {
   init: (server) => {
     if (socketIO.io) return socketIO.io;
 
-    socketIO.io = new io(server, {
-      maxHttpBufferSize: 100e6,
-      cors: {
-        origin: true,
-        credentials: true,
-        methods: ["GET", "POST"],
-        allowedHeaders: ["Content-Type", "Authorization"],
-      },
-    });
-
-    socketIO.io.on("connection", function (socket) {
-      const socketID = socket.id;
-      const ip = socket.handshake.address.replace("::ffff:", "");
-      logger.websocket(`Socket connected from ${ip} (ID: ${socketID})`);
-
-      // Send initial state on connection
-      socket.emit("updateState", {
-        collections: memory.db.collections,
-        monitor: memory.db.monitor,
-      });
-
-      // Register handlers
-      Object.entries(handlers).forEach(([event, handler]) => {
-        // logger.debug(`Registering handler for ${event}`);
-        socket.on(event, async (data = {}, cb) => {
-          // Names only: values can hold extended keys and the Telegram token
-          logger.debug(
-            `socket.on ${event}: collection ${
-              data?.collectionName ?? data?.oldName ?? "-"
-            }, fields ${Object.keys(data || {}).join(", ")}`
+    socketIO.io = createWsServer(server, {
+      maxPayload: 100e6,
+      // Refuses other websites. The cors option would not cover WebSockets.
+      verifyClient: ({ req }) => {
+        const allowed = isAllowedOrigin(req.headers);
+        if (!allowed) {
+          const { origin, host } = req.headers;
+          logger.warning(
+            `Refused socket connection from origin ${origin} (host ${host})`
           );
-          const handlerData = {
-            data: { ...(data || {}) },
-            socketID,
-            io: socketIO.io,
-          };
-          const result = await handler(handlerData);
-          cb && cb(result || {});
-        });
-      });
+        }
+        return allowed;
+      },
+      onConnection,
     });
+    return socketIO.io;
   },
   // Add method to emit clean state
   emitState: () => {
@@ -60,5 +36,41 @@ const socketIO = {
     }
   },
 };
+
+function onConnection(socket) {
+  const socketID = socket.id;
+  const ip = socket.address.replace("::ffff:", "");
+  logger.websocket(`Socket connected from ${ip} (ID: ${socketID})`);
+
+  socket.emit("updateState", {
+    collections: memory.db.collections,
+    monitor: memory.db.monitor,
+  });
+
+  for (const [event, handler] of Object.entries(handlers())) {
+    socket.on(event, async (data = {}, reply) => {
+      // Names only: values can hold extended keys and the Telegram token
+      logger.debug(
+        `socket.on ${event}: collection ${
+          data?.collectionName ?? data?.oldName ?? "-"
+        }, fields ${Object.keys(data || {}).join(", ")}`
+      );
+      const handlerData = {
+        data: { ...(data || {}) },
+        socketID,
+        io: socketIO.io,
+      };
+      let result;
+      try {
+        result = await handler(handlerData);
+      } catch (error) {
+        logger.error(`socket.on ${event} failed: ${error?.message ?? error}`);
+        reply?.({ error: error?.message || "Unexpected server error" });
+        return;
+      }
+      reply?.(result || {});
+    });
+  }
+}
 
 export default socketIO;

@@ -1,10 +1,11 @@
 import fs from "fs";
 import memory from "./memory.js";
-import logger from "./logger.js";
-import TelegramBot from "node-telegram-bot-api";
+import logger, { shortAddress } from "./logger.js";
+import TelegramClient from "./telegramClient.js";
 import {
   acceptChanges,
   addAddressFromCommand,
+  BALANCE_TYPES,
   escapeHtml,
   formatAddressLink,
   formatSats,
@@ -17,14 +18,17 @@ import {
 
 let bot = null;
 let isConnected = false;
-let reconnectionTimeout = null;
+let pendingReconnect = null;
 let healthCheckInterval = null;
 let reconnectionAttempts = 0;
-const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_BACKOFF = 5000;
+const MAX_RECONNECT_DELAY = 60000;
+let pending = Promise.resolve();
 
-// Keep track of alerts we've already sent
-const sentAlerts = new Map();
+// Telegram allows one poller per token, so connects and cleanups run one at a
+// time: an overlapping connect would leave a bot that nothing can stop. A task
+// must not await serialize() itself, or it would wait on itself forever.
+const serialize = (task) => (pending = pending.catch(() => {}).then(task));
 
 // Collect every chat ID that is allowed to receive notifications: the global
 // default plus any per-collection / per-key / per-descriptor / per-address
@@ -50,68 +54,68 @@ const getConfiguredChatIds = () => {
   return ids;
 };
 
-// Telegram redelivers updates until a later poll confirms them. Confirm what
-// this bot handled so its replacement does not run the same command again.
-const confirmUpdates = async (oldBot) => {
-  const offset = oldBot._polling?.options.params.offset;
-  if (!offset) return;
-  try {
-    await oldBot.getUpdates({ offset, limit: 1, timeout: 0 });
-  } catch (error) {
-    logger.warning(`Failed to confirm Telegram updates: ${error.message}`);
-  }
-};
-
-const cleanup = async () => {
-  if (bot) {
-    logger.info("Cleaning up Telegram bot instance");
-    if (bot.isPolling()) {
-      await bot.stopPolling();
-    }
-    await confirmUpdates(bot);
-    bot = null;
-  }
-  if (reconnectionTimeout) clearTimeout(reconnectionTimeout);
-  if (healthCheckInterval) clearInterval(healthCheckInterval);
+const cleanup = async ({ resetAttempts = true } = {}) => {
+  clearTimeout(pendingReconnect?.timeout);
+  pendingReconnect = null;
+  clearInterval(healthCheckInterval);
+  healthCheckInterval = null;
   isConnected = false;
-  reconnectionAttempts = 0;
-  sentAlerts.clear();
+  if (resetAttempts) reconnectionAttempts = 0;
+
+  const previousBot = bot;
+  bot = null;
+  if (previousBot) {
+    logger.info("Cleaning up Telegram bot instance");
+    if (previousBot.isPolling()) {
+      await previousBot.stopPolling();
+    }
+    // Confirm handled updates so a replacement bot does not run them again.
+    try {
+      await previousBot.confirmUpdates();
+    } catch {
+      logger.warning("Failed to confirm Telegram updates");
+    }
+  }
   return true;
 };
 
 const reconnect = () => {
-  if (reconnectionAttempts >= MAX_RECONNECT_ATTEMPTS) {
-    logger.error("Max reconnection attempts reached. Giving up.");
-    return;
-  }
+  if (pendingReconnect) return;
   reconnectionAttempts++;
-  const delay = RECONNECT_BACKOFF * reconnectionAttempts;
+  const delay = Math.min(
+    RECONNECT_BACKOFF * reconnectionAttempts,
+    MAX_RECONNECT_DELAY
+  );
   logger.info(`Attempting to reconnect in ${delay / 1000}s...`);
-  if (reconnectionTimeout) clearTimeout(reconnectionTimeout);
-  reconnectionTimeout = setTimeout(() => init(false), delay);
+  const retry = { timeout: null };
+  pendingReconnect = retry;
+  retry.timeout = setTimeout(() => {
+    retry.timeout = null;
+    // A save or shutdown can cancel this retry while it waits for the queue.
+    return serialize(() => {
+      if (pendingReconnect !== retry) return;
+      pendingReconnect = null;
+      return connect(false);
+    });
+  }, delay);
 };
 
 const healthCheck = async () => {
-  if (!bot || !isConnected) {
-    logger.warning(
-      "Health check failed: bot not connected. Attempting to reconnect."
-    );
-    reconnect();
-    return;
-  }
+  const currentBot = bot;
+  if (!currentBot || !isConnected) return;
 
   try {
-    await bot.getMe();
-    // logger.info("Health check passed.");
-  } catch (error) {
-    logger.error(`Health check failed: ${error.message}`);
+    await currentBot.getMe();
+  } catch {
+    if (bot !== currentBot) return;
+    logger.error("Telegram health check failed");
     isConnected = false;
     reconnect();
   }
 };
 
-const init = async (sendTestMessage = false) => {
-  await cleanup();
+const connect = async (sendTestMessage) => {
+  await cleanup({ resetAttempts: sendTestMessage });
 
   if (!memory.db.telegram?.token || !memory.db.telegram?.chatId) {
     logger.warning("Telegram not configured - missing token or chat ID");
@@ -128,6 +132,7 @@ const init = async (sendTestMessage = false) => {
     logger.info("Test mode: creating test bot instance");
     bot = {
       stopPolling: () => logger.info("Test bot: stopPolling called"),
+      confirmUpdates: async () => {},
       isPolling: () => true,
       startPolling: () => logger.info("Test bot: startPolling called"),
       onText: (_pattern, _callback) =>
@@ -140,48 +145,41 @@ const init = async (sendTestMessage = false) => {
     };
     isConnected = true;
     reconnectionAttempts = 0;
-    if (healthCheckInterval) clearInterval(healthCheckInterval);
     healthCheckInterval = setInterval(healthCheck, 30000);
     return { success: true };
   }
 
-  const createBot = async () => {
-    try {
-      logger.info("Creating new Telegram bot instance");
-      const newBot = new TelegramBot(memory.db.telegram.token, {
-        polling: false,
-      });
-
-      await newBot.getMe();
-      logger.info("Bot token validated successfully");
-      isConnected = true;
-      reconnectionAttempts = 0;
-      if (healthCheckInterval) clearInterval(healthCheckInterval);
-      healthCheckInterval = setInterval(healthCheck, 30000);
-      return newBot;
-    } catch (error) {
-      logger.error(`Failed to create/validate Telegram bot: ${error.message}`);
-      isConnected = false;
-      return null;
-    }
-  };
-
-  bot = await createBot();
-  if (!bot) {
-    reconnect();
-    return { success: false, error: "Invalid Telegram token" };
+  let currentBot;
+  try {
+    logger.info("Creating new Telegram bot instance");
+    currentBot = new TelegramClient(memory.db.telegram.token, {
+      baseUrl: process.env.TELEGRAM_API_URL,
+    });
+    await currentBot.getMe();
+  } catch (error) {
+    logger.error("Failed to create or validate Telegram bot");
+    // Only 401 and 404 mean the token cannot work on retry.
+    const invalidToken = [401, 404].includes(error.response?.statusCode);
+    const createError = invalidToken
+      ? "Invalid Telegram token. Check the bot token from @BotFather."
+      : "Couldn't reach Telegram. Check the server's connection, then save again.";
+    if (!invalidToken) reconnect();
+    return { success: false, error: createError };
   }
+  logger.info("Bot token validated successfully");
+  bot = currentBot;
+  isConnected = true;
+  reconnectionAttempts = 0;
+  healthCheckInterval = setInterval(healthCheck, 30000);
 
   // Listener rejections are not handled by the bot library; catch so a failed
   // reply cannot crash the process.
   const reply = (chatId, message) =>
-    bot
+    currentBot
       .sendMessage(chatId, message, { parse_mode: "HTML" })
-      .catch((error) =>
-        logger.error(`Telegram reply to chat ${chatId} failed: ${error.message}`)
-      );
+      .catch(() => logger.error("Telegram reply failed"));
 
-  bot.onText(/^\/start(?:@\w+)?$/, async (msg) => {
+  currentBot.onText(/^\/start(?:@\w+)?$/, async (msg) => {
     const chatId = msg.chat.id;
     const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it in the Bitwatch Telegram configuration (globally, or on a specific collection/address)\n3. Click Save to test the connection\n\nCurrent status: ${
       getConfiguredChatIds().has(String(chatId))
@@ -199,22 +197,20 @@ const init = async (sendTestMessage = false) => {
     String(msg.chat.id) === String(memory.db.telegram.chatId);
 
   const onAdminCommand = (name, handler) =>
-    bot.onText(
+    currentBot.onText(
       new RegExp(`^\\/${name}(?:@\\w+)?(?:\\s+(.+))?$`),
       (msg, match) =>
         // Listener rejections are not handled by the bot library; catch so a
         // failed send cannot crash the process.
-        runAdminCommand(name, handler, msg, match).catch(async (error) => {
-          logger.error(`Telegram /${name} failed: ${error.message}`);
+        runAdminCommand(name, handler, msg, match).catch(async () => {
+          logger.error(`Telegram /${name} failed`);
           try {
-            await bot.sendMessage(
+            await currentBot.sendMessage(
               msg.chat.id,
               `❌ /${name} failed. Check the Bitwatch server log.`
             );
-          } catch (sendError) {
-            logger.error(
-              `Telegram /${name} failure reply failed: ${sendError.message}`
-            );
+          } catch {
+            logger.error(`Telegram /${name} failure reply failed`);
           }
         })
     );
@@ -222,18 +218,18 @@ const init = async (sendTestMessage = false) => {
   const runAdminCommand = async (name, handler, msg, match) => {
     const chatId = msg.chat.id;
     if (!isAdminChat(msg)) {
-      logger.warning(`🚫 Telegram /${name} rejected from chat ${chatId}`);
-      await bot.sendMessage(
+      logger.warning(`🚫 Telegram /${name} rejected outside the main chat`);
+      await currentBot.sendMessage(
         chatId,
         "❌ Commands are only available from the main Bitwatch chat ID.",
         { parse_mode: "HTML" }
       );
       return;
     }
-    logger.telegram(`Telegram /${name} from chat ${chatId}`);
+    logger.telegram(`Telegram /${name} from the main chat`);
     const result = await handler(match?.[1]?.trim(), chatId);
     if (!result) return;
-    await bot.sendMessage(
+    await currentBot.sendMessage(
       chatId,
       result.error ? `❌ ${escapeHtml(result.error)}` : result.message,
       getMessageOptions()
@@ -258,15 +254,17 @@ const init = async (sendTestMessage = false) => {
     // The main chat may be a group, so the bot token must not leave the server.
     const backup = JSON.parse(fs.readFileSync(memory.dbFile, "utf8"));
     delete backup.telegram?.token;
-    await bot.sendDocument(
+    await currentBot.sendDocument(
       chatId,
       Buffer.from(JSON.stringify(backup, null, 2)),
-      { caption: "Bitwatch database backup. The bot token is not included." },
-      { filename: "bitwatch-backup.json", contentType: "application/json" }
+      {
+        caption: "Bitwatch database backup. The bot token is not included.",
+        filename: "bitwatch-backup.json",
+      }
     );
   });
 
-  bot.on("message", async (msg) => {
+  currentBot.on("message", async (msg) => {
     if (!msg.text || msg.text.startsWith("/")) return;
     const chatId = msg.chat.id;
     if (!getConfiguredChatIds().has(String(chatId))) {
@@ -277,19 +275,19 @@ const init = async (sendTestMessage = false) => {
     }
   });
 
-  bot.on("polling_error", (error) => {
-    logger.error(`[polling_error] ${error.code} - ${error.message}`);
+  currentBot.on("polling_error", () => {
+    if (bot !== currentBot) return;
+    logger.error("Telegram polling failed");
     isConnected = false;
+    // Abort immediately without waiting for the polling loop that emitted this event.
+    currentBot.stopPolling().catch(() => {});
     reconnect();
   });
 
-  // Not awaited: it resolves only when the first poll ends, up to 10s later.
-  // Poll errors arrive on the polling_error listener above.
-  bot
+  // The polling promise runs until shutdown. Request errors arrive via the listener.
+  currentBot
     .startPolling()
-    .catch((error) =>
-      logger.error(`Failed to start Telegram polling: ${error.message}`)
-    );
+    .catch(() => logger.error("Failed to start Telegram polling"));
 
   if (sendTestMessage) {
     const success = await sendMessage(
@@ -301,7 +299,11 @@ const init = async (sendTestMessage = false) => {
     } else {
       logger.error("Failed to send test message");
       await cleanup();
-      return { success: false, error: "Failed to send test message" };
+      return {
+        success: false,
+        error:
+          "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
+      };
     }
   } else {
     logger.success("Telegram bot initialized");
@@ -309,33 +311,49 @@ const init = async (sendTestMessage = false) => {
   }
 };
 
+const init = (sendTestMessage = false) =>
+  serialize(() => connect(sendTestMessage));
+
+const describeChat = (chatId) =>
+  String(chatId) === String(memory.db.telegram?.chatId)
+    ? "main chat"
+    : "override chat";
+
 const sendMessage = async (message, chatId) => {
+  const currentBot = bot;
   const targetChatId = chatId || memory.db.telegram?.chatId;
-  if (!bot || !isConnected || !targetChatId) {
+  if (!currentBot || !isConnected || !targetChatId) {
     logger.warning("sendMessage called but bot not ready.");
     return false;
   }
 
   try {
-    const result = await bot.sendMessage(
+    const result = await currentBot.sendMessage(
       targetChatId,
       message,
       getMessageOptions()
     );
     return !!result;
   } catch (error) {
-    logger.error(`Failed to send Telegram message: ${error.message}`);
-    if (error.code === "ETELEGRAM" && error.response && error.response.body) {
-      logger.error(`Telegram API error: ${error.response.body.description}`);
+    // Telegram answered 400/403 for this chat only (bot blocked, chat ID wrong).
+    // The connection is fine, so keep the bot up for every other chat.
+    const status =
+      error.code === "ETELEGRAM" ? error.response?.statusCode : undefined;
+    if (status === 400 || status === 403) {
+      logger.error(
+        `Telegram rejected message to ${describeChat(targetChatId)} (HTTP ${status})`
+      );
+      return false;
     }
-    isConnected = false;
-    reconnect();
+    logger.error(
+      `Failed to send Telegram message to ${describeChat(targetChatId)}`
+    );
+    if (bot === currentBot) {
+      isConnected = false;
+      reconnect();
+    }
     return false;
   }
-};
-
-const getAlertKey = (collection, name, address, type, value) => {
-  return `${collection}/${name}/${address}/${type}:${value}`;
 };
 
 const notifyBalanceChange = async (
@@ -347,58 +365,28 @@ const notifyBalanceChange = async (
 ) => {
   const targetChatId = chatId || memory.db.telegram?.chatId;
   if (!bot || !isConnected || !targetChatId) {
-    logger.warning(
-      `Balance changed on ${collection}/${name} (${address}) but Telegram not configured - ${
+    // Undelivered changes are retried at every check, so stay quiet for
+    // users who never set Telegram up.
+    logger[memory.db.telegram?.token ? "warning" : "debug"](
+      `Balance changed for ${shortAddress(address)} but Telegram unavailable - ${
         !bot ? "bot not initialized" : "not connected or missing chat ID"
       }`
     );
     return false;
   }
 
-  const changeMessages = [];
-
-  const processChange = (type, value) => {
-    const key = getAlertKey(collection, name, address, type, value);
-    if (!sentAlerts.has(key)) {
-      let label = "";
-      switch (type) {
-        case "chain_in":
-          label = "Chain In";
-          break;
-        case "chain_out":
-          label = "Chain Out";
-          break;
-        case "mempool_in":
-          label = "Mempool In";
-          break;
-        case "mempool_out":
-          label = "Mempool Out";
-          break;
-      }
-      changeMessages.push(`${label}: ${formatSats(value)}`);
-      sentAlerts.set(key, true);
-    }
-  };
-
-  if (typeof changes.chain_in === "number")
-    processChange("chain_in", changes.chain_in);
-  if (typeof changes.chain_out === "number")
-    processChange("chain_out", changes.chain_out);
-  if (typeof changes.mempool_in === "number")
-    processChange("mempool_in", changes.mempool_in);
-  if (typeof changes.mempool_out === "number")
-    processChange("mempool_out", changes.mempool_out);
-
-  if (changeMessages.length === 0) return true;
-
-  const msg = changeMessages.join("\n");
+  const changedTypes = BALANCE_TYPES.filter(([type]) => type in changes);
+  const msg = changedTypes
+    .map(([type, label]) => `${label}: ${formatSats(changes[type])}`)
+    .join("\n");
   const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(collection)}/${escapeHtml(name)} (${formatAddressLink(
     address
   )})\n${msg}\n`;
 
   logger.telegram(
-    `Telegram Alert Send: ${collection}/${name} (${address}) -> chat ${targetChatId}, msg: ${msg}`
+    `Telegram alert ${changedTypes.map(([type]) => type).join(", ")} for ${shortAddress(address)} to ${describeChat(targetChatId)}`
   );
+  logger.debug(`Telegram alert for ${collection}/${name} (${address}): ${msg}`);
   return await sendMessage(message, targetChatId);
 };
 
@@ -406,5 +394,5 @@ export default {
   init,
   sendMessage,
   notifyBalanceChange,
-  cleanup,
+  cleanup: () => serialize(cleanup),
 };

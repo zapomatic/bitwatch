@@ -18,21 +18,13 @@ export default async (page) => {
   await page.waitForSelector('[data-testid="mempool-socket-status"]');
 
   // Verify the states
-  const serverState = await page.evaluate(() => {
-    const statusElement = document.querySelector(
-      '[data-testid="bitwatch-socket-status"]'
-    );
-    return statusElement.textContent;
-  });
-  expect(serverState).toBe("Bitwatch Socket");
+  await expect(
+    page.getByLabel("Bitwatch Socket status: CONNECTED")
+  ).toBeVisible();
   console.log("Server connected");
 
-  const websocketState = await page.evaluate(() => {
-    const statusElement = document.querySelector(
-      '[data-testid="mempool-socket-status"]'
-    );
-    return statusElement.textContent;
-  });
-  expect(websocketState).toBe("Mempool Socket");
+  await expect(
+    page.getByLabel("Mempool Socket status: CONNECTED")
+  ).toBeVisible();
   console.log("Mempool Socket connected");
 };

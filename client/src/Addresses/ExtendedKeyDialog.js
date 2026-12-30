@@ -41,7 +41,12 @@ const ExtendedKeyDialog = ({
   const [formData, setFormData] = useState(DEFAULT_EXTENDED_KEY_FORM);
   const [error, setError] = useState("");
 
+  // Reset only when the dialog opens. The component stays mounted while closed,
+  // so keying on the prop alone left Add mode (prop always null) showing the
+  // previous entry, and a parent re-render with a new object identity would
+  // wipe in-progress edits.
   useEffect(() => {
+    if (!open) return;
     if (extendedKey) {
       setFormData({
         name: extendedKey.name,
@@ -68,10 +73,15 @@ const ExtendedKeyDialog = ({
         notify: { chatId: "" },
       });
     }
-  }, [extendedKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on open
+  }, [open]);
+
+  // The dialog stays mounted while closed, so drop an earlier attempt's error
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
 
   const handleChange = (field, value) => {
-    console.log(`handleChange called for ${field} with value:`, value);
     setFormData((prev) => {
       const newData = {
         ...prev,
@@ -86,27 +96,22 @@ const ExtendedKeyDialog = ({
         newData.derivationPath = "m/0";
       }
 
-      console.log("New form data:", newData);
       return newData;
     });
     setError("");
   };
 
   const handleSubmit = async () => {
-    console.log("Form data at submit:", formData);
     // Ensure all required fields are present
     if (!formData.name || !formData.key || !formData.derivationPath) {
-      console.log("Missing fields:", {
-        name: formData.name,
-        key: formData.key,
-        derivationPath: formData.derivationPath,
-      });
       setError("Name, key, and derivation path are required");
       return;
     }
 
-    console.log("Submitting extended key with data:", formData);
-    const result = await onSave(collectionName, formData);
+    const result = await onSave(
+      collectionName,
+      extendedKey ? { ...formData, originalName: extendedKey.name } : formData
+    );
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -177,18 +182,18 @@ const ExtendedKeyDialog = ({
                 options={DERIVATION_PATH_OPTIONS}
                 value={formData.derivationPath}
                 onChange={(event, newValue) => {
-                  console.log("Autocomplete onChange event:", event);
-                  console.log("Autocomplete onChange newValue:", newValue);
                   // Handle both string input and option selection
                   const path =
                     typeof newValue === "string"
                       ? newValue
                       : newValue?.path || "";
-                  console.log("Setting path to:", path);
                   handleChange("derivationPath", path);
                 }}
-                onInputChange={(event, newInputValue) => {
-                  console.log("Autocomplete onInputChange:", newInputValue);
+                onInputChange={(event, newInputValue, reason) => {
+                  // "reset" fires when the saved value is loaded into the
+                  // field (e.g. opening Edit); it must not overwrite the form.
+                  // "input" (typing) and "clear" (X button) still update it.
+                  if (reason === "reset") return;
                   handleChange("derivationPath", newInputValue);
                 }}
                 freeSolo

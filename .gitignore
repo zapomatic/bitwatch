@@ -6,3 +6,4 @@ client/build
 *.log
 test-results
 playwright-report
+server/data/db.json.tmp

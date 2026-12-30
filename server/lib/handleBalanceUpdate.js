@@ -1,5 +1,5 @@
 import memory from "./memory.js";
-import logger from "./logger.js";
+import logger, { shortAddress } from "./logger.js";
 import detectBalanceChanges from "./detectBalanceChanges.js";
 import getGapNeeded from "./getGapNeeded.js";
 import { deriveExtendedKeyAddresses } from "./deriveExtendedKeyAddresses.js";
@@ -8,6 +8,19 @@ import telegram from "./telegram.js";
 import getAddressObj from "./getAddressObj.js";
 import resolveNotifyChatId from "./resolveNotifyChatId.js";
 
+// Records with an alert in flight, so a check that lands during a send does not
+// send it again. Anything new it saw is picked up by the next check.
+const sending = new WeakSet();
+
+// Set when a save after a balance update failed. Until a save succeeds, every
+// check saves, so a change that never reached disk is not lost at restart.
+let saveFailed = false;
+
+// The persisted part of an address (see serializeAddress in memory.js) that
+// this check can change. Taken as a string, because expect and alerted are
+// mutated in place.
+const persistedState = (addr) => JSON.stringify([addr.expect, addr.alerted]);
+
 export default async ({
   address,
   balance,
@@ -15,7 +28,7 @@ export default async ({
   extendedKeyName,
   descriptorName,
 }) => {
-  logger.info(
+  logger.debug(
     `handleBalanceUpdate: Handling balance update for ${address} in ${collectionName}/${
       extendedKeyName || descriptorName || "root"
     }`
@@ -31,13 +44,7 @@ export default async ({
 
   if (!found) {
     logger.error(
-      `handleBalanceUpdate: Address ${address} not found in any location: ${JSON.stringify(
-        {
-          collectionName,
-          extendedKeyName,
-          descriptorName,
-        }
-      )}`
+      `handleBalanceUpdate: Address ${shortAddress(address)} not found`
     );
     return { error: "Address not found" };
   }
@@ -68,6 +75,7 @@ export default async ({
     chain_out: balance.actual?.chain_out ?? 0,
     mempool_in: balance.actual?.mempool_in ?? 0,
     mempool_out: balance.actual?.mempool_out ?? 0,
+    tx_count: balance.actual?.tx_count ?? 0,
   };
 
   logger.debug(
@@ -75,6 +83,9 @@ export default async ({
       newBalance
     )}`
   );
+
+  const persistedBefore = persistedState(addr);
+  let persistedChanged = false;
 
   // Update the address with new balance, preserving expect object
   addr.actual = newBalance;
@@ -88,13 +99,8 @@ export default async ({
   };
 
   // Check for balance changes and handle notifications
-  const changes = detectBalanceChanges(
-    address,
-    newBalance,
-    collectionName,
-    addr.name
-  );
-  if (changes) {
+  const changes = detectBalanceChanges(addr, collectionName);
+  if (changes && !sending.has(addr)) {
     // Resolve which Telegram chat should receive this alert (per-address >
     // per-key/descriptor > per-collection > global default) and notify.
     const chatId = resolveNotifyChatId({
@@ -102,19 +108,29 @@ export default async ({
       parentItem,
       collectionName,
     });
-    telegram.notifyBalanceChange(
-      address,
-      changes,
-      collectionName,
-      addr.name,
-      chatId
-    );
+    sending.add(addr);
+    try {
+      const delivered = await telegram.notifyBalanceChange(
+        address,
+        changes,
+        collectionName,
+        addr.name,
+        chatId
+      );
+      // Only delivered values are remembered, so a failed send is retried.
+      if (delivered) {
+        Object.assign(addr.alerted, changes);
+        persistedChanged = true;
+      }
+    } finally {
+      sending.delete(addr);
+    }
   }
 
   // Check if we need to derive more addresses after any balance update
   if (parentItem) {
     const addressesNeeded = getGapNeeded(parentItem);
-    logger.info(
+    logger.debug(
       `Gap check for ${parentItem.name}: addressesNeeded=${addressesNeeded}, totalAddresses=${parentItem.addresses.length}`
     );
     if (addressesNeeded) {
@@ -169,6 +185,7 @@ export default async ({
           ...parentItem.addresses,
           ...additionalAddressRecords,
         ].sort((a, b) => a.index - b.index);
+        persistedChanged = true;
         logger.info(
           `Added ${additionalAddressRecords.length} additional addresses to ${
             descriptorName ? "descriptor" : "extended key"
@@ -178,8 +195,22 @@ export default async ({
     }
   }
 
-  // Save the database if changes were detected
-  memory.saveDb();
+  // Balance polls that change nothing persisted skip the save
+  if (
+    !persistedChanged &&
+    !saveFailed &&
+    persistedState(addr) === persistedBefore
+  ) {
+    return { success: true };
+  }
+
+  // saveDb only writes when the persisted data differs from the file
+  if (!memory.saveDb()) {
+    saveFailed = true;
+    logger.error(`Failed to save balance update for ${shortAddress(address)}`);
+    return { error: "Failed to save balance update" };
+  }
+  saveFailed = false;
 
   return { success: true };
 };

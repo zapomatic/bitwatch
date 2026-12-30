@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-address-"));
+process.env.DATA_DIR = dataDir; // must be set before memory.js loads
+const { default: memory } = await import("../../server/lib/memory.js");
+const { default: socketIO } = await import("../../server/io/index.js");
+const { default: handlers } = await import("../../server/io/handlers.js");
+const { default: queue } = await import("../../server/lib/queue/index.js");
+after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+
+const address = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+
+// Swaps in an in-memory db and a fake save so the handlers never touch db.json
+const withDb = async (collections, saveResult, fn) => {
+  const originalDb = memory.db;
+  const originalSave = memory.saveDb;
+  const originalIo = socketIO.io;
+  memory.db = { collections, monitor: { chain_in: "alert" } };
+  memory.saveDb = () => saveResult;
+  socketIO.io = { emit() {} };
+  try {
+    return await fn();
+  } finally {
+    memory.db = originalDb;
+    memory.saveDb = originalSave;
+    socketIO.io = originalIo;
+  }
+};
+
+const emptyCollection = () => ({ addresses: [], extendedKeys: [], descriptors: [] });
+
+test("addAddress acknowledges success with success: true", async () => {
+  const collections = { Cold: emptyCollection() };
+  await withDb(collections, true, async () => {
+    const result = await handlers().addAddress({
+      data: { collectionName: "Cold", name: "Vault", address },
+      io: socketIO.io,
+    });
+    assert.equal(result.success, true);
+    assert.equal(result.error, undefined);
+    assert.equal(collections.Cold.addresses.length, 1);
+  });
+});
+
+test("addAddress acknowledges a duplicate with an error and adds nothing", async () => {
+  const collections = {
+    Cold: { ...emptyCollection(), addresses: [{ address, name: "Vault" }] },
+  };
+  await withDb(collections, true, async () => {
+    const result = await handlers().addAddress({
+      data: { collectionName: "Cold", name: "Again", address },
+      io: socketIO.io,
+    });
+    assert.equal(result.error, "Address already exists in this collection");
+    assert.equal(collections.Cold.addresses.length, 1);
+  });
+});
+
+test("addAddress reports a failed save as an error", async () => {
+  await withDb({ Cold: emptyCollection() }, false, async () => {
+    const result = await handlers().addAddress({
+      data: { collectionName: "Cold", name: "Vault", address },
+      io: socketIO.io,
+    });
+    assert.equal(result.error, "Failed to save address");
+  });
+});
+
+test("editAddress acknowledges success with success: true", async () => {
+  const collections = {
+    Cold: { ...emptyCollection(), addresses: [{ address, name: "Vault", trackWebsocket: false }] },
+  };
+  await withDb(collections, true, async () => {
+    const result = await handlers().editAddress({
+      data: { collectionName: "Cold", address, name: "Renamed", monitor: {}, trackWebsocket: false },
+      io: socketIO.io,
+    });
+    assert.equal(result.success, true);
+    assert.equal(collections.Cold.addresses[0].name, "Renamed");
+  });
+});
+
+test("editAddress acknowledges an unknown address with an error", async () => {
+  await withDb({ Cold: emptyCollection() }, true, async () => {
+    const result = await handlers().editAddress({
+      data: { collectionName: "Cold", address, name: "Renamed", monitor: {}, trackWebsocket: false },
+      io: socketIO.io,
+    });
+    assert.equal(result.error, "Address not found");
+  });
+});
+
+test("bulk refresh and deletion keep queue entries scoped to their stored locations", async (t) => {
+  const collections = {
+    Cold: {
+      addresses: [{ address }],
+      extendedKeys: [{ name: "Derived", addresses: [{ address }] }],
+      descriptors: [{ name: "Derived", addresses: [{ address }] }],
+    },
+    Backup: { addresses: [{ address }] },
+  };
+  const originalItems = queue.items;
+  queue.items = [];
+  t.after(() => {
+    queue.items = originalItems;
+  });
+
+  const queuedLocations = () =>
+    queue.items.map(({ collectionName, extendedKeyName, descriptorName }) => [
+      collectionName,
+      extendedKeyName ?? null,
+      descriptorName ?? null,
+    ]);
+  const root = ["Cold", null, null];
+  const key = ["Cold", "Derived", null];
+  const descriptor = ["Cold", null, "Derived"];
+  const backup = ["Backup", null, null];
+
+  await withDb(collections, true, async () => {
+    const refresh = (data) => handlers().refreshBalance({ data });
+    const remove = (data) => handlers().delete({ data, io: socketIO.io });
+    const cold = { collectionName: "Cold" };
+
+    assert.deepEqual(await refresh(cold), { success: true });
+    assert.deepEqual(await refresh({ collectionName: "Backup" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, key, descriptor, backup]);
+
+    assert.deepEqual(await remove({ ...cold, extendedKeyName: "Derived" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, descriptor, backup]);
+    assert.deepEqual(collections.Cold.extendedKeys, []);
+
+    assert.deepEqual(await remove({ ...cold, descriptorName: "Derived" }), { success: true });
+    assert.deepEqual(queuedLocations(), [root, backup]);
+    assert.deepEqual(collections.Cold.descriptors, []);
+
+    assert.deepEqual(await remove(cold), { success: true });
+    assert.deepEqual(queuedLocations(), [backup]);
+    assert.deepEqual(Object.keys(collections), ["Backup"]);
+  });
+});
+
+// BIP32 test vector 1, master public key
+const xpub =
+  "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
+
+test("add and edit reject a descriptor that cannot be derived, whatever the batch", async () => {
+  const cases = [
+    [xpub, "Invalid descriptor: Unsupported descriptor type: "],
+    [
+      `wsh(multi(3,${xpub}/0/*,${xpub}/1/*))`,
+      "Invalid descriptor: Pubkey count cannot be less than m",
+    ],
+  ];
+  // a failing index, and a count that derives nothing at all
+  const batches = [{}, { skip: -1 }, { initialAddresses: -1 }];
+  for (const [descriptor, error] of cases) {
+    for (const batch of batches) {
+      const existing = { name: "Old", descriptor: "old", addresses: [] };
+      const collections = {
+        Cold: { ...emptyCollection(), descriptors: [existing] },
+      };
+      await withDb(collections, true, async () => {
+        const data = {
+          collectionName: "Cold",
+          name: "New",
+          descriptor,
+          monitor: {},
+          ...batch,
+        };
+        const added = await handlers().addDescriptor({ data, io: socketIO.io });
+        const edited = await handlers().editDescriptor({
+          data: { ...data, originalName: "Old" },
+          io: socketIO.io,
+        });
+        assert.deepEqual([added, edited], [{ error }, { error }]);
+        assert.deepEqual(collections.Cold.descriptors, [existing]);
+      });
+    }
+  }
+});

@@ -5,6 +5,7 @@ import socketIO from "../../server/io/index.js";
 import memory from "../../server/lib/memory.js";
 import queue from "../../server/lib/queue/index.js";
 import telegram from "../../server/lib/telegram.js";
+import { connect, emitWithAck, listen } from "./helpers/websocket.js";
 
 const xpub =
   "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz";
@@ -21,18 +22,10 @@ test("debug logging never writes keys, descriptors or the Telegram token", async
   queue.items.push = () => 0;
   memory.db = { debugLogging: true, collections: {}, monitor: {} };
 
-  const handlers = {};
   const server = createServer();
   socketIO.init(server);
-  const { io } = socketIO;
-  t.after(() => io.close());
-  const socket = {
-    id: "test",
-    handshake: { address: "127.0.0.1" },
-    emit: () => {},
-    on: (event, handler) => (handlers[event] = handler),
-  };
-  io.listeners("connection")[0](socket);
+  const socket = await connect(t, await listen(server));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
 
   const monitor = {
     chain_in: "alert",
@@ -40,9 +33,9 @@ test("debug logging never writes keys, descriptors or the Telegram token", async
     mempool_in: "alert",
     mempool_out: "alert",
   };
+  let id = 0;
   const send = async (event, data) => {
-    let result;
-    await handlers[event](data, (value) => (result = value));
+    const result = await emitWithAck(socket, id++, event, data);
     assert.equal(result.error, undefined, `${event}: ${result.error}`);
   };
 

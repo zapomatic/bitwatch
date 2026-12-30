@@ -1,17 +1,16 @@
 import memory from "./memory.js";
 import logger from "./logger.js";
-import handleBalanceUpdate from "./handleBalanceUpdate.js";
-import getAddressObj from "./getAddressObj.js";
-import mempoolJS from "@mempool/mempool.js";
+import listAddresses from "./listAddresses.js";
+import enqueue from "./queue/enqueue.js";
 import { URL } from "url";
+import { isDeepStrictEqual } from "util";
 
-let mempoolClient = null;
-const trackedAddresses = new Set();
+let subscribedAddresses = []; // list last sent on this connection
+let maxTrackedAddresses = Infinity; // learned from the server's error reply
 let ws = null;
-let reconnectAttempts = 0;
+let wsListeners;
 let reconnectTimeout;
 let connectionTimeout;
-const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_DELAY = 10000; // 10 seconds
 let isConnecting = false;
 let isReady = false;
@@ -32,257 +31,45 @@ const getWebSocketState = (ws) => {
   }
 };
 
-const trackAddress = (address) => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot track address - no websocket connection");
-    return false;
-  }
-
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot track address - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
-
-  if (!isReady) {
-    logger.warning("Cannot track address - connection not ready");
-    return false;
-  }
-
-  if (trackedAddresses.has(address)) {
-    logger.info(`Address already tracked: ${address}`);
-    return true;
-  }
-
-  logger.network(`Tracking address: ${address}`);
-  mempoolClient.bitcoin.websocket.wsTrackAddress(ws, address);
-  trackedAddresses.add(address);
-  return true;
-};
-
-const untrackAddress = (address) => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot untrack address - no websocket connection");
-    return false;
-  }
-
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot untrack address - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
-
-  if (!trackedAddresses.has(address)) {
-    // logger.info(`Address not tracked: ${address}`);
-    return true;
-  }
-
-  logger.network(`Untracking address: ${address}`);
-  mempoolClient.bitcoin.websocket.wsStopTrackingAddress(ws, address);
-  trackedAddresses.delete(address);
-  return true;
-};
-
+// Call after any change to which addresses have live tracking turned on
 const updateTrackedAddresses = () => {
-  if (!mempoolClient || !ws) {
-    logger.warning("Cannot update tracked addresses - no websocket connection");
-    return false;
-  }
+  // A new connection subscribes once it is ready
+  if (!isReady || ws?.readyState !== 1) return false;
 
-  if (ws.readyState !== 1) {
-    logger.warning(
-      `Cannot update tracked addresses - websocket not open (state: ${getWebSocketState(
-        ws
-      )})`
-    );
-    return false;
-  }
+  const addresses = [
+    ...new Set(
+      listAddresses()
+        .filter(({ address }) => address.trackWebsocket)
+        .map(({ address }) => address.address)
+    ),
+  ].slice(0, maxTrackedAddresses);
 
-  if (!isReady) {
-    logger.warning("Cannot update tracked addresses - connection not ready");
-    return false;
-  }
+  if (isDeepStrictEqual(addresses, subscribedAddresses)) return true;
 
-  const newAddresses = new Set();
-  Object.values(memory.db.collections).forEach((collection) => {
-    // Add regular addresses that have websocket tracking enabled
-    collection.addresses.forEach((addr) => {
-      if (addr.trackWebsocket) {
-        newAddresses.add(addr.address);
-      }
-    });
-
-    // Add extended key addresses that have websocket tracking enabled
-    if (collection.extendedKeys) {
-      collection.extendedKeys.forEach((extendedKey) => {
-        extendedKey.addresses.forEach((addr) => {
-          if (addr.trackWebsocket) {
-            newAddresses.add(addr.address);
-          }
-        });
-      });
-    }
-
-    // Add descriptor addresses that have websocket tracking enabled
-    if (collection.descriptors) {
-      collection.descriptors.forEach((descriptor) => {
-        descriptor.addresses.forEach((addr) => {
-          if (addr.trackWebsocket) {
-            newAddresses.add(addr.address);
-          }
-        });
-      });
-    }
-  });
-
-  // Get addresses to track
-  const addressesToTrack = [...newAddresses].filter(
-    (addr) => !trackedAddresses.has(addr)
-  );
-
-  // Get addresses to untrack
-  const addressesToUntrack = [...trackedAddresses].filter(
-    (addr) => !newAddresses.has(addr)
-  );
-
-  // Update tracking
-  addressesToTrack.forEach((address) => {
-    trackAddress(address);
-  });
-
-  addressesToUntrack.forEach((address) => {
-    untrackAddress(address);
-  });
-
+  logger.network(`Tracking ${addresses.length} address(es) over websocket`);
+  // Each message replaces the server's previous list
+  ws.send(JSON.stringify({ "track-addresses": addresses }));
+  subscribedAddresses = addresses;
   return true;
 };
 
-const calculateAddressBalance = (transactions, address) => {
-  const inAmount = transactions.reduce((sum, tx) => {
-    return (
-      sum +
-      (tx.vout?.reduce((voutSum, output) => {
-        return (
-          voutSum + (output.scriptpubkey_address === address ? output.value : 0)
-        );
-      }, 0) || 0)
-    );
-  }, 0);
-
-  const outAmount = transactions.reduce((sum, tx) => {
-    return (
-      sum +
-      (tx.vin?.reduce((vinSum, input) => {
-        return (
-          vinSum +
-          (input.prevout?.scriptpubkey_address === address
-            ? input.prevout.value
-            : 0)
-        );
-      }, 0) || 0)
-    );
-  }, 0);
-
-  return { in: inAmount, out: outAmount };
+// Over its limit, the server tracks nothing: resend as many as it allows.
+// The rest keep updating through the polling queue.
+const handleTrackingError = (message) => {
+  logger.warning("Mempool websocket reported an address tracking error");
+  const max = Number(/maximum of (\d+)/.exec(message)?.[1]);
+  if (!(max < subscribedAddresses.length)) return;
+  maxTrackedAddresses = max;
+  subscribedAddresses = [];
+  updateTrackedAddresses();
 };
 
-const updateAddressBalance = async (address, balance, io) => {
-  const found = getAddressObj({ address });
-  if (!found) {
-    logger.error(`Failed to update balance for ${address}: Address not found`);
-    return false;
-  }
-
-  const previousBalance = found.address.actual || {
-    chain_in: 0,
-    chain_out: 0,
-    mempool_in: 0,
-    mempool_out: 0,
-  };
-  const nextBalance = {
-    ...previousBalance,
-    ...balance,
-  };
-
-  // Use centralized balance update handler
-  const result = await handleBalanceUpdate({
-    address,
-    balance: { actual: nextBalance },
-    collectionName: found.collectionName,
-    extendedKeyName: found.extendedKeyName,
-    descriptorName: found.descriptorName,
-  });
-  if (result.error) {
-    logger.error(`Failed to update balance for ${address}: ${result.error}`);
-    return false;
-  }
-
-  const balanceChanged =
-    previousBalance.chain_in !== nextBalance.chain_in ||
-    previousBalance.chain_out !== nextBalance.chain_out ||
-    previousBalance.mempool_in !== nextBalance.mempool_in ||
-    previousBalance.mempool_out !== nextBalance.mempool_out;
-
-  if (balanceChanged) {
-    io.emit("updateState", { collections: memory.db.collections });
-  }
-
-  return true;
-};
-
-const processTransaction = async (tx, io) => {
-  if (!tx || typeof tx !== "object") return;
-
-  // Check inputs and outputs for tracked addresses
-  const relevantAddresses = new Set();
-
-  // Check inputs
-  if (Array.isArray(tx.vin)) {
-    tx.vin.forEach((input) => {
-      if (
-        input?.prevout?.scriptpubkey_address &&
-        trackedAddresses.has(input.prevout.scriptpubkey_address)
-      ) {
-        relevantAddresses.add(input.prevout.scriptpubkey_address);
-      }
-    });
-  }
-
-  // Check outputs
-  if (Array.isArray(tx.vout)) {
-    tx.vout.forEach((output) => {
-      if (
-        output?.scriptpubkey_address &&
-        trackedAddresses.has(output.scriptpubkey_address)
-      ) {
-        relevantAddresses.add(output.scriptpubkey_address);
-      }
-    });
-  }
-
-  // If we found relevant addresses, update their balances
-  if (relevantAddresses.size > 0) {
-    logger.info(
-      `Found transaction affecting ${relevantAddresses.size} tracked addresses`
-    );
-
-    // Update each affected address
-    for (const address of relevantAddresses) {
-      const mempoolBalance = calculateAddressBalance([tx], address);
-      await updateAddressBalance(
-        address,
-        {
-          mempool_in: mempoolBalance.in,
-          mempool_out: mempoolBalance.out,
-        },
-        io
-      );
+// The server only sends new transactions, which cannot be added up into a
+// balance, so re-check each named address ahead of the rest of the queue
+const recheckAddresses = (named) => {
+  for (const { address, ...location } of listAddresses()) {
+    if (Object.hasOwn(named, address.address)) {
+      enqueue({ ...location, address: address.address }, { first: true });
     }
   }
 };
@@ -301,18 +88,16 @@ const closeWebSocket = () => {
   clearTimeout(connectionTimeout);
   isConnecting = false;
   isReady = false;
+  subscribedAddresses = [];
+  maxTrackedAddresses = Infinity;
 
-  const socket = ws;
+  wsListeners?.abort();
+  wsListeners = undefined;
+  ws?.close();
   ws = null;
-  if (socket) {
-    socket.removeAllListeners();
-    // Closing a socket during its handshake emits an error in ws.
-    socket.on("error", () => {});
-    socket.close();
-  }
 };
 
-const setupWebSocket = (io) => {
+const setupWebSocket = (io, wsUrl) => {
   if (isConnecting) {
     logger.warning("Already attempting to connect, skipping...");
     return false;
@@ -324,35 +109,34 @@ const setupWebSocket = (io) => {
   updateWebSocketState(io, "CONNECTING");
 
   logger.info("Creating new mempool websocket...");
-  ws = mempoolClient.bitcoin.websocket.wsInit();
-  if (!ws) {
-    logger.error("Failed to create websocket");
-    closeWebSocket();
-    updateWebSocketState(io, "ERROR");
-    handleDisconnect(io);
-    return false;
-  }
+  ws = new WebSocket(wsUrl);
+  wsListeners = new AbortController();
+  const listenerOptions = { signal: wsListeners.signal };
 
   logger.success(`Websocket created, initial state: ${getWebSocketState(ws)}`);
 
   connectionTimeout = setTimeout(() => {
     logger.error("WebSocket connection timeout - no open event received");
-    closeWebSocket();
-    handleDisconnect(io);
+    handleDisconnect(io, wsUrl, "ERROR");
   }, 10000); // 10 second timeout
 
-  ws.addEventListener("open", async () => {
+  ws.addEventListener("open", () => {
     clearTimeout(connectionTimeout);
+    ws.send(JSON.stringify({ action: "init" }));
     logger.success(
       `Connected to Mempool WebSocket (state: ${getWebSocketState(ws)})`
     );
     isConnecting = false;
-    reconnectAttempts = 0;
     updateWebSocketState(io, "CONNECTED");
-  });
+  }, listenerOptions);
 
-  ws.addEventListener("message", async (event) => {
-    const data = JSON.parse(event.data);
+  ws.addEventListener("message", (event) => {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      data = null; // a proxy or error page can send text that is not JSON
+    }
     if (!data) {
       logger.error("Failed to parse websocket message");
       return;
@@ -372,9 +156,7 @@ const setupWebSocket = (io) => {
 
     // Handle track-addresses-error message
     if (data["track-addresses-error"]) {
-      logger.error(
-        `Error tracking addresses: ${data["track-addresses-error"]}`
-      );
+      handleTrackingError(data["track-addresses-error"]);
       return;
     }
 
@@ -388,44 +170,9 @@ const setupWebSocket = (io) => {
       return;
     }
 
-    // Handle multi-address-transactions response after track-addresses
+    // New or newly confirmed transactions for tracked addresses
     if (data["multi-address-transactions"]) {
-      const addressData = data["multi-address-transactions"];
-      logger.mempool(
-        `Processing transactions for ${
-          Object.keys(addressData).length
-        } addresses`
-      );
-
-      // Process each address's transactions
-      for (const [address, txData] of Object.entries(addressData)) {
-        if (!txData) continue;
-        logger.mempool(`Processing transactions for address: ${address}`);
-
-        // Calculate chain (confirmed) transactions
-        const chainBalance = calculateAddressBalance(
-          txData.confirmed || [],
-          address
-        );
-
-        // Calculate mempool transactions
-        const mempoolBalance = calculateAddressBalance(
-          txData.mempool || [],
-          address
-        );
-
-        // Update the address with both chain and mempool values
-        await updateAddressBalance(
-          address,
-          {
-            chain_in: chainBalance.in,
-            chain_out: chainBalance.out,
-            mempool_in: mempoolBalance.in,
-            mempool_out: mempoolBalance.out,
-          },
-          io
-        );
-      }
+      recheckAddresses(data["multi-address-transactions"]);
       return;
     }
 
@@ -436,115 +183,73 @@ const setupWebSocket = (io) => {
       return;
     }
 
-    // Handle mempool updates
-    if (data.transactions) {
-      logger.mempool(`Processing ${data.transactions.length} new transactions`);
-      await Promise.all(
-        data.transactions.map((tx) => processTransaction(tx, io))
-      );
-      return;
-    }
-
     // Log any unhandled message types
     logger.debug(`ignoring message type: ${messageType}`);
-  });
+  }, listenerOptions);
 
   ws.addEventListener("error", (error) => {
-    logger.error(`Mempool WebSocket error: ${error.message}`);
+    logger.error(`Mempool WebSocket error: ${error.message || "Connection failed"}`);
     logger.error(`Websocket state at error: ${getWebSocketState(ws)}`);
-    closeWebSocket();
-    updateWebSocketState(io, "ERROR");
-    handleDisconnect(io);
-  });
+    handleDisconnect(io, wsUrl, "ERROR");
+  }, listenerOptions);
 
   ws.addEventListener("close", (event) => {
     logger.websocket(
       `Mempool WebSocket connection closed (code: ${event.code}, reason: ${event.reason})`
     );
     logger.websocket(`Final websocket state: ${getWebSocketState(ws)}`);
-    closeWebSocket();
-    updateWebSocketState(io, "DISCONNECTED");
-    handleDisconnect(io);
-  });
+    handleDisconnect(io, wsUrl, "DISCONNECTED");
+  }, listenerOptions);
 
   return true;
 };
 
-const handleDisconnect = (io) => {
-  if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-    logger.error("Max reconnection attempts reached. Giving up.");
-    return;
-  }
-
-  reconnectAttempts++;
-  logger.info(
-    `Attempting to reconnect (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`
-  );
-
-  trackedAddresses.clear(); // Clear tracked addresses to force resubscription
-  reconnectTimeout = setTimeout(() => {
-    setupWebSocket(io);
-  }, RECONNECT_DELAY);
+// Every way a connection can fail ends here. The teardown removes the socket's
+// listeners and timeout, so each socket schedules only one reconnect.
+const handleDisconnect = (io, wsUrl, state) => {
+  closeWebSocket();
+  updateWebSocketState(io, state);
+  logger.info(`Reconnecting in ${RECONNECT_DELAY / 1000} seconds...`);
+  reconnectTimeout = setTimeout(() => setupWebSocket(io, wsUrl), RECONNECT_DELAY);
   reconnectTimeout.unref();
 };
 
-const buildClient = () => {
+const buildWebSocketUrl = () => {
   // Parse the API URL from the database configuration
   const apiUrl = new URL(memory.db.api);
-  const hostname = apiUrl.hostname + (apiUrl.port ? `:${apiUrl.port}` : "");
   const protocol = apiUrl.protocol === "https:" ? "wss" : "ws";
 
   // Construct and log the full WebSocket URL
-  const wsUrl = `${protocol}://${hostname}/api/v1/ws`;
+  const wsUrl = `${protocol}://${apiUrl.host}/api/v1/ws`;
   logger.network(`Mempool websocket: ${wsUrl}`);
 
-  return mempoolJS({
-    hostname,
-    network: "bitcoin",
-    protocol,
-  });
+  return wsUrl;
 };
 
 const reconnect = (io) => {
   clearTimeout(reconnectTimeout);
   closeWebSocket();
-  trackedAddresses.clear();
-  reconnectAttempts = 0;
-  mempoolClient = buildClient();
-  return setupWebSocket(io);
+  return setupWebSocket(io, buildWebSocketUrl());
 };
 
 const init = async (io) => {
   if (!io) {
-    logger.error("Socket.io instance not provided to mempool module");
+    logger.error("WebSocket broadcaster not provided to mempool module");
     return null;
   }
 
-  logger.info("Initializing mempool client...");
-  mempoolClient = buildClient();
-  if (!mempoolClient) {
-    logger.error("Failed to initialize mempool client");
-    return null;
-  }
-
-  const wsSetupResult = setupWebSocket(io);
+  logger.info("Initializing mempool websocket...");
+  const wsSetupResult = setupWebSocket(io, buildWebSocketUrl());
   if (!wsSetupResult) {
     logger.error("Failed to setup websocket");
     return null;
   }
 
-  // Update tracked addresses when collections change
-  io.on("updateState", () => {
-    updateTrackedAddresses();
-  });
-
-  return mempoolClient;
+  return ws;
 };
 
 export default {
   init,
   reconnect,
   updateTrackedAddresses,
-  trackAddress,
-  untrackAddress,
 };

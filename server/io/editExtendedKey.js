@@ -1,10 +1,22 @@
 import memory from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
-import { deriveExtendedKeyAddresses } from "../lib/deriveExtendedKeyAddresses.js";
+import {
+  deriveExtendedKeyAddresses,
+  DERIVE_ERROR,
+} from "../lib/deriveExtendedKeyAddresses.js";
 import enqueue from "../lib/queue/enqueue.js";
+import remove from "../lib/queue/remove.js";
+import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
+import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
-export default async ({ data, io }) => {
+export default async ({ data: { originalName, ...data }, io }) => {
+  if (hasPrivateKey(data.key)) {
+    logger.error("editExtendedKey: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   logger.info(
     `editExtendedKey: ${data.collectionName}/${data.name}, path: ${
       data.derivationPath
@@ -23,28 +35,32 @@ export default async ({ data, io }) => {
     return { error: "Collection not found" };
   }
 
-  // Find extended key by its key string
-  const keyIndex = collection.extendedKeys.findIndex((k) => k.key === data.key);
+  // Several entries can share a key, so find the entry by its name
+  const lookupName = originalName ?? data.name;
+  const keyIndex = collection.extendedKeys.findIndex(
+    (k) => k.name === lookupName
+  );
   if (keyIndex === -1) {
     logger.error("editExtendedKey: Extended key not found");
     return { error: "Extended key not found" };
   }
 
-  // Check if another extended key with the same name exists (excluding the current one)
-  const nameExists = collection.extendedKeys.some(
-    (k, i) => i !== keyIndex && k.name === data.name
-  );
-  if (nameExists) {
-    logger.error("Another extended key with this name already exists");
-    return { error: "Another extended key with this name already exists" };
-  }
-
   const existingKey = collection.extendedKeys[keyIndex];
   const derivationPath = data.derivationPath ?? existingKey.derivationPath;
+  const conflict = findExtendedKeyConflict(
+    collection.extendedKeys.filter((_, i) => i !== keyIndex),
+    { ...data, derivationPath }
+  );
+  if (conflict) {
+    logger.error(conflict);
+    return { error: conflict };
+  }
+
   const skip = (data.skip ?? existingKey.skip) || 0;
   const count = (data.initialAddresses ?? existingKey.initialAddresses) || 5;
   const previousCount = existingKey.initialAddresses || 5;
   const sameDerivation =
+    data.key === existingKey.key &&
     (derivationPath || "m/0") === (existingKey.derivationPath || "m/0") &&
     skip === (existingKey.skip || 0);
 
@@ -59,13 +75,13 @@ export default async ({ data, io }) => {
     });
     if (!derived) {
       logger.error("Failed to derive addresses");
-      return { error: "Failed to derive addresses" };
+      return { error: DERIVE_ERROR };
     }
   }
 
   const previousMonitor = existingKey.monitor || memory.db.monitor;
   const monitor = data.monitor || previousMonitor;
-  collection.extendedKeys[keyIndex] = {
+  const updatedKey = {
     ...existingKey,
     ...data,
     monitor: { ...monitor },
@@ -79,13 +95,27 @@ export default async ({ data, io }) => {
     }),
   };
 
+  const saved = memory.commit(() => {
+    collection.extendedKeys[keyIndex] = updatedKey;
+  });
+  if (!saved) {
+    logger.error("Failed to save extended key changes");
+    return { error: "Failed to save extended key changes" };
+  }
+
+  remove(existingKey.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    extendedKeyName: existingKey.name,
+  })));
+
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     extendedKeyName: data.name,
   });
+  mempool.updateTrackedAddresses();
 
-  memory.saveDb();
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };
 };

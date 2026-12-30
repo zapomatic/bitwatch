@@ -1,23 +1,16 @@
-import io from "socket.io-client";
+import { createSocket } from "./utils/socket.js";
 
-// in test mode, we connect to a server running on 3119, in production, it's 3117
-const SERVER_PORT = window.location.port === "3120" ? 3119 : 3117;
-const SERVER_HOST = window.location.hostname;
-const SERVER_PROTOCOL = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-const socketIO = io(`${SERVER_PROTOCOL}//${SERVER_HOST}:${SERVER_PORT}`, {
-  reconnection: true,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
-  reconnectionAttempts: Infinity,
-  transports: ["websocket"],
-  upgrade: false,
-});
+const url = new URL("/ws", window.location.href);
+url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+if (process.env.NODE_ENV === "development") {
+  // The React dev server and the e2e harness run the API on separate ports.
+  const apiPorts = { 3118: "3117", 3120: "3119" };
+  url.port = apiPorts[url.port] ?? url.port;
+}
+const socketIO = createSocket(url.href);
 
 // Log the connection URL for debugging
-console.log(
-  `Connecting to WebSocket at ${SERVER_PROTOCOL}//${SERVER_HOST}:${SERVER_PORT}`
-);
+console.log(`Connecting to WebSocket at ${url.href}`);
 
 socketIO.on("disconnect", (socket) => {
   console.log(`socket disconnect`, socket);

@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   use: {
     baseURL: "http://localhost:3120",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: [
@@ -28,7 +28,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: "cd client && NODE_ENV=production npm run start:e2e",
+      command: "cd client && npm run start:e2e",
       port: 3120,
       timeout: 60000,
       reuseExistingServer: !process.env.CI,
@@ -40,5 +40,6 @@ export default defineConfig({
   expect: {
     timeout: 10000,
   },
-  retries: process.env.CI ? 2 : 0,
+  // A retry would reuse the server and the data left by the failed attempt
+  retries: 0,
 });

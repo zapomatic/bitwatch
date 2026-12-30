@@ -1,11 +1,8 @@
 import { BIP32Factory } from "bip32";
-import * as bitcoin from "bitcoinjs-lib";
 import * as ecc from "tiny-secp256k1";
 import logger from "./logger.js";
 import { getKeyNetwork, getAddressType } from "./extendedKeyUtils.js";
-
-// Initialize ECC library for Taproot support
-bitcoin.initEccLib(ecc);
+import { scriptAddress } from "./scriptAddress.js";
 
 const bip32 = BIP32Factory(ecc);
 
@@ -77,6 +74,10 @@ const deriveBaseNode = (node, pathParts) => {
   return baseNode;
 };
 
+// Shown to the user when an extended key and path yield no addresses.
+export const DERIVE_ERROR =
+  "Couldn't derive addresses from this key and path. For an account-level key, use m/0 or its full path ending in /0, such as m/84'/0'/0'/0.";
+
 export const deriveExtendedKeyAddresses = ({
   key,
   skip = 0,
@@ -131,49 +132,10 @@ export const deriveExtendedKeyAddresses = ({
       return null;
     }
 
-    // Use appropriate address type based on key prefix
-    let address;
-    if (addressType === "p2wsh") {
-      // Native segwit (P2WSH)
-      const p2wpkh = bitcoin.payments.p2wpkh({
-        pubkey: child.publicKey,
-        network,
-      });
-      address = bitcoin.payments.p2wsh({ redeem: p2wpkh, network }).address;
-    } else if (addressType === "p2sh-p2wsh") {
-      // P2SH-wrapped segwit (P2SH-P2WSH)
-      const p2wpkh = bitcoin.payments.p2wpkh({
-        pubkey: child.publicKey,
-        network,
-      });
-      const p2wsh = bitcoin.payments.p2wsh({ redeem: p2wpkh, network });
-      address = bitcoin.payments.p2sh({ redeem: p2wsh, network }).address;
-    } else if (addressType === "p2wpkh") {
-      // Native segwit (P2WPKH)
-      address = bitcoin.payments.p2wpkh({
-        pubkey: child.publicKey,
-        network,
-      }).address;
-    } else if (addressType === "p2sh-p2wpkh") {
-      // P2SH-wrapped segwit (P2SH-P2WPKH)
-      const p2wpkh = bitcoin.payments.p2wpkh({
-        pubkey: child.publicKey,
-        network,
-      });
-      address = bitcoin.payments.p2sh({ redeem: p2wpkh, network }).address;
-    } else if (addressType === "p2tr") {
-      // Taproot (BIP86)
-      address = bitcoin.payments.p2tr({
-        pubkey: child.publicKey.subarray(1, 33), // x-only pubkey
-        network,
-      }).address;
-    } else {
-      // Legacy (P2PKH)
-      address = bitcoin.payments.p2pkh({
-        pubkey: child.publicKey,
-        network,
-      }).address;
-    }
+    const address = scriptAddress({
+      type: addressType,
+      pubkeys: [child.publicKey],
+    });
 
     if (!address) {
       logger.error(`Failed to generate address at index ${derivationIndex}`);

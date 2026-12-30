@@ -6,32 +6,30 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npm i && cd client && npm i",
-    "test": "eslint . --max-warnings=0 && npm run test:unit && npm run test:e2e",
+    "setup": "npm ci && npm ci --prefix client",
+    "check": "eslint . --max-warnings=0 && npm run test:unit",
+    "changelog": "node scripts/collect-changelog.js",
+    "test": "npm run check && npm run test:e2e",
     "test:generate": "node scripts/generate-test-data.js",
-    "test:unit": "node --test tests/unit/*.test.js",
+    "test:unit": "node --import ./tests/unit/setup-data-dir.js --test tests/unit/*.test.js",
     "test:prepare": "npm run test:generate && npm test",
     "test:e2e": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test",
     "test:e2e:debug": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --debug",
     "test:e2e:ui": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js test --ui",
-    "test:e2e:codegen": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js codegen http://localhost:3119",
+    "test:e2e:codegen": "NODE_NO_WARNINGS=1 node node_modules/@playwright/test/cli.js codegen http://localhost:3120",
     "dev:server": "node --watch server/index.js",
     "dev:client": "cd client && npm start",
     "dev": "trap 'kill 0' EXIT; DEBUG=1 npm run dev:server & npm run dev:client & wait",
     "start": "node server/index.js"
   },
   "author": "zap-o-matic",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
-    "@mempool/mempool.js": "^3.0.0",
     "bip32": "^4.0.0",
     "bitcoinjs-lib": "^6.1.7",
     "bs58check": "^4.0.0",
-    "cors": "^2.8.5",
-    "express": "^5.1.0",
-    "node-telegram-bot-api": "^0.66.0",
-    "socket.io": "^4.8.1",
-    "tiny-secp256k1": "^2.2.3"
+    "tiny-secp256k1": "^2.2.3",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@babel/core": "^7.27.1",
@@ -42,7 +40,6 @@
     "@eslint/js": "^9.26.0",
     "@playwright/test": "^1.66.1",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^5.2.0",
-    "ws": "^8.18.2"
+    "eslint-plugin-react-hooks": "^5.2.0"
   }
 }

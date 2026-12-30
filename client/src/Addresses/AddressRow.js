@@ -1,35 +1,36 @@
 import React, { useState } from "react";
 import { TableRow, TableCell, Box, Typography, Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import CheckIcon from "@mui/icons-material/Check";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
+import {
+  Edit as EditIcon,
+  Delete as DeleteIcon,
+  Check as CheckIcon,
+  ContentCopy as ContentCopyIcon,
+  Refresh as RefreshIcon,
+} from "../components/icons.js";
 import BalanceCell from "./BalanceCell";
+import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
-const AddressCell = ({ address, apiEndpoint }) => {
+import copyWithFallback from "../utils/copyToClipboard";
+
+const AddressCell = ({ address, apiEndpoint, setNotification }) => {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = (e) => {
+  const handleCopy = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const textarea = document.createElement("textarea");
-    textarea.value = address;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-
-    textarea.select();
-    const successful = document.execCommand("copy");
+    const successful = await copyWithFallback(address);
     if (successful) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+      setNotification({
+        open: true,
+        message: "Copied to clipboard",
+        severity: "success",
+      });
     }
-
-    document.body.removeChild(textarea);
   };
 
   return (
@@ -47,12 +48,14 @@ const AddressCell = ({ address, apiEndpoint }) => {
       >
         {`${address.slice(0, ADDRESS_DISPLAY_LENGTH)}...`}
       </Box>
-      <IconButtonStyled
-        size="small"
-        onClick={handleCopy}
-        icon={<ContentCopyIcon fontSize="small" />}
-        title={copied ? "Copied!" : "Copy full address"}
-      />
+      <Tooltip title={copied ? "Copied!" : "Copy full address"}>
+        <IconButtonStyled
+          size="small"
+          onClick={handleCopy}
+          icon={<ContentCopyIcon fontSize="small" />}
+          aria-label="Copy full address"
+        />
+      </Tooltip>
     </Box>
   );
 };
@@ -174,11 +177,8 @@ const AddressRow = ({
 
   // Helper to check if any balance has changed
   const hasBalanceChanges =
-    address.actual &&
-    (address.actual.chain_in !== address.expect.chain_in ||
-      address.actual.chain_out !== address.expect.chain_out ||
-      address.actual.mempool_in !== address.expect.mempool_in ||
-      address.actual.mempool_out !== address.expect.mempool_out);
+    hasUnacceptedChange(address, "chain") ||
+    hasUnacceptedChange(address, "mempool");
 
   const testId = address.address;
 
@@ -196,16 +196,21 @@ const AddressRow = ({
         </Box>
       </TableCell>
       <TableCell>
-        <AddressCell address={address.address} apiEndpoint={apiEndpoint} />
+        <AddressCell
+          address={address.address}
+          apiEndpoint={apiEndpoint}
+          setNotification={setNotification}
+        />
       </TableCell>
       <TableCell className="crystal-table-cell">
         <Box className="crystal-flex crystal-flex-start">
           <BalanceCell
-            label="⬅️"
+            label="In:"
             value={address.actual?.chain_in}
             expect={address.expect?.chain_in}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -215,11 +220,12 @@ const AddressRow = ({
         </Box>
         <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
           <BalanceCell
-            label="➡️"
+            label="Out:"
             value={address.actual?.chain_out}
             expect={address.expect?.chain_out}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -231,10 +237,12 @@ const AddressRow = ({
       <TableCell className="crystal-table-cell">
         <Box className="crystal-flex crystal-flex-start">
           <BalanceCell
+            label="In:"
             value={address.actual?.mempool_in}
             expect={address.expect?.mempool_in}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -244,10 +252,12 @@ const AddressRow = ({
         </Box>
         <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
           <BalanceCell
+            label="Out:"
             value={address.actual?.mempool_out}
             expect={address.expect?.mempool_out}
             displayBtc={displayBtc}
             error={address.error}
+            errorMessage={address.errorMessage}
             pending={!address.actual && !address.error}
             queued={address.queued}
             monitor={address.monitor}
@@ -259,33 +269,23 @@ const AddressRow = ({
       <TableCell>
         <Box className="crystal-flex crystal-flex-start crystal-gap-1">
           <Tooltip
+            describeChild
             title={
               address.trackWebsocket
-                ? "Real-time balance updates enabled via mempool.space WebSocket"
-                : "Real-time balance updates disabled"
+                ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
+                : "Live tracking off. This address updates on the regular check."
             }
             arrow
           >
-            <Typography variant="body2">
-              {address.trackWebsocket ? (
-                <span
-                  role="img"
-                  aria-label="WebSocket tracking enabled"
-                  title="WebSocket tracking enabled"
-                  style={{ color: "#4CAF50" }}
-                >
-                  ●
-                </span>
-              ) : (
-                <span
-                  role="img"
-                  aria-label="WebSocket tracking disabled"
-                  title="WebSocket tracking disabled"
-                  style={{ color: "#AAA" }}
-                >
-                  ●
-                </span>
-              )}
+            <Typography
+              component="span"
+              variant="body2"
+              tabIndex={0}
+              role="img"
+              aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
+              sx={{ color: address.trackWebsocket ? "#4CAF50" : "#777" }}
+            >
+              {address.trackWebsocket ? "● On" : "○ Off"}
             </Typography>
           </Tooltip>
         </Box>

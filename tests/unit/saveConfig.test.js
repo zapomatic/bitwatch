@@ -16,14 +16,17 @@ const startMempool = async (t) => {
   const tracked = [];
   server.on("connection", (socket) => {
     socket.on("message", (data) => {
-      const address = JSON.parse(data)["track-address"];
-      if (address) {
-        tracked.push(address);
-        server.emit("tracked", address);
+      const message = JSON.parse(data);
+      if (message.action === "init") {
+        socket.send(JSON.stringify({ mempoolInfo: {} }));
+      }
+      const addresses = message["track-addresses"];
+      if (addresses) {
+        tracked.push(addresses);
+        server.emit("tracked", addresses);
       }
     });
     socket.on("close", () => server.emit("clientClosed"));
-    socket.send(JSON.stringify({ mempoolInfo: {} }));
   });
 
   await once(server, "listening");
@@ -43,7 +46,7 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
 
   const originalTracking = waitFor(original.server, "tracked");
   await mempool.init(io);
-  assert.deepEqual(await originalTracking, ["existing-address"]);
+  assert.deepEqual(await originalTracking, [["existing-address"]]);
   const [originalSocket] = original.server.clients;
 
   assert.deepEqual(await saveConfig({ io, data: { ...data, apiDelay: 200 } }), {
@@ -66,12 +69,36 @@ test("saving a new API endpoint moves WebSocket subscriptions to the new server"
     saveConfig(replacementConfig),
   ]);
   assert.deepEqual(result, { success: true });
-  assert.deepEqual(replacementTracking, ["existing-address"]);
+  assert.deepEqual(replacementTracking, [["existing-address"]]);
 
   const newTracking = waitFor(replacement.server, "tracked");
   addresses.push({ address: "new-address", trackWebsocket: true });
   assert.equal(mempool.updateTrackedAddresses(), true);
-  assert.deepEqual(await newTracking, ["new-address"]);
-  assert.deepEqual(original.tracked, ["existing-address"]);
+  assert.deepEqual(await newTracking, [["existing-address", "new-address"]]);
+  assert.deepEqual(original.tracked, [["existing-address"]]);
   assert.equal(original.server.clients.size, 0);
+});
+
+test("saveConfig accepts only http and https API endpoints", async (t) => {
+  t.mock.method(memory, "saveDb", () => true);
+  t.mock.method(mempool, "reconnect", () => {});
+  const io = new EventEmitter();
+  const save = (api) => saveConfig({ io, data: { api, apiDelay: 100, apiParallelLimit: 1 } });
+
+  for (const api of ["10.21.21.26:3006", "localhost:3006", "mempool.space", "ftp://mempool.space"]) {
+    // Rejected whether it is new or already stored from an earlier version
+    for (const stored of ["https://mempool.space", api]) {
+      memory.db = { api: stored, apiDelay: 5, collections: {} };
+      assert.deepEqual(await save(api), {
+        error: "API endpoint must start with http:// or https://",
+      });
+      assert.deepEqual(memory.db, { api: stored, apiDelay: 5, collections: {} });
+    }
+  }
+
+  for (const api of ["http://10.21.21.26:3006", "https://mempool.space"]) {
+    memory.db = { collections: {} };
+    assert.deepEqual(await save(api), { success: true });
+    assert.equal(memory.db.api, api);
+  }
 });

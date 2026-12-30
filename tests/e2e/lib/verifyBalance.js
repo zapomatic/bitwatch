@@ -1,4 +1,4 @@
-import { expect } from "../test-environment.js";
+import { expect } from "@playwright/test";
 
 // Escape a literal balance string so it can anchor a RegExp prefix match.
 const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
