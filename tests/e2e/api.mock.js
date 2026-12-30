@@ -187,7 +187,7 @@ const start = (port) => {
     });
 
     // Start the server
-    httpServer.listen(port, () => {
+    httpServer.listen(port, "127.0.0.1", () => {
       log("info", `Server listening on port ${port}`);
     });
   } catch (error) {
@@ -269,7 +269,9 @@ const simulateTransaction = (tx) => {
 start(apiPort);
 
 // Handle process termination
-process.on("SIGINT", () => {
-  stop();
-  process.exit(0);
-});
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    stop();
+    process.exit(0);
+  });
+}
