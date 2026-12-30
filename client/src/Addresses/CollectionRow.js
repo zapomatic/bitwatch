@@ -239,7 +239,7 @@ const CollectionRow = ({
           </Box>
         </TableCell>
         <TableCell className="crystal-table-cell">
-       {totals.addressCount}
+          {totals.addressCount}
         </TableCell>
         <TableCell className="crystal-table-cell">
           <Box className="crystal-flex crystal-flex-start">

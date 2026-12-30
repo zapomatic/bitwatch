@@ -50,8 +50,5 @@ export const calculateCollectionTotals = (collection) => {
     }
   });
 
-return {
-  ...totals,
-  addressCount: allAddresses.length,
-};
+  return { ...totals, addressCount: allAddresses.length };
 };

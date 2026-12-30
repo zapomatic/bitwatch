@@ -57,3 +57,14 @@ test("an errored address with an unaccepted balance is still flagged", () => {
     true
   );
 });
+
+test("the address count includes extended key and descriptor addresses", () => {
+  const pending = { expect: { ...zero } };
+  const { addressCount } = calculateCollectionTotals({
+    addresses: [address({ chain_in: 5 })],
+    extendedKeys: [{ addresses: [pending, address({}, { error: true })] }],
+    descriptors: [{ addresses: [address()] }],
+  });
+  assert.equal(addressCount, 4);
+  assert.equal(calculateCollectionTotals({}).addressCount, 0);
+});
