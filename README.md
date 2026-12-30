@@ -23,7 +23,7 @@
   - Manage Bitwatch from the global chat with bot commands: `/status`, `/address <name|address|path>`, `/accept <name|address|path>` (or `/accept all`), `/addaddress <collection> | <name> | <address>`, `/refresh <name|address|path>`, `/backup` (sends a database backup containing all addresses, expected balances and extended public keys, but not the bot token; refused while the database holds a private key; the file is posted to the chat, so anyone in that chat can read it, and avoid using a shared group as the main chat), and `/help`. Per-collection/address override chats only receive alerts.
   - Choose where address links in alerts point (your configured mempool instance, public mempool.space, or plain text) and whether Telegram shows link previews, on the Integrations page.
 - Configure auto-acceptance or alert mode of balance changes (chain_in, chain_out, mempool_in, mempool_out). New installs alert on all four by default: self-hosted mempool instances backed by Fulcrum/electrum report spends as a reduced `chain_in` rather than a `chain_out`, so ignoring inputs would miss outgoing funds.
-  - setting to alert will send a notifiction to telegram and mark the UI and require manual acceptance of the transaction to save the expected state of the address
+  - setting to alert will send a notification to telegram and mark the UI and require manual acceptance of the transaction to save the expected state of the address
 - Set and manage balance expectations
 - Support for descriptors such as the following:
   - `wsh(sortedmulti(k,[fingerprint/path]xpub1/0/*,[fingerprint/path]xpub2/0/*,...))` monitors the receive branch. Use `multi` if the wallet keeps keys in a fixed order instead of sorting them.
@@ -119,7 +119,7 @@ If the desire is to run a sovereign monitoring node (for privacy reasons), the f
 2. Install Fulcrum (faster electrum server, using Electrs will return 502 errors looking up address data on an Umbrel Home or Raspberry Pi device) -- NOTE: Fulcrum does not return the same API schema as electrs+esplora, which is what mempool.space public API uses so you will only see inputs with outputs subtracted from the balance
 3. Install Mempool app
 4. Configure Mempool to use Fulcrum as the server (right click on the Mempool app and under Settings, set the server to Fulcrum)
-5. Wait for Fulcum/Mempool to sync
+5. Wait for Fulcrum/Mempool to sync
 6. Restart Mempool
 7. On the Bitwatch configuration page, set **API Endpoint** to the local Mempool instance (`http://10.21.21.26:3006` on Umbrel) and leave **Mempool UI** blank, so address links open your own instance. Existing users: clear **Mempool UI** if it shows `https://mempool.space`, then save.
    - https://github.com/getumbrel/umbrel-apps/blob/master/mempool/exports.sh#L1C24-L1C35
