@@ -103,7 +103,13 @@ export default function StatusFooter({ onVersion }) {
         onUpdateState(state);
       });
     };
-    const onDisconnect = () => setServerState("DISCONNECTED");
+    const onDisconnect = () => {
+      setServerState("DISCONNECTED");
+      // Clear values from the lost connection so the footer does not show them as current
+      setWebsocketState("DISCONNECTED");
+      setApiState("UNKNOWN");
+      setQueueLength(0);
+    };
     socketIO.on("connect", onConnect);
     socketIO.on("disconnect", onDisconnect);
     socketIO.on("updateState", onUpdateState);
