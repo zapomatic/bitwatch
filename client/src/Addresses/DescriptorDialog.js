@@ -9,6 +9,7 @@ import {
   Box,
   Alert,
   Grid,
+  Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
@@ -181,6 +182,12 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
             }
             title="Default Monitoring Settings"
           />
+          {descriptor && (
+            <Typography variant="caption" color="text.secondary">
+              Changing these settings updates all existing derived addresses for
+              this descriptor.
+            </Typography>
+          )}
           <TextField
             label="Notification Chat ID (optional)"
             value={formData.notify?.chatId || ""}
