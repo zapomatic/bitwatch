@@ -31,8 +31,7 @@ import {
 import IconButtonStyled from "../components/IconButtonStyled";
 import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
-import ExtendedKeyDialog from "./ExtendedKeyDialog";
-import DescriptorDialog from "./DescriptorDialog";
+import DerivedSetDialog from "./DerivedSetDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
 import AddressTable from "./AddressTable";
@@ -454,7 +453,8 @@ const CollectionRow = ({
           </Collapse>
         </TableCell>
       </TableRow>
-      <ExtendedKeyDialog
+      <DerivedSetDialog
+        kind="extendedKey"
         open={extendedKeyDialogOpen}
         onClose={() => {
           setExtendedKeyDialogOpen(false);
@@ -462,9 +462,10 @@ const CollectionRow = ({
         }}
         onSave={editingExtendedKey ? onEditExtendedKey : onAddExtendedKey}
         collectionName={collection.name}
-        extendedKey={editingExtendedKey}
+        entry={editingExtendedKey}
       />
-      <DescriptorDialog
+      <DerivedSetDialog
+        kind="descriptor"
         open={descriptorDialogOpen}
         onClose={() => {
           setDescriptorDialogOpen(false);
@@ -472,7 +473,7 @@ const CollectionRow = ({
         }}
         onSave={editingDescriptor ? onEditDescriptor : onAddDescriptor}
         collectionName={collection.name}
-        descriptor={editingDescriptor}
+        entry={editingDescriptor}
       />
       <AddressDialog
         open={addressDialogOpen}
