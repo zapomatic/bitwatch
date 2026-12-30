@@ -62,14 +62,21 @@ const BalanceCell = ({
       );
     }
 
-    // Summary row - show verification status
-    return changed ? (
-      <WarningIcon
-        className="crystal-text-warning"
-        sx={{ fontSize: "1rem" }}
-        titleAccess="Unaccepted balance changes"
-      />
-    ) : (
+    // Summary row - show verification status. Nothing is verified while an
+    // address is pending or errored, so only the warning or no icon is shown.
+    if (changed) {
+      return (
+        <WarningIcon
+          className="crystal-text-warning"
+          sx={{ fontSize: "1rem" }}
+          titleAccess="Unaccepted balance changes"
+        />
+      );
+    }
+    if (pending || error) {
+      return null;
+    }
+    return (
       <CheckIcon
         className="crystal-text-success"
         sx={{ fontSize: "1rem" }}
