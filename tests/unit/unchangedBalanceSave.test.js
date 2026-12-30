@@ -243,7 +243,9 @@ test("a check that changes expect during an in-flight alert saves it", async (t)
   );
 
   const first = check({ chain_in: 1000 });
-  assert.deepEqual(await check({ chain_out: 500 }), { success: true });
+  assert.deepEqual(await check({ chain_in: 1000, chain_out: 500 }), {
+    success: true,
+  });
   assert.equal(save.mock.callCount(), 1);
 
   finish();

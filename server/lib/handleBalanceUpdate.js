@@ -37,12 +37,13 @@ export default async ({
   );
 
   // Find address using getAddressObj helper
-  const found = getAddressObj({
+  const location = {
     address,
     collectionName,
     extendedKeyName,
     descriptorName,
-  });
+  };
+  const found = getAddressObj(location);
 
   if (!found) {
     logger.error(
@@ -51,7 +52,7 @@ export default async ({
     return { error: "Address not found" };
   }
 
-  const { address: addr, parentItem } = found;
+  let { address: addr, parentItem } = found;
 
   logger.debug(
     `Found address ${address} in ${
@@ -112,22 +113,39 @@ export default async ({
       parentItem,
       collectionName,
     });
+    let delivered;
     sending.add(addr);
     try {
-      const delivered = await telegram.notifyBalanceChange(
+      delivered = await telegram.notifyBalanceChange(
         address,
         changes,
         collectionName,
         addr.name,
         chatId
       );
-      // Only delivered values are remembered, so a failed send is retried.
-      if (delivered) {
-        Object.assign(addr.alerted, changes);
-        persistedChanged = true;
-      }
     } finally {
       sending.delete(addr);
+    }
+
+    // An accept, edit, delete or import can land during the send, so carry on
+    // with the records now in the database. A removal has already been saved.
+    const current = getAddressObj(location);
+    if (!current) return { success: true };
+    ({ address: addr, parentItem } = current);
+
+    // Only delivered values are remembered, so a failed send is retried. A
+    // balance accepted during the send has nothing left outstanding.
+    if (delivered) {
+      for (const [type, value] of Object.entries(changes)) {
+        const expected = addr.expect?.[type];
+        const accepted =
+          expected === value ||
+          (addr.actual && expected === addr.actual[type]);
+        if (accepted) continue;
+        addr.alerted ||= {};
+        addr.alerted[type] = value;
+        persistedChanged = true;
+      }
     }
   }
 
