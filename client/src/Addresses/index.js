@@ -189,6 +189,9 @@ export default function Addresses() {
       return;
     }
     setAdding(true);
+    // Set before emitting: the server pushes the new collection ahead of its
+    // reply, and its row reads this state as it mounts
+    setJustCreatedCollection(collectionName);
     socketIO.emit(
       "addCollection",
       {
@@ -200,13 +203,13 @@ export default function Addresses() {
       (response) => {
         setAdding(false);
         if (response.error) {
+          setJustCreatedCollection(null);
           setNotification({
             open: true,
             message: response.error,
             severity: "error",
           });
         } else {
-          setJustCreatedCollection(collectionName);
           setNewCollection(null);
         }
       }
