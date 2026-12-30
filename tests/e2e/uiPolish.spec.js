@@ -61,8 +61,11 @@ test("empty collection offers quick add actions when expanded", async ({ page })
   await page.getByRole("button", { name: "Expand Empty collection" }).click();
 
   await expect(page.getByText("This collection has no addresses yet.")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
   for (const suffix of ["add-address", "add-extended-key", "add-descriptor"]) {
-    await expect(page.getByTestId(`Empty-empty-${suffix}`)).toBeVisible();
+    await expect(page.getByTestId(`Empty-empty-${suffix}`)).toBeInViewport({
+      ratio: 1,
+    });
   }
 
   await page.getByTestId("Empty-empty-add-address").click();

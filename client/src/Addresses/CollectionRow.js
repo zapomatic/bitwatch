@@ -417,13 +417,12 @@ const CollectionRow = ({
               )}
 
               {isEmpty && (
-                <Box sx={{ py: 2 }}>
+                // The table can be wider than a phone screen; this must not be
+                <Box sx={{ py: 2, maxWidth: "calc(100vw - 100px)" }}>
                   <Typography sx={{ mb: 2, color: "text.secondary" }}>
                     This collection has no addresses yet.
                   </Typography>
-                  <Box
-                    sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}
-                  >
+                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                     <Button
                       className="crystal-button"
                       size="small"
