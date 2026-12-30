@@ -12,6 +12,7 @@ import {
   Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_DESCRIPTOR_FORM } from "../config";
 import { countFields, parseCounts } from "./countFields";
@@ -75,7 +76,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   };
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSubmit}>
       <DialogTitle id="descriptor-dialog-title">
         {descriptor ? "Edit Descriptor" : "Add Descriptor"}
       </DialogTitle>
@@ -217,7 +218,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSubmit}
+          type="submit"
           variant="contained"
           disabled={saving}
           data-testid="descriptor-submit-button"
@@ -226,7 +227,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
           {descriptor ? "Save" : "Add"}
         </Button>
       </DialogActions>
-    </>
+    </SubmitForm>
   );
 };
 
