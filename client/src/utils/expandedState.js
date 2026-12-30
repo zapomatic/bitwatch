@@ -1,13 +1,18 @@
-import { readStoredJson, writeStoredJson } from "./storage.js";
+import {
+  hasStoredValue,
+  readStoredJson,
+  writeStoredJson,
+} from "./storage.js";
 
 // Saved expanded/collapsed state of each collection, keyed by collection name
 const STORAGE_KEY = "bitwatch_expanded_collections";
 
+const isRecord = (value) =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
 const readStored = () => {
   const stored = readStoredJson(STORAGE_KEY);
-  return stored && typeof stored === "object" && !Array.isArray(stored)
-    ? stored
-    : {};
+  return isRecord(stored) ? stored : {};
 };
 
 const writeStored = (expandedCollections) =>
@@ -29,14 +34,15 @@ export const removeStoredExpandedState = (collectionName) => {
   writeStored(expandedCollections);
 };
 
+// Runs on every server update, so it writes only to drop a name or to replace an
+// unusable value
 export const pruneStoredExpandedState = (activeNames) => {
+  if (!hasStoredValue(STORAGE_KEY)) return;
+  const stored = readStoredJson(STORAGE_KEY);
+  const entries = isRecord(stored) ? Object.entries(stored) : [];
   const activeNameSet = new Set(activeNames);
-  const expandedCollections = readStored();
-  writeStored(
-    Object.fromEntries(
-      Object.entries(expandedCollections).filter(([name]) =>
-        activeNameSet.has(name)
-      )
-    )
-  );
+  const kept = entries.filter(([name]) => activeNameSet.has(name));
+  if (!isRecord(stored) || kept.length < entries.length) {
+    writeStored(Object.fromEntries(kept));
+  }
 };

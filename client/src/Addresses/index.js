@@ -46,6 +46,8 @@ import {
 
 export default function Addresses() {
   const importInputRef = useRef(null);
+  // New names of renames the server has not answered yet
+  const pendingRenamesRef = useRef(new Set());
   const [collections, setCollections] = useState({});
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
@@ -141,6 +143,11 @@ export default function Addresses() {
     const handleStateUpdate = (updatedState) => {
       // console.log("State update received:", updatedState);
       if (updatedState?.collections) {
+        // Forget names removed elsewhere, before any row reads its saved state
+        pruneStoredExpandedState([
+          ...Object.keys(updatedState.collections),
+          ...pendingRenamesRef.current,
+        ]);
         // Replace the entire collections state instead of merging
         setCollections(updatedState.collections);
         setLoading(false);
@@ -319,7 +326,10 @@ export default function Addresses() {
     const copied = !collections[newName] && typeof expanded === "boolean";
     if (copied) setStoredExpandedState(newName, expanded);
 
+    pendingRenamesRef.current.add(newName);
+
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
+      pendingRenamesRef.current.delete(newName);
       if (response.error) {
         if (copied) removeStoredExpandedState(newName);
         setNotification({
@@ -334,6 +344,10 @@ export default function Addresses() {
           severity: "success",
         });
         removeStoredExpandedState(oldName);
+        // Another tab, unaware of this rename, may have pruned the copy
+        if (copied && getStoredExpandedState(newName) === undefined) {
+          setStoredExpandedState(newName, expanded);
+        }
       }
     });
   }, [collections]);

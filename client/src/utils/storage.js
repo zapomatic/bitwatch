@@ -9,6 +9,15 @@ export const readStoredJson = (key) => {
   }
 };
 
+// Tells a missing entry from an unreadable one, which both read as null
+export const hasStoredValue = (key) => {
+  try {
+    return window.localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+};
+
 export const writeStoredJson = (key, value) => {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
