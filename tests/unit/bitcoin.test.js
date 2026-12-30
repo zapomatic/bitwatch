@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { randomBytes, randomInt } from "node:crypto";
 import { test } from "node:test";

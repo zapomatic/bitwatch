@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../../server/io/index.js";

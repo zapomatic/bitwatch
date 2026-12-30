@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import socketIO from "../../server/io/index.js";

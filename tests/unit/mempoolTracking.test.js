@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
