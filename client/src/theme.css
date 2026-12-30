@@ -352,6 +352,28 @@ body {
   letter-spacing: 0.05em;
 }
 
+.data-item select.crystal-input {
+  letter-spacing: normal;
+}
+
+/* Fits the longest option on a phone. Text fields stay at 16px, because iOS
+   zooms the page when a smaller one is focused. */
+@media (max-width: 480px) {
+  .data-item select.crystal-input {
+    padding: 10px 8px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .data-item {
+    padding: 12px;
+  }
+  .data-item select.crystal-input {
+    font-size: 0.75rem;
+  }
+}
+
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
   width: 10px;
@@ -397,6 +419,13 @@ body {
 /* Custom scrollable container styling */
 .scrollable-container {
   scrollbar-gutter: stable;
+  /* Glows at an edge that has more columns to scroll to. The first two layers
+     move with the content and cover the glow once that edge is reached. */
+  background:
+    linear-gradient(to right, var(--theme-surface) 16px, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--theme-surface) 16px, transparent) right / 24px 100% no-repeat local,
+    linear-gradient(to right, rgba(77, 244, 255, 0.6), transparent) left / 16px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(77, 244, 255, 0.6), transparent) right / 16px 100% no-repeat scroll;
   &::-webkit-scrollbar {
     width: 8px;
     height: 8px;

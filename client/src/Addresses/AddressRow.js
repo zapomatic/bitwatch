@@ -312,6 +312,7 @@ const AddressRow = ({
           {hasBalanceChanges && (
             <IconButtonStyled
               size="small"
+              variant="success"
               onClick={handleSaveExpected}
               icon={<CheckIcon fontSize="small" />}
               data-testid={`${testId}-accept-button`}

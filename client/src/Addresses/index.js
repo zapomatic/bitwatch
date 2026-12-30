@@ -722,7 +722,10 @@ export default function Addresses() {
                     fontFamily: "monospace",
                     fontWeight: "bold",
                     fontSize: "1.1em",
+                    lineHeight: 1,
                   },
+                  // The label alone is shorter than the icon buttons; match their height
+                  minHeight: 36,
                 }}
                 data-testid="display-unit-toggle"
               >
@@ -739,7 +742,6 @@ export default function Addresses() {
               <Button
                 className="crystal-button crystal-button-primary"
                 onClick={() => setNewCollection({ name: "" })}
-                size="small"
                 startIcon={<AddIcon />}
                 data-testid="new-collection-button"
                 aria-label="New Collection"
@@ -785,20 +787,10 @@ export default function Addresses() {
             />
             <Box sx={{ display: "flex", gap: 1 }}>
               <Button
-                className="crystal-button"
+                className="crystal-button crystal-button-primary"
                 aria-label="Add Collection"
                 onClick={handleAddCollection}
                 disabled={adding || !newCollection.name.trim()}
-                sx={{
-                  background:
-                    "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
-                  color: "var(--theme-background)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg, var(--theme-secondary), var(--theme-primary))",
-                    boxShadow: "0 0 15px var(--theme-glow-primary)",
-                  },
-                }}
               >
                 Add
               </Button>

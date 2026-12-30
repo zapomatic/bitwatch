@@ -10,9 +10,9 @@ const isHttpUrl = (value) => {
 };
 
 export default async function saveConfig({ data, io }) {
-  if (!data?.api) {
-    logger.error("Missing required config fields");
-    return { error: "Missing required config fields" };
+  if (!normalizeUrl(data?.api)) {
+    logger.error("API endpoint is required");
+    return { error: "API endpoint is required" };
   }
   const apiDelay = toPositiveNumber(data.apiDelay);
   const apiParallelLimit = toPositiveNumber(data.apiParallelLimit);

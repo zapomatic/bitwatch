@@ -144,20 +144,10 @@ const BalanceCell = ({
           )}
         </Box>
         {error && (
-          <Tooltip
-            title={
-              errorMessage
-                ? `Failed to fetch balance: ${errorMessage}`
-                : "Failed to fetch balance"
-            }
-          >
+          <Tooltip title={errorMessage || "Failed to fetch balance"}>
             <button
               type="button"
-              aria-label={
-                errorMessage
-                  ? `Failed to fetch balance: ${errorMessage}`
-                  : "Failed to fetch balance"
-              }
+              aria-label={errorMessage || "Failed to fetch balance"}
               style={{
                 display: "inline-flex",
                 alignItems: "center",

@@ -71,8 +71,13 @@ const compileKey = (key) => {
     if (/^\d+$/.test(seg)) return deriveChild(node, parseInt(seg, 10));
     // An xpub cannot derive hardened children, and parseInt would silently
     // turn "0'" or "0h" into "0", watching the wrong branch.
+    if (/^(?:\d+|\*)['h]$/i.test(seg)) {
+      throw new Error(
+        `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+      );
+    }
     throw new Error(
-      `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+      `Invalid derivation step "${seg}" in descriptor path. Use non-negative numbers and *, for example /0/*`
     );
   };
 
