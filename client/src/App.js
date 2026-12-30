@@ -127,9 +127,17 @@ function AppContent() {
   const Page = PAGES[path.toLowerCase()];
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-      <CssBaseline />
-      <AppBar position="absolute">
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        // Follows mobile browser toolbars where supported
+        "@supports (height: 100dvh)": { height: "100dvh" },
+        overflow: "hidden",
+      }}
+    >
+      <AppBar position="static" sx={{ flexShrink: 0 }}>
         <Toolbar sx={{ pr: "24px", minHeight: "48px !important" }}>
           <img
             src="/bitwatch-512-transparent.png"
@@ -229,11 +237,11 @@ function AppContent() {
             theme.palette.mode === "light"
               ? theme.palette.grey[100]
               : "var(--theme-background)",
-          flexGrow: 1,
-          height: "100vh",
+          flex: 1,
+          minHeight: 0,
           overflow: "auto",
-          pt: 5,
-          pb: { xs: 14, sm: 12, md: 7 },
+          pt: 2,
+          pb: 2,
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
