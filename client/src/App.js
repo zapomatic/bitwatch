@@ -266,7 +266,7 @@ function AppContent() {
 function App() {
   return (
     <ThemeProvider theme={darkTheme}>
-      <CssBaseline />
+      <CssBaseline enableColorScheme />
       <div className="App">
         <AppContent />
       </div>
