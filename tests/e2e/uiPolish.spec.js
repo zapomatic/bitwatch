@@ -152,3 +152,28 @@ test("the page declares one dark theme color", async ({ page }) => {
     .evaluateAll((els) => els.map((el) => el.getAttribute("content")));
   expect(colors).toEqual(["#2a1b50"]);
 });
+
+test("delete buttons are red and a configured notification bell is green", async ({ page }) => {
+  const danger = "rgb(255, 87, 87)";
+  const success = "rgb(123, 255, 160)";
+  await openApp(page, {
+    collections: {
+      Savings: {
+        ...populated.Savings,
+        notify: { chatId: "12345" },
+        extendedKeys: [
+          { name: "Key", key: "xpubKey", derivationPath: "m/0", addresses: [] },
+        ],
+      },
+      ...empty,
+    },
+  });
+
+  // One delete button from each row type: collection, extended key and address
+  for (const row of ["Savings", "xpubKey", "savings0"]) {
+    await expect(page.getByTestId(`${row}-delete-button`)).toHaveCSS("color", danger);
+  }
+
+  await expect(page.getByTestId("Savings-notify-button")).toHaveCSS("color", success);
+  await expect(page.getByTestId("Empty-notify-button")).toHaveCSS("color", "rgb(255, 255, 255)");
+});

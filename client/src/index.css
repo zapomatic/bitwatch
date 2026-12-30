@@ -27,6 +27,7 @@ code {
 }
 
 .crystal-icon-button.crystal-action-button-success {
+  color: var(--theme-success);
   border: 1px solid rgba(39, 174, 96, 0.2) !important;
 }
 
@@ -36,6 +37,7 @@ code {
 }
 
 .crystal-icon-button.crystal-action-button-danger {
+  color: var(--theme-danger);
   border: 1px solid rgba(255, 77, 77, 0.2) !important;
 }
 
