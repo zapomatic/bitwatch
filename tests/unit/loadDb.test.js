@@ -25,13 +25,13 @@ const pick = (monitor) =>
   Object.fromEntries(monitorFields.map((field) => [field, monitor[field]]));
 
 const globalMonitor = {
-  chain_in: "notify",
-  chain_out: "notify",
-  mempool_in: "notify",
-  mempool_out: "notify",
+  chain_in: "alert",
+  chain_out: "alert",
+  mempool_in: "alert",
+  mempool_out: "alert",
 };
-const keyMonitor = { chain_in: "off", chain_out: "notify", mempool_in: "off", mempool_out: "off" };
-const descMonitor = { chain_in: "notify", chain_out: "off", mempool_in: "notify", mempool_out: "off" };
+const keyMonitor = { chain_in: "auto-accept", chain_out: "alert", mempool_in: "auto-accept", mempool_out: "auto-accept" };
+const descMonitor = { chain_in: "alert", chain_out: "auto-accept", mempool_in: "alert", mempool_out: "auto-accept" };
 
 // Shape of a v1.4.0 database: no monitor on addresses, monitors on the parents
 const v140Db = () => ({
@@ -183,12 +183,12 @@ test("loadDb gives every address and derived set its own monitor", () => {
       }
     }
 
-    cold.addresses[0].monitor.chain_in = "off";
-    assert.equal(db.monitor.chain_in, "notify");
-    assert.equal(cold.extendedKeys[1].addresses[0].monitor.chain_in, "notify");
-    assert.equal(cold.extendedKeys[0].addresses[0].monitor.chain_in, "off");
-    assert.equal(cold.descriptors[0].addresses[0].monitor.chain_in, "notify");
-    assert.equal(cold.extendedKeys[1].monitor.chain_in, "notify");
+    cold.addresses[0].monitor.chain_in = "auto-accept";
+    assert.equal(db.monitor.chain_in, "alert");
+    assert.equal(cold.extendedKeys[1].addresses[0].monitor.chain_in, "alert");
+    assert.equal(cold.extendedKeys[0].addresses[0].monitor.chain_in, "auto-accept");
+    assert.equal(cold.descriptors[0].addresses[0].monitor.chain_in, "alert");
+    assert.equal(cold.extendedKeys[1].monitor.chain_in, "alert");
   });
 });
 
