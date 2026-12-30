@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
 
 const DERIVATION_PATH_OPTIONS = [
@@ -31,24 +32,9 @@ const DERIVATION_PATH_OPTIONS = [
   { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
 
-const ExtendedKeyDialog = ({
-  open,
-  onClose,
-  onSave,
-  collectionName,
-  extendedKey,
-}) => {
-  const [formData, setFormData] = useState(DEFAULT_EXTENDED_KEY_FORM);
-  const [error, setError] = useState("");
-
-  // Reset only when the dialog opens. The component stays mounted while closed,
-  // so keying on the prop alone left Add mode (prop always null) showing the
-  // previous entry, and a parent re-render with a new object identity would
-  // wipe in-progress edits.
-  useEffect(() => {
-    if (!open) return;
-    if (extendedKey) {
-      setFormData({
+const initialForm = (extendedKey) =>
+  extendedKey
+    ? {
         name: extendedKey.name,
         key: extendedKey.key,
         derivationPath: extendedKey.derivationPath,
@@ -59,10 +45,8 @@ const ExtendedKeyDialog = ({
           ...DEFAULT_EXTENDED_KEY_FORM.monitor,
         },
         notify: extendedKey.notify || { chatId: "" },
-      });
-    } else {
-      // Reset form to empty state
-      setFormData({
+      }
+    : {
         name: "",
         key: "",
         derivationPath: "",
@@ -71,15 +55,13 @@ const ExtendedKeyDialog = ({
         skip: DEFAULT_EXTENDED_KEY_FORM.skip,
         monitor: { ...DEFAULT_EXTENDED_KEY_FORM.monitor },
         notify: { chatId: "" },
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on open
-  }, [open]);
+      };
 
-  // The dialog stays mounted while closed, so drop an earlier attempt's error
-  useEffect(() => {
-    if (open) setError("");
-  }, [open]);
+// Mounted anew on each opening, so it starts from the entry being edited (or
+// the defaults), and later server updates leave the typed values alone
+const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
+  const [formData, setFormData] = useState(() => initialForm(extendedKey));
+  const [error, setError] = useState("");
 
   const handleChange = (field, value) => {
     setFormData((prev) => {
@@ -120,14 +102,7 @@ const ExtendedKeyDialog = ({
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      aria-labelledby="extended-key-dialog-title"
-      data-testid="extended-key-dialog"
-      maxWidth="sm"
-      fullWidth
-    >
+    <>
       <DialogTitle id="extended-key-dialog-title">
         {extendedKey ? "Edit Extended Key" : "Add Extended Key"}
       </DialogTitle>
@@ -330,6 +305,22 @@ const ExtendedKeyDialog = ({
           {extendedKey ? "Save" : "Add"}
         </Button>
       </DialogActions>
+    </>
+  );
+};
+
+const ExtendedKeyDialog = ({ open, ...formProps }) => {
+  const openingKey = useOpeningKey(open);
+  return (
+    <Dialog
+      open={open}
+      onClose={formProps.onClose}
+      aria-labelledby="extended-key-dialog-title"
+      data-testid="extended-key-dialog"
+      maxWidth="sm"
+      fullWidth
+    >
+      <ExtendedKeyForm key={openingKey} {...formProps} />
     </Dialog>
   );
 };
