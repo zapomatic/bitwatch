@@ -4,8 +4,11 @@ export default (addresses) => {
   let lastUsedIndex = -1;
   let emptyCount = 0;
 
-  // Sort addresses by index to ensure we check them in order
-  const sortedAddresses = [...addresses].sort((a, b) => a.index - b.index);
+  // Sort addresses by index to ensure we check them in order. An imported record
+  // without an index has no place in that order, and would keep asking for more.
+  const sortedAddresses = addresses
+    .filter((addr) => Number.isInteger(addr.index))
+    .sort((a, b) => a.index - b.index);
   logger.debug(
     `Checking ${sortedAddresses.length} addresses for last used and empty count`
   );

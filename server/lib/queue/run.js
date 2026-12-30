@@ -135,7 +135,19 @@ const runQueue = async () => {
         memory.state.apiState = "GOOD";
       }
     };
-    tasks.push(() => checkAddress().finally(() => activeItems.delete(addrObj)));
+    // One failing address must not stop the batch or the next pass
+    tasks.push(() =>
+      checkAddress()
+        .catch((error) => {
+          logger.error(
+            `Failed to check ${shortAddress(addrObj.address)}: ${error.message}`
+          );
+          if (getAddressObj(addrObj)?.address === original) {
+            original.queued = false;
+          }
+        })
+        .finally(() => activeItems.delete(addrObj))
+    );
   }
 
   // tasks is already capped at apiParallelLimit

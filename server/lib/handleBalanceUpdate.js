@@ -131,7 +131,14 @@ export default async ({
   }
 
   // Check if we need to derive more addresses after any balance update
-  if (parentItem) {
+  const indexes = (parentItem?.addresses ?? [])
+    .map((record) => record.index)
+    .filter(Number.isInteger);
+  if (parentItem && !indexes.length) {
+    logger.warning(
+      `Cannot derive more addresses for ${parentItem.name}: no address has an index`
+    );
+  } else if (parentItem) {
     const addressesNeeded = getGapNeeded(parentItem);
     logger.debug(
       `Gap check for ${parentItem.name}: addressesNeeded=${addressesNeeded}, totalAddresses=${parentItem.addresses.length}`
@@ -141,25 +148,30 @@ export default async ({
         `After balance update, need ${addressesNeeded} more to maintain gap limit`
       );
       // Calculate the next index to derive from
-      const maxIndex = Math.max(
-        ...parentItem.addresses.map((addr) => addr.index)
-      );
-      const nextIndex = maxIndex + 1;
+      const nextIndex = Math.max(...indexes) + 1;
 
       logger.info(
         `Deriving ${addressesNeeded} more addresses starting at index ${nextIndex} for ${parentItem.name}`
       );
 
-      // Derive more addresses
-      const additionalAddresses = extendedKeyName
-        ? deriveExtendedKeyAddresses({
-            key: parentItem.key,
-            skip: 0,
-            startIndex: nextIndex,
-            count: addressesNeeded,
-            derivationPath: parentItem.derivationPath,
-          })
-        : deriveAddresses(parentItem.descriptor, nextIndex, addressesNeeded, 0);
+      // Derive more addresses. A key saved or imported with a typo throws here,
+      // and must not stop the balance update.
+      let additionalAddresses = null;
+      try {
+        additionalAddresses = extendedKeyName
+          ? deriveExtendedKeyAddresses({
+              key: parentItem.key,
+              skip: 0,
+              startIndex: nextIndex,
+              count: addressesNeeded,
+              derivationPath: parentItem.derivationPath,
+            })
+          : deriveAddresses(parentItem.descriptor, nextIndex, addressesNeeded, 0);
+      } catch (error) {
+        logger.error(
+          `Failed to derive more addresses for ${parentItem.name}: ${error.message}`
+        );
+      }
 
       if (
         extendedKeyName ? additionalAddresses : additionalAddresses?.success
