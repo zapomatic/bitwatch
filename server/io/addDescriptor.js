@@ -39,16 +39,15 @@ export default async ({ data: request, io }) => {
   }
 
   // Get all addresses in one batch
-  const invalidCounts = countsError(counts);
-  const allAddressesResult = invalidCounts
-    ? { success: false, error: invalidCounts }
+  // A fault in the descriptor itself is reported ahead of one in the counts
+  const invalid = descriptorError(data.descriptor) ?? countsError(counts);
+  const allAddressesResult = invalid
+    ? { success: false, error: invalid }
     : deriveAddresses(data.descriptor, 0, counts.initialAddresses, counts.skip);
 
   if (!allAddressesResult.success) {
-    // A fault in the descriptor itself is reported ahead of one in the counts
-    const error = descriptorError(data.descriptor) ?? allAddressesResult.error;
-    logger.error(error);
-    return { error };
+    logger.error(allAddressesResult.error);
+    return { error: allAddressesResult.error };
   }
 
   // Create descriptor object
