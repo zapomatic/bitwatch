@@ -43,8 +43,8 @@ const runQueue = async () => {
       // One update for all collections follows below
       enqueue({ collectionName }, { emit: false });
     }
+    emitQueueState();
   }
-  emitQueueState();
 
   !testMode &&
     logger.processing(
@@ -153,8 +153,9 @@ const runQueue = async () => {
   // tasks is already capped at apiParallelLimit
   await Promise.all(tasks.map((task) => task()));
 
-  // One update for the whole batch: each one carries the entire database
-  if (tasks.length) {
+  // One update for the whole batch: each one carries the entire database.
+  // Skipped addresses still shorten the queue, so they count too.
+  if (limit > 0) {
     emitQueueState();
   }
 

@@ -112,6 +112,49 @@ test("a parallel batch sends one update after all of its checks", async (t) => {
   assert.ok(addresses.every((record) => record.actual && !record.queued));
 });
 
+test("a later batch of the same pass sends only its own update", async (t) => {
+  const server = createServer((req, res) =>
+    res.end(JSON.stringify({ chain_stats: {} }))
+  );
+  const url = (await listen(server)).replace(/^ws:(.*)\/ws$/, "http:$1");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const emitted = setup(
+    t,
+    { a: { addresses: records("a", 6) } },
+    { api: url, apiParallelLimit: 3 }
+  );
+
+  await runQueue();
+  // The delay between API calls would wait on the mocked timers
+  queue.lastProcessedTime = 0;
+  await runQueue();
+
+  assert.deepEqual(
+    emitted.map((state) => state.queueLength),
+    [6, 3, 0]
+  );
+});
+
+test("a batch of only removed addresses still sends the queue length", async (t) => {
+  const emitted = setup(
+    t,
+    { a: { addresses: records("a", 1) } },
+    { apiParallelLimit: 2 }
+  );
+  queue.items = [
+    { address: "gone0", collectionName: "a" },
+    { address: "gone1", collectionName: "a" },
+    { address: "gone2", collectionName: "a" },
+  ];
+
+  await runQueue();
+
+  assert.deepEqual(
+    emitted.map((state) => state.queueLength),
+    [1]
+  );
+});
+
 test("with no addresses, one update is sent and then nothing", async (t) => {
   const emitted = setup(t, { empty: { addresses: [] } });
   memory.state.apiState = "ERROR";
