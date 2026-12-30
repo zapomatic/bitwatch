@@ -256,7 +256,12 @@ export const acceptChanges = (query) => {
     const pendingItems = items.filter(
       (item) => getBalanceChanges(item.address).length
     );
-    const skipped = items.filter((item) => !item.address.actual).length;
+    const failedCount = items.filter(
+      ({ address }) => !address.actual && address.error
+    ).length;
+    const uncheckedCount = items.filter(
+      ({ address }) => !address.actual && !address.error
+    ).length;
     if (pendingItems.length) {
       if (!memory.commit(() => pendingItems.forEach(acceptItem))) {
         logger.error("Failed to save accepted Telegram balance changes");
@@ -273,11 +278,16 @@ export const acceptChanges = (query) => {
         pendingItems.length === 1 ? "" : "s"
       }.`,
     ];
-    if (skipped) {
-      lines.push(
-        `Skipped ${skipped} address${skipped === 1 ? "" : "es"} whose balance could not be checked.`
+    const skippedLines = [
+      [failedCount, "whose balance could not be checked"],
+      [uncheckedCount, "not checked yet"],
+    ]
+      .filter(([count]) => count)
+      .map(
+        ([count, reason]) =>
+          `Skipped ${count} address${count === 1 ? "" : "es"} ${reason}.`
       );
-    }
+    lines.push(...skippedLines);
     return { message: lines.join("\n") };
   }
 
@@ -285,10 +295,11 @@ export const acceptChanges = (query) => {
   if (error) return { error };
 
   if (!item.address.actual) {
+    const reason = item.address.error
+      ? "balance could not be checked, so nothing was accepted."
+      : "not checked yet, so nothing was accepted.";
     return {
-      message: `${escapeHtml(
-        getItemPath(item)
-      )}: balance could not be checked, so nothing was accepted.`,
+      message: `${escapeHtml(getItemPath(item))}: ${reason}`,
     };
   }
 
