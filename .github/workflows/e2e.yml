@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its run in progress. Runs on main each
+# get their own group, so every merge keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -33,17 +39,30 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      # The committed client lockfile drifts from client/package.json (e.g.
-      # @mui/icons-material), so npm ci's strict check fails. Use npm install
-      # until the client lockfile is regenerated.
       - name: Install client dependencies
-        run: npm install --prefix client
-
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: npm ci --prefix client
 
       - name: Lint
         run: npx eslint . --max-warnings=0
+
+      - name: Run unit tests
+        run: npm run test:unit
+
+      - name: Build the production client
+        run: npm --prefix client run build
+
+      - name: Cache Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      # The tests run headless, which only needs the headless shell. The runner
+      # image already has its system libraries, so --with-deps is not needed.
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium
 
       # Playwright starts the mock API, the test server, and the client dev
       # server itself (see webServer in playwright.config.js).
