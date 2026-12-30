@@ -23,7 +23,10 @@ const DERIVATION_PATH_OPTIONS = [
     path: "m/0",
     label: "Receive addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
   },
-  { path: "m/1", label: "Change addresses" },
+  {
+    path: "m/1",
+    label: "Change addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
+  },
   { path: "m/44'/0'/0'/0", label: "BIP44 legacy receive" },
   { path: "m/44'/0'/0'/1", label: "BIP44 legacy change" },
   { path: "m/49'/0'/0'/0", label: "BIP49 wrapped SegWit receive" },
@@ -33,6 +36,10 @@ const DERIVATION_PATH_OPTIONS = [
   { path: "m/86'/0'/0'/0", label: "BIP86 Taproot receive" },
   { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
+
+// Paths that set the address type of a plain xpub. Matches getAddressType on the
+// server, which falls back to legacy addresses for any other path.
+const BIP_PURPOSE_PATH = /^m\/(44|49|84|86)(?:['h])?(?:\/|$)/i;
 
 const initialForm = (extendedKey) =>
   extendedKey
@@ -106,6 +113,12 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     );
   };
 
+  const path = formData.derivationPath?.trim();
+  const givesLegacyAddresses =
+    path &&
+    formData.key?.trim().startsWith("xpub") &&
+    !BIP_PURPOSE_PATH.test(path);
+
   return (
     <>
       <DialogTitle id="extended-key-dialog-title">
@@ -113,7 +126,6 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          {error && <Alert severity="error">{error}</Alert>}
           <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
@@ -195,13 +207,17 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                     label="Derivation Path"
                     helperText={
                       <>
-                        Pick your wallet's receive path, for example m/84'/0'/0'/0
-                        for native SegWit. Then check that the first address
-                        matches your wallet's first receive address.
-                        {formData.derivationPath === "m/0" &&
-                          formData.key.startsWith("xpub") && (
-                            <> A plain xpub with m/0 gives legacy 1… addresses.</>
-                          )}
+                        Pick your wallet's receive or change path, for example
+                        m/84'/0'/0'/0 for native SegWit. Then check that the
+                        first address matches your wallet's first address on
+                        that path.
+                        {givesLegacyAddresses && (
+                          <>
+                            {" "}
+                            A plain xpub with a path other than m/44, m/49,
+                            m/84, or m/86 gives legacy 1… addresses.
+                          </>
+                        )}
                       </>
                     }
                     fullWidth
@@ -275,6 +291,12 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
             }
             title="Default Monitoring Settings"
           />
+          {extendedKey && (
+            <Typography variant="caption" color="text.secondary">
+              Changing these settings updates all existing derived addresses for
+              this extended key.
+            </Typography>
+          )}
           <TextField
             label="Notification Chat ID (optional)"
             value={formData.notify?.chatId || ""}
@@ -290,6 +312,11 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
           />
         </Box>
       </DialogContent>
+      {error && (
+        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
+          {error}
+        </Alert>
+      )}
       <DialogActions>
         <Button
           onClick={onClose}

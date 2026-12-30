@@ -254,7 +254,7 @@ const DerivedSetRow = ({
             unmountOnExit
             data-testid={`${id}-expanded`}
           >
-            <Box sx={{ margin: 1 }}>
+            <Box sx={{ margin: { xs: 0.5, sm: 1 } }}>
               <AddressTable
                 addresses={item.addresses || []}
                 collectionName={collection.name}

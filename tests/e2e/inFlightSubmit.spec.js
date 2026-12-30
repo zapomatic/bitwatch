@@ -6,7 +6,7 @@ const collections = {
     addresses: [{ address: "bc1qstored", name: "Stored address", expect: {} }],
   },
 };
-const mutations = ["addCollection", "delete", "importCollections", "saveConfig", "addExtendedKey", "addDescriptor", "addAddress", "editAddress"];
+const mutations = ["addCollection", "delete", "importCollections", "saveConfig", "addExtendedKey", "addDescriptor", "addAddress", "editAddress", "saveIntegrations"];
 
 // Holds every mutation's reply until the test sends it
 let sent;
@@ -28,6 +28,8 @@ test.beforeEach(async ({ page }) => {
         socket.send(
           JSON.stringify({ event: "updateState", data: { collections } })
         );
+      } else if (event === "getIntegrations") {
+        reply({ telegram: { chatId: "123", hasToken: true } });
       } else if (id !== undefined && data !== undefined) reply({});
     });
   });
@@ -78,6 +80,19 @@ test("confirming an import sends one request", async ({ page }) => {
   await expectSingleSend(confirm, () => confirm.click());
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(sent).toHaveLength(1);
+});
+
+test("saving integrations sends one request", async ({ page }) => {
+  await page.goto("/integrations");
+  const save = page.getByTestId("save-integrations");
+  await expectSingleSend(save, () => save.click());
+  await expect(save).toBeEnabled();
+
+  // A dropped connection settles the pending request too
+  await save.click();
+  await expect(save).toBeDisabled();
+  await server.close();
+  await expect(save).toBeEnabled();
 });
 
 test("saving the configuration sends one request", async ({ page }) => {

@@ -1,9 +1,9 @@
-import url from "url";
 import socketIO from "../io/index.js";
 import http from "http";
 import https from "https";
 import memory from "./memory.js";
 import logger, { shortAddress } from "./logger.js";
+import { trimTrailingSlashes } from "./normalizeUrl.js";
 
 // Socket inactivity limit: a reply that sends nothing (or stalls mid-body) for
 // this long is abandoned so the queue can move on to the next address.
@@ -11,12 +11,11 @@ const REQUEST_TIMEOUT_MS = 30000;
 
 const attemptCall = async (addr, timeoutMs = REQUEST_TIMEOUT_MS) => {
   return new Promise((resolve, reject) => {
-    const api = url.parse(memory.db.api);
+    // Throws on a missing or invalid endpoint; the caller reports that as an error
+    const api = new URL(memory.db.api);
     const options = {
       headers: {
-        Origin: `${api.protocol}//${api.hostname}${
-          api.port ? `:${api.port}` : ""
-        }`,
+        Origin: api.origin,
         "User-Agent": `Bitwatch`,
         Accept: "application/json, text/plain, */*",
         "Accept-Language": "en-US,en;q=0.9",
@@ -25,16 +24,14 @@ const attemptCall = async (addr, timeoutMs = REQUEST_TIMEOUT_MS) => {
         Connection: "keep-alive",
       },
       method: "GET",
-      host: api.hostname,
+      // URLs bracket IPv6 hosts ("[::1]"), but the request needs the bare address
+      host: api.hostname.replace(/^\[(.*)\]$/, "$1"),
       port: api.port || (api.protocol === "https:" ? 443 : 80),
-      path: "/api/address",
+      path: `${trimTrailingSlashes(api.pathname)}/api/address/${addr}`,
     };
 
-    const currentOpt = { ...options };
-    currentOpt.path = `${options.path}/${addr}`;
-
     const req = (api.protocol === "https:" ? https : http).request(
-      currentOpt,
+      options,
       function (res) {
         const { statusCode } = res;
         res.setEncoding("utf8");

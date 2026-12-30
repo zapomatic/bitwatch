@@ -104,6 +104,21 @@ test("a rejected import leaves the saved watch list unchanged", async () => {
   assert.deepEqual(memory.db.collections, exported);
 });
 
+test("an array of collections is rejected and the saved watch list is kept", async () => {
+  memory.db.collections = JSON.parse(JSON.stringify(exported));
+  memory.saveDb();
+  const saved = fs.readFileSync(memory.dbFile, "utf8");
+
+  const result = await importCollections({
+    data: { collections: [] },
+    io: { emit() {} },
+  });
+
+  assert.match(result.error, /Invalid collections data/);
+  assert.equal(fs.readFileSync(memory.dbFile, "utf8"), saved);
+  assert.deepEqual(memory.db.collections, exported);
+});
+
 const live = {
   actual: { chain_in: 9, chain_out: 0, mempool_in: 0, mempool_out: 0 },
   queued: true,

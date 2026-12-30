@@ -72,7 +72,6 @@ const AddressForm = ({ onClose, address, onSave }) => {
       <DialogTitle>{address ? "Edit Address" : "Add Address"}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          {error && <Alert severity="error">{error}</Alert>}
           <TextField
             autoFocus
             label="Name"
@@ -146,6 +145,11 @@ const AddressForm = ({ onClose, address, onSave }) => {
           />
         </Box>
       </DialogContent>
+      {error && (
+        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
+          {error}
+        </Alert>
+      )}
       <DialogActions>
         <Button
           onClick={onClose}
