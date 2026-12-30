@@ -362,7 +362,8 @@ const notifyBalanceChange = async (
   changes,
   collection,
   name,
-  chatId
+  chatId,
+  parentName
 ) => {
   const targetChatId = chatId || getGlobalChatId();
   if (!bot || !isConnected || !targetChatId) {
@@ -380,14 +381,16 @@ const notifyBalanceChange = async (
   const msg = changedTypes
     .map(([type, label]) => `${label}: ${formatSats(changes[type])}`)
     .join("\n");
-  const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(collection)}/${escapeHtml(name)} (${formatAddressLink(
+  // Same path bot commands use: collection/extendedKeyOrDescriptor/name
+  const itemPath = [collection, parentName, name].filter(Boolean).join("/");
+  const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(itemPath)} (${formatAddressLink(
     address
   )})\n${msg}\n`;
 
   logger.telegram(
     `Telegram alert ${changedTypes.map(([type]) => type).join(", ")} for ${shortAddress(address)} to ${describeChat(targetChatId)}`
   );
-  logger.debug(`Telegram alert for ${collection}/${name} (${address}): ${msg}`);
+  logger.debug(`Telegram alert for ${itemPath} (${address}): ${msg}`);
   return await sendMessage(message, targetChatId);
 };
 
