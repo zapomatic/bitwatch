@@ -7,6 +7,7 @@ import { deriveAddresses } from "./descriptors.js";
 import telegram from "./telegram.js";
 import getAddressObj from "./getAddressObj.js";
 import resolveNotifyChatId from "./resolveNotifyChatId.js";
+import savedKeyError from "./savedKeyError.js";
 
 // Records with an alert in flight, so a check that lands during a send does not
 // send it again. Anything new it saw is picked up by the next check.
@@ -89,8 +90,10 @@ export default async ({
 
   // Update the address with new balance, preserving expect object
   addr.actual = newBalance;
-  addr.error = balance.error || false;
-  addr.errorMessage = balance.errorMessage || null;
+  // A saved private key keeps its alerts, but shows why it must be replaced
+  const keyError = savedKeyError(parentItem);
+  addr.error = balance.error || Boolean(keyError);
+  addr.errorMessage = balance.errorMessage || keyError;
   addr.expect = addr.expect || {
     chain_in: 0,
     chain_out: 0,

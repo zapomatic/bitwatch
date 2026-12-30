@@ -1,0 +1,349 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomInt } from "node:crypto";
+import { test } from "node:test";
+import { BIP32Factory } from "bip32";
+import * as reference from "bitcoinjs-lib";
+import bs58check from "bs58check";
+import * as ecc from "tiny-secp256k1";
+import {
+  base58checkDecode,
+  base58checkEncode,
+  decodeSegwitAddress,
+  deriveChild,
+  encodeSegwitAddress,
+  isAddress,
+  multiScript,
+  p2sh,
+  p2tr,
+  parseExtendedPublicKey,
+  wpkhScript,
+} from "../../server/lib/bitcoin.js";
+import { scriptAddress } from "../../server/lib/scriptAddress.js";
+
+// A wrong address shows a zero balance and never alerts, so nobody would notice.
+// Every literal below is copied from a BIP: never regenerate one from this code.
+// scriptAddress.test.js has the BIP44, BIP49, BIP84 and BIP86 account vectors.
+const hex = (text) => Buffer.from(text, "hex");
+
+// [parent, index, child] for each public derivation in BIP32 test vectors 1 and 2
+const derivations = [
+  [
+    "xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw",
+    1,
+    "xpub6ASuArnXKPbfEwhqN6e3mwBcDTgzisQN1wXN9BJcM47sSikHjJf3UFHKkNAWbWMiGj7Wf5uMash7SyYq527Hqck2AxYysAA7xmALppuCkwQ",
+  ],
+  [
+    "xpub6D4BDPcP2GT577Vvch3R8wDkScZWzQzMMUm3PWbmWvVJrZwQY4VUNgqFJPMM3No2dFDFGTsxxpG5uJh7n7epu4trkrX7x7DogT5Uv6fcLW5",
+    2,
+    "xpub6FHa3pjLCk84BayeJxFW2SP4XRrFd1JYnxeLeU8EqN3vDfZmbqBqaGJAyiLjTAwm6ZLRQUMv1ZACTj37sR62cfN7fe5JnJ7dh8zL4fiyLHV",
+  ],
+  [
+    "xpub6FHa3pjLCk84BayeJxFW2SP4XRrFd1JYnxeLeU8EqN3vDfZmbqBqaGJAyiLjTAwm6ZLRQUMv1ZACTj37sR62cfN7fe5JnJ7dh8zL4fiyLHV",
+    1000000000,
+    "xpub6H1LXWLaKsWFhvm6RVpEL9P4KfRZSW7abD2ttkWP3SSQvnyA8FSVqNTEcYFgJS2UaFcxupHiYkro49S8yGasTvXEYBVPamhGW6cFJodrTHy",
+  ],
+  [
+    "xpub661MyMwAqRbcFW31YEwpkMuc5THy2PSt5bDMsktWQcFF8syAmRUapSCGu8ED9W6oDMSgv6Zz8idoc4a6mr8BDzTJY47LJhkJ8UB7WEGuduB",
+    0,
+    "xpub69H7F5d8KSRgmmdJg2KhpAK8SR3DjMwAdkxj3ZuxV27CprR9LgpeyGmXUbC6wb7ERfvrnKZjXoUmmDznezpbZb7ap6r1D3tgFxHmwMkQTPH",
+  ],
+  [
+    "xpub6ASAVgeehLbnwdqV6UKMHVzgqAG8Gr6riv3Fxxpj8ksbH9ebxaEyBLZ85ySDhKiLDBrQSARLq1uNRts8RuJiHjaDMBU4Zn9h8LZNnBC5y4a",
+    1,
+    "xpub6DF8uhdarytz3FWdA8TvFSvvAh8dP3283MY7p2V4SeE2wyWmG5mg5EwVvmdMVCQcoNJxGoWaU9DCWh89LojfZ537wTfunKau47EL2dhHKon",
+  ],
+  [
+    "xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL",
+    2,
+    "xpub6FnCn6nSzZAw5Tw7cgR9bi15UV96gLZhjDstkXXxvCLsUXBGXPdSnLFbdpq8p9HmGsApME5hQTZ3emM2rnY5agb9rXpVGyy3bdW6EEgAtqt",
+  ],
+];
+
+// BIP32 test vector 5, and one valid private key
+const refusedKeys = {
+  "pubkey version / prvkey mismatch":
+    "xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6LBpB85b3D2yc8sfvZU521AAwdZafEz7mnzBBsz4wKY5fTtTQBm",
+  "prvkey version / pubkey mismatch":
+    "xprv9s21ZrQH143K24Mfq5zL5MhWK9hUhhGbd45hLXo2Pq2oqzMMo63oStZzFGTQQD3dC4H2D5GBj7vWvSQaaBv5cxi9gafk7NF3pnBju6dwKvH",
+  "invalid pubkey prefix 04":
+    "xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6Txnt3siSujt9RCVYsx4qHZGc62TG4McvMGcAUjeuwZdduYEvFn",
+  "invalid pubkey prefix 01":
+    "xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6N8ZMMXctdiCjxTNq964yKkwrkBJJwpzZS4HS2fxvyYUA4q2Xe4",
+  "zero depth with non-zero parent fingerprint":
+    "xpub661no6RGEX3uJkY4bNnPcw4URcQTrSibUZ4NqJEw5eBkv7ovTwgiT91XX27VbEXGENhYRCf7hyEbWrR3FewATdCEebj6znwMfQkhRYHRLpJ",
+  "zero depth with non-zero index":
+    "xpub661MyMwAuDcm6CRQ5N4qiHKrJ39Xe1R1NyfouMKTTWcguwVcfrZJaNvhpebzGerh7gucBvzEQWRugZDuDXjNDRmXzSZe4c7mnTK97pTvGS8",
+  "unknown extended key version":
+    "DMwo58pR1QLEFihHiXPVykYB6fJmsTeHvyTp7hRThAtCX8CvYzgPcn8XnmdfHGMQzT7ayAmfo4z3gY5KfbrZWZ6St24UVf2Qgo6oujFktLHdHY4",
+  "pubkey that is not on the curve":
+    "xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6Q5JXayek4PRsn35jii4veMimro1xefsM58PgBMrvdYre8QyULY",
+  "invalid checksum":
+    "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHL",
+  "valid private key":
+    "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi",
+};
+
+test("derives the BIP32 public child keys", () => {
+  for (const [parent, index, child] of derivations) {
+    assert.deepEqual(
+      deriveChild(parseExtendedPublicKey(parent), index),
+      parseExtendedPublicKey(child)
+    );
+  }
+});
+
+test("refuses the invalid BIP32 keys and private keys", () => {
+  for (const [reason, key] of Object.entries(refusedKeys)) {
+    assert.throws(() => parseExtendedPublicKey(key), Error, reason);
+  }
+});
+
+test("refuses a child index that a public key cannot derive", () => {
+  const node = parseExtendedPublicKey(derivations[0][0]);
+  for (const index of [-1, 1.5, 2 ** 31, 2 ** 32, NaN, "0", undefined]) {
+    assert.throws(() => deriveChild(node, index), /whole number/, String(index));
+  }
+});
+
+test("wraps a key as BIP49 describes", () => {
+  const script = wpkhScript(
+    hex("03a1af804ac108a8a51782198c2d034b28bf90c8803f5a53f76276fa69a4eae77f")
+  );
+  assert.deepEqual(script, hex("001438971f73930f6c141d977ac4fd4a727c854935b3"));
+  // The address in BIP49 is for testnet, so compare the hash inside it
+  assert.deepEqual(
+    base58checkDecode(p2sh(script)),
+    hex("05336caa13e08b96080a32b5d818d59b4ab3b36742")
+  );
+});
+
+test("tweaks a Taproot key without scripts as BIP341 describes", () => {
+  assert.equal(
+    p2tr(hex("d6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d")),
+    "bc1p2wsldez5mud2yam29q22wgfh9439spgduvct83k3pm50fcxa5dps59h4z5"
+  );
+});
+
+// The valid mainnet addresses in BIP173 and BIP350: [address, version, program,
+// whether it can be watched]. A 40-byte version 1 program is not a Taproot key.
+const PROGRAM = "751e76e8199196d454941c45d1b3a323f1433bd6";
+const segwitVectors = [
+  ["BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4", 0, PROGRAM, true],
+  [
+    "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y",
+    1,
+    PROGRAM + PROGRAM,
+    false,
+  ],
+  ["BC1SW50QGDZ25J", 16, "751e", true],
+  [
+    "bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs",
+    2,
+    "751e76e8199196d454941c45d1b3a323",
+    true,
+  ],
+  [
+    "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",
+    1,
+    "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+    true,
+  ],
+];
+
+test("reads and writes the valid BIP173 and BIP350 addresses", () => {
+  for (const [address, version, program, watchable] of segwitVectors) {
+    assert.deepEqual(
+      decodeSegwitAddress(address),
+      { version, program: hex(program) },
+      address
+    );
+    assert.equal(encodeSegwitAddress(version, hex(program)), address.toLowerCase());
+    assert.equal(isAddress(address), watchable, address);
+  }
+});
+
+// The invalid addresses in both BIPs, then the BIP173 addresses that BIP350 made
+// invalid by moving version 1 and up to Bech32m, then the valid testnet ones
+const refusedAddresses = `
+  tc1qw508d6qejxtdg4y5r3zarvary0c5xw7kg3g4ty
+  bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t5
+  BC13W508D6QEJXTDG4Y5R3ZARVARY0C5XW7KN40WF2
+  bc1rw5uspcuh
+  bc10w508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kw5rljs90
+  BC1QR508D6QEJXTDG4Y5R3ZARVARYV98GJ9P
+  tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sL5k7
+  bc1zw508d6qejxtdg4y5r3zarvaryvqyzf3du
+  tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3pjxtptv
+  bc1gmk9yu
+  tc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq5zuyut
+  bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd
+  tb1z0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqglt7rf
+  BC1S0XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQ54WELL
+  bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kemeawh
+  tb1q0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq24jc47
+  bc1p38j9r5y49hruaue7wxjce0updqjuyyx0kh56v8s25huc6995vvpql3jow4
+  BC130XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQ7ZWS8R
+  bc1pw5dgrnzv
+  bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7v8n0nx0muaewav253zgeav
+  tb1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq47Zagq
+  bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7v07qwwzcrf
+  tb1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vpggkg4j
+
+  bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx
+  BC1SW50QA3JX3S
+  bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj
+
+  tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7
+  tb1qqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesrxh6hy
+  tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c
+`
+  .trim()
+  .split(/\s+/);
+
+test("refuses the invalid BIP173 and BIP350 addresses", () => {
+  assert.equal(refusedAddresses.length, 29);
+  for (const address of refusedAddresses) {
+    assert.equal(decodeSegwitAddress(address), null, address);
+    assert.equal(isAddress(address), false, address);
+  }
+});
+
+test("refuses text that is not an address", () => {
+  const texts = ["", "1", "bc1", "0OIl", "1".repeat(25), "2Mww8dCYPUpKHofjgcXcBCEGmniw9CoaiD2"];
+  for (const text of [...texts, derivations[0][0]]) {
+    assert.equal(isAddress(text), false, text);
+  }
+});
+
+test("refuses multisig scripts that it cannot build", () => {
+  const pubkey = parseExtendedPublicKey(derivations[0][0]).publicKey;
+  for (const [threshold, count] of [[0, 2], [3, 2], [1, 0], [2, 17], [NaN, 2]]) {
+    assert.throws(
+      () => multiScript(threshold, Array(count).fill(pubkey)),
+      /A multisig needs 1 to 16 keys/
+    );
+  }
+  // 15 compressed keys are the most that fit in a P2SH script of 520 bytes
+  const type = "p2sh";
+  assert.ok(scriptAddress({ type, threshold: 15, pubkeys: Array(15).fill(pubkey) }));
+  assert.throws(
+    () => scriptAddress({ type, threshold: 1, pubkeys: Array(16).fill(pubkey) }),
+    /larger than 520 bytes/
+  );
+});
+
+// --- Comparison with bip32, bitcoinjs-lib and bs58check ----------------------
+
+const bip32 = BIP32Factory(ecc);
+reference.initEccLib(ecc);
+const { p2ms, ...payments } = reference.payments;
+
+const singleKey = {
+  p2pkh: (pubkey) => payments.p2pkh({ pubkey }),
+  p2wpkh: (pubkey) => payments.p2wpkh({ pubkey }),
+  "p2sh-p2wpkh": (pubkey) =>
+    payments.p2sh({ redeem: payments.p2wpkh({ pubkey }) }),
+  p2tr: (pubkey) => payments.p2tr({ internalPubkey: pubkey.subarray(1) }),
+};
+const multisig = {
+  p2sh: (redeem) => payments.p2sh({ redeem }),
+  p2wsh: (redeem) => payments.p2wsh({ redeem }),
+  "p2sh-p2wsh": (redeem) =>
+    payments.p2sh({ redeem: payments.p2wsh({ redeem }) }),
+};
+const VERSIONS = ["0488b21e", "049d7cb2", "0295b43f", "04b24746", "02aa7ed3"];
+
+const isReferenceAddress = (text) => {
+  try {
+    reference.address.toOutputScript(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Typing mistakes: a changed, missing, doubled or swapped character, or its case
+const damage = (text) => {
+  const at = randomInt(text.length);
+  const [before, character, after] = [text.slice(0, at), text[at], text.slice(at + 1)];
+  const other = "qpzry9x8gf2tvdw0s3jn54khce6mua7lABC1"[randomInt(36)];
+  return [
+    before + other + after,
+    before + after,
+    before + character + character + after,
+    before + after.slice(0, 1) + character + after.slice(1),
+    before + character.toUpperCase() + after,
+    text.toUpperCase(),
+  ];
+};
+
+test("matches the reference packages on random keys", (t) => {
+  t.mock.method(console, "warn", () => {}); // the reference warns on version 2+
+  for (let round = 0; round < 40; round++) {
+    const seeds = Array.from({ length: 16 }, () => randomBytes(32));
+    const index = randomInt(2 ** 31);
+    const context = `seed ${seeds[0].toString("hex")}, index ${index}`;
+    const accounts = seeds.map((seed) => bip32.fromSeed(seed).neutered());
+
+    // The same key under each SLIP-132 prefix
+    const payload = base58checkDecode(accounts[0].toBase58());
+    assert.deepEqual(payload, Buffer.from(bs58check.decode(accounts[0].toBase58())));
+    for (const version of VERSIONS) {
+      const data = Buffer.concat([hex(version), payload.subarray(4)]);
+      const key = base58checkEncode(data);
+      assert.equal(key, bs58check.encode(data), context);
+      const { chainCode, publicKey } = parseExtendedPublicKey(key);
+      assert.deepEqual(chainCode, accounts[0].chainCode, context);
+      assert.deepEqual(publicKey, accounts[0].publicKey, context);
+    }
+
+    const children = accounts.map((account) => {
+      const parsed = parseExtendedPublicKey(account.toBase58());
+      const child = deriveChild(deriveChild(parsed, 0), index);
+      const expected = account.derive(0).derive(index);
+      assert.deepEqual(child.publicKey, expected.publicKey, context);
+      assert.deepEqual(child.chainCode, expected.chainCode, context);
+      return child.publicKey;
+    });
+
+    const addresses = [];
+    const compare = (type, options, payment) => {
+      const address = scriptAddress({ type, ...options });
+      assert.equal(address, payment.address, `${type}, ${context}`);
+      addresses.push(address);
+    };
+    for (const [type, pay] of Object.entries(singleKey)) {
+      compare(type, { pubkeys: children }, pay(children[0]));
+    }
+    for (const [type, pay] of Object.entries(multisig)) {
+      const count = randomInt(1, type === "p2sh" ? 16 : 17);
+      const threshold = randomInt(1, count + 1);
+      const pubkeys = children.slice(0, count);
+      compare(type, { pubkeys, threshold }, pay(p2ms({ m: threshold, pubkeys })));
+    }
+
+    // Later segwit versions, and Taproot programs that may not be on the curve
+    for (const version of [1, randomInt(2, 17)]) {
+      const program = randomBytes(version === 1 ? 32 : randomInt(2, 41));
+      const address = encodeSegwitAddress(version, program);
+      assert.equal(address, reference.address.toBech32(program, version, "bc"));
+      addresses.push(address);
+    }
+    for (const address of addresses) {
+      for (const text of [address, ...damage(address)]) {
+        assert.equal(isAddress(text), isReferenceAddress(text), text);
+      }
+    }
+  }
+});
+
+test("matches the reference base58check on data with leading zeros", () => {
+  for (let zeros = 0; zeros < 8; zeros++) {
+    for (let length = 0; length < 40; length++) {
+      const data = Buffer.concat([Buffer.alloc(zeros), randomBytes(length)]);
+      const text = base58checkEncode(data);
+      assert.equal(text, bs58check.encode(data));
+      assert.deepEqual(base58checkDecode(text), data);
+    }
+  }
+});

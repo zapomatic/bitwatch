@@ -2,22 +2,7 @@ import memory from "../lib/memory.js";
 import logger, { getMonitorLog, shortAddress } from "../lib/logger.js";
 import enqueue from "../lib/queue/enqueue.js";
 import mempool from "../lib/mempool.js";
-import * as bitcoin from "bitcoinjs-lib";
-import * as ecc from "tiny-secp256k1";
-
-// Initialise ECC so Taproot (bc1p...) addresses can be decoded
-bitcoin.initEccLib(ecc);
-
-// Checks the checksum and encoding by building the output script
-// (default network is mainnet, which is the only network Bitwatch watches)
-const isValidBitcoinAddress = (address) => {
-  try {
-    bitcoin.address.toOutputScript(address);
-    return true;
-  } catch {
-    return false;
-  }
-};
+import { isAddress } from "../lib/bitcoin.js";
 
 export default async ({ data, io }) => {
   const address = typeof data.address === "string" ? data.address.trim() : "";
@@ -31,7 +16,7 @@ export default async ({ data, io }) => {
     }`
   );
 
-  if (!isValidBitcoinAddress(address)) {
+  if (!isAddress(address)) {
     logger.error(`addAddress: Invalid Bitcoin address ${shortAddress(address)}`);
     return { error: "Not a valid Bitcoin address" };
   }

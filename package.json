@@ -25,15 +25,15 @@
   "author": "zap-o-matic",
   "license": "MIT",
   "dependencies": {
-    "bip32": "^4.0.0",
-    "bitcoinjs-lib": "^6.1.7",
-    "bs58check": "^4.0.0",
     "tiny-secp256k1": "^2.2.3",
     "ws": "^8.23.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.26.0",
     "@playwright/test": "^1.66.1",
+    "bip32": "^4.0.0",
+    "bitcoinjs-lib": "^6.1.7",
+    "bs58check": "^4.0.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^5.2.0"
   }

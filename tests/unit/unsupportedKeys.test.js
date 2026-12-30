@@ -10,15 +10,20 @@ import addExtendedKey from "../../server/io/addExtendedKey.js";
 import editDescriptor from "../../server/io/editDescriptor.js";
 import editExtendedKey from "../../server/io/editExtendedKey.js";
 import socketIO from "../../server/io/index.js";
+import { deriveExtendedKeyAddresses } from "../../server/lib/deriveExtendedKeyAddresses.js";
 import { deriveAddress } from "../../server/lib/descriptors.js";
+import { PRIVATE_KEY_ERROR } from "../../server/lib/extendedKeyUtils.js";
 import memory from "../../server/lib/memory.js";
 import enqueue from "../../server/lib/queue/enqueue.js";
 import queue from "../../server/lib/queue/index.js";
 import runQueue from "../../server/lib/queue/run.js";
+import telegram from "../../server/lib/telegram.js";
 
-const [XPUB, OTHER] = [1, 2].map((byte) =>
-  BIP32Factory(ecc).fromSeed(Buffer.alloc(32, byte)).neutered().toBase58()
+const roots = [1, 2].map((byte) =>
+  BIP32Factory(ecc).fromSeed(Buffer.alloc(32, byte))
 );
+const [XPUB, OTHER] = roots.map((root) => root.neutered().toBase58());
+const XPRV = roots[0].toBase58();
 // The same key under another SLIP-132 prefix
 const as = (version, key = XPUB) =>
   bs58check.encode(
@@ -35,6 +40,7 @@ const TPUB = as("043587cf");
 const COSIGNER = /one cosigner's key from a multisig wallet/;
 const TESTNET = /Testnet keys are not supported/;
 const SINGLE_WSH = /wsh\(\) needs a multisig script/;
+const TOO_MANY_KEYS = /at most 16 keys/;
 
 const refusedKeys = [
   [YPUB, /^Ypub/, COSIGNER],
@@ -50,6 +56,7 @@ const refusedDescriptors = [
   [`wsh(multi(1,${XPUB}/0/*,${VPUB}/0/*))`, TESTNET],
   [`wsh(${XPUB}/0/*)`, SINGLE_WSH],
   [`sh(wsh(${XPUB}/0/*))`, SINGLE_WSH],
+  [`wsh(multi(2,${Array(17).fill(`${XPUB}/0/*`)}))`, TOO_MANY_KEYS],
 ];
 
 const zero = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
@@ -68,6 +75,28 @@ const setup = (t, collections = {}) => {
   memory.db = { ...original.db, collections };
   socketIO.io = io;
   queue.items = [];
+};
+
+// A balance API that gives every address the same chain_stats. Returns the paths
+// that are requested from it.
+const startApi = async (t, chain_stats) => {
+  const paths = [];
+  const server = http.createServer(({ url }, response) => {
+    paths.push(url);
+    response.end(JSON.stringify({ chain_stats }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  memory.db.api = `http://127.0.0.1:${server.address().port}`;
+  memory.db.apiDelay = 1;
+  queue.lastProcessedTime = 0;
+  memory.state.apiState = "GOOD";
+  return paths;
 };
 
 const common = {
@@ -166,24 +195,8 @@ test("saved entries show the reason and are not looked up", async (t) => {
     ],
   };
   setup(t, { Wallet: collection });
-
-  const paths = [];
-  const server = http.createServer(({ url }, response) => {
-    paths.push(url);
-    response.end(JSON.stringify({ chain_stats: { funded_txo_sum: 0 } }));
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => {
-    server.closeAllConnections();
-    server.close();
-  });
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  memory.db.api = `http://127.0.0.1:${server.address().port}`;
+  const paths = await startApi(t, { funded_txo_sum: 0 });
   memory.db.apiParallelLimit = 3;
-  memory.db.apiDelay = 1;
-  queue.lastProcessedTime = 0;
-  memory.state.apiState = "GOOD";
 
   // The last update after each batch must no longer show the entries as queued
   let queued;
@@ -224,4 +237,56 @@ test("saved entries show the reason and are not looked up", async (t) => {
     "/api/address/saved-multisig",
   ]);
   assert.equal(memory.state.apiState, "GOOD");
+});
+
+test("a saved private key keeps its alerts and asks for the public key", async (t) => {
+  const [{ address }] = deriveExtendedKeyAddresses({ key: XPUB, count: 1 });
+  const alerting = (fields) => {
+    const item = saved({ ...fields, initialAddresses: 1 });
+    item.monitor = { ...item.monitor, chain_in: "alert" };
+    Object.assign(item.addresses[0], { address, monitor: item.monitor });
+    return item;
+  };
+  const collection = {
+    addresses: [],
+    extendedKeys: [alerting({ name: "key", key: XPRV, derivationPath: "m/0" })],
+    descriptors: [
+      alerting({ name: "descriptor", descriptor: `pkh(${XPRV}/0/*)` }),
+    ],
+  };
+  setup(t, { Wallet: collection });
+  const paths = await startApi(t, { funded_txo_sum: 5 });
+  memory.db.apiParallelLimit = 2;
+  const alerts = [];
+  t.mock.method(telegram, "notifyBalanceChange", (...args) => alerts.push(args));
+
+  enqueue({ collectionName: "Wallet" });
+  await runQueue();
+
+  assert.deepEqual(paths, Array(2).fill(`/api/address/${address}`));
+  assert.equal(alerts.length, 2);
+  for (const item of [collection.extendedKeys[0], collection.descriptors[0]]) {
+    // The gap limit asks for more addresses, which need the public key
+    assert.equal(item.addresses.length, 1, item.name);
+    const [record] = item.addresses;
+    assert.equal(record.actual.chain_in, 5);
+    assert.equal(record.error, true);
+    assert.equal(record.errorMessage, PRIVATE_KEY_ERROR);
+  }
+
+  // Replacing it with the public key keeps what is known about the address
+  collection.extendedKeys[0].addresses[0].expect.chain_in = 5;
+  const data = {
+    ...common,
+    name: "key",
+    originalName: "key",
+    key: XPUB,
+    derivationPath: "m/0",
+  };
+  assert.deepEqual(await editExtendedKey({ data, io }), { success: true });
+  const { key, addresses } = collection.extendedKeys[0];
+  assert.equal(key, XPUB);
+  assert.equal(addresses.length, 2);
+  assert.equal(addresses[0].address, address);
+  assert.equal(addresses[0].expect.chain_in, 5);
 });

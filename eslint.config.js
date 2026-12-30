@@ -73,6 +73,22 @@ export default [
       },
     },
   },
+  // The Docker image installs without development dependencies, so a server
+  // import of one would pass every test and only fail there
+  {
+    files: ["server/**/*.js"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: ["bip32", "bitcoinjs-lib", "bs58check"].map((name) => ({
+            name,
+            message: "Use server/lib/bitcoin.js. This is only a test dependency.",
+          })),
+        },
+      ],
+    },
+  },
   // Override rules for test files
   {
     files: ["**/*.test.js", "**/test-*.js", "tests/**/*.js", "**/api.mock.js"],
