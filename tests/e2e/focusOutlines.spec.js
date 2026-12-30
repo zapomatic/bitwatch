@@ -74,11 +74,11 @@ test("Integrations links, fields and buttons show a focus ring", async ({ page }
   await page.goto("/integrations");
   await expect(page.getByTestId("save-integrations")).toBeEnabled();
 
-  await tabToRing(page, page.getByRole("link", { name: "@BotFather" }));
   const token = page.locator("#telegram-token");
   await tabToRing(page, token);
   await expect(token).toHaveCSS("border-top-color", cyan);
-  await tabToRing(page, page.getByRole("button", { name: "Clear" }).first());
+  await tabToRing(page, page.getByRole("button", { name: "Clear Bot Token" }));
+  await tabToRing(page, page.getByRole("link", { name: "@BotFather" }));
   await tabToRing(page, page.locator("#telegram-link-target"));
   await tabToSwitch(page, "telegram-link-preview");
   await tabToRing(page, page.getByTestId("save-integrations"));

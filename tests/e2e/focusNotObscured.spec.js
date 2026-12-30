@@ -40,6 +40,9 @@ const openPage = async (page, path) => {
   await page.goto(path);
 };
 
+// The focus ring reaches this many pixels past a control (theme.css)
+const ring = 4;
+
 // Presses the key until focus comes back to a control it has already visited,
 // checking the layout at every stop. Returns the names of the visited controls.
 const tabThrough = async (page, key) => {
@@ -79,6 +82,9 @@ const tabThrough = async (page, key) => {
         overflow:
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
+        verticalOverflow:
+          document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
       };
     });
     if (!stop) continue;
@@ -88,13 +94,14 @@ const tabThrough = async (page, key) => {
     }
 
     names.push(stop.name);
-    // 1px allows for rounding
     expect(stop.headerTop).toBeGreaterThanOrEqual(-1);
     expect(stop.footerBottom).toBeLessThanOrEqual(stop.viewportHeight + 1);
     expect(stop.overflow).toBeLessThanOrEqual(0);
+    // Only <main> scrolls, never the document around it
+    expect(stop.verticalOverflow).toBeLessThanOrEqual(0);
     if (
       stop.inMain &&
-      (stop.top < stop.headerBottom - 1 || stop.bottom > stop.footerTop + 1)
+      (stop.top < stop.headerBottom + ring || stop.bottom > stop.footerTop - ring)
     ) {
       obscured.push(
         `${stop.name}: ${stop.top}-${stop.bottom}, visible ${stop.headerBottom}-${stop.footerTop}`

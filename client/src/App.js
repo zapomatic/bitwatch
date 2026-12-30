@@ -101,15 +101,9 @@ const darkTheme = createTheme({
 });
 
 const PAGES = {
-  "/": Addresses,
-  "/integrations": Integrations,
-  "/config": Configuration,
-};
-
-const PAGE_TITLES = {
-  "/": "Watch List",
-  "/integrations": "Integrations",
-  "/config": "Configuration",
+  "/": { title: "Watch List", Page: Addresses },
+  "/integrations": { title: "Integrations", Page: Integrations },
+  "/config": { title: "Configuration", Page: Configuration },
 };
 
 function NotFound({ path, onHome }) {
@@ -131,13 +125,12 @@ function AppContent() {
   const [version, setVersion] = useState("");
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
-  const Page = PAGES[path.toLowerCase()];
+  const { title = "Page not found", Page } = PAGES[path.toLowerCase()] ?? {};
   const mainRef = useRef(null);
 
   useEffect(() => {
-    const name = PAGE_TITLES[path.toLowerCase()] ?? "Page not found";
-    document.title = `${name} — Bitwatch`;
-  }, [path]);
+    document.title = `${title} — Bitwatch`;
+  }, [title]);
 
   return (
     <Box
@@ -259,6 +252,8 @@ function AppContent() {
           flex: 1,
           minHeight: 0,
           overflow: "auto",
+          // Keeps the ring of a focused control clear of the edges too
+          scrollPaddingBlock: "8px",
           pt: 2,
           pb: 2,
         }}
