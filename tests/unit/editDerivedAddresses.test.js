@@ -558,19 +558,73 @@ test("a changed descriptor or key replaces gap-expanded addresses", async (conte
   }
 });
 
-test("a descriptor without a wildcard keeps each repeated record", async (context) => {
-  const fixed = `pkh(${key}/0/0)`;
-  const entry = {
-    field: "descriptors",
-    edit: editDescriptor,
-    input: { descriptor: fixed },
-    derive: (count) => deriveAddresses(fixed, 0, count).data,
-  };
-  const { all, before, save } = setupExpanded(context, entry, {
+// Earlier versions saved these, with the same address at every index
+const fixed = `pkh(${key}/0/0)`;
+const fixedEntry = {
+  field: "descriptors",
+  edit: editDescriptor,
+  input: { descriptor: fixed },
+  derive: (count) => deriveAddresses(fixed, 0, count).data,
+};
+
+test("renaming a descriptor without a wildcard keeps each repeated record", async (context) => {
+  const { before, save } = setupExpanded(context, fixedEntry, {
     indices: range(0, 4),
     active: [2],
   });
-  const saved = await save({ initialAddresses: 2 });
-  assertRange(saved, all, 0, 4);
-  assert.deepEqual(unmarked(saved.addresses), before);
+  const saved = await save({ name: "Spending" });
+  assert.equal(saved.name, "Spending");
+  assert.deepEqual(
+    unmarked(saved.addresses),
+    before.map((record) => ({
+      ...record,
+      name: record.name.replace("Savings", "Spending"),
+    }))
+  );
+});
+
+test("adding a wildcard keeps the record at the same index as a repeated address", async (context) => {
+  const { before, save } = setupExpanded(context, fixedEntry, {
+    indices: range(0, 4),
+    active: [0],
+  });
+  const saved = await save({ descriptor });
+  assert.deepEqual(unmarked(saved.addresses)[0], before[0]);
+  assert.deepEqual(
+    saved.addresses.map((a) => a.address),
+    deriveAddresses(descriptor, 0, 5).data.map((a) => a.address)
+  );
+});
+
+test("a descriptor without a wildcard is neither added nor derived again", async (context) => {
+  const record = {
+    name: "Savings",
+    descriptor,
+    initialAddresses: 2,
+    addresses: cases[1].derive(2),
+  };
+  const collection = setupLegacy(context, "descriptors", record);
+  const saved = { ...record, name: "Fixed", descriptor: fixed };
+  collection.descriptors.push(saved);
+  const before = globalThis.structuredClone(collection);
+  const error = {
+    error:
+      "Invalid descriptor: Descriptor key path must include a wildcard (*), such as /0/*. To watch a single fixed address, use Add Address.",
+  };
+  const send = (handler, data) =>
+    handler({ data: { collectionName: "Wallet", ...data }, io: socketIO.io });
+
+  assert.deepEqual(
+    await send(addDescriptor, { name: "New", descriptor: `wpkh(${key}/0)` }),
+    error
+  );
+  for (const data of [
+    { originalName: "Savings", name: "Savings", descriptor: `pkh(${key}/1)` },
+    { originalName: "Fixed", name: "Fixed", descriptor: fixed, initialAddresses: 3 },
+  ]) {
+    assert.deepEqual(await send(editDescriptor, data), error);
+  }
+  assert.deepEqual(collection, before);
+  assert.equal(memory.saveDb.mock.callCount(), 0);
+  assert.deepEqual(queue.items, []);
 });

@@ -59,7 +59,12 @@ const AddressTable = ({
       <TableBody data-testid={dataTestId}>
         {addresses.map((address) => (
           <AddressRow
-            key={address.address}
+            // Earlier versions could save one address at several indices
+            key={
+              address.index === undefined
+                ? address.address
+                : `${address.address}-${address.index}`
+            }
             address={address}
             collectionName={collectionName}
             descriptorName={descriptorName}

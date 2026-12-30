@@ -189,3 +189,42 @@ test("of several faults, the one in the earliest key is reported", () => {
   );
   assert.equal(descriptorError(`wpkh(${A}/0/*)`), null);
 });
+
+const NO_WILDCARD =
+  "Descriptor key path must include a wildcard (*), such as /0/*. To watch a single fixed address, use Add Address.";
+
+test("a key path without a wildcard is reported", () => {
+  for (const descriptor of [
+    `wpkh(${A}/0)`,
+    `pkh(${A}/0/0)`,
+    `sh(wpkh([00000000/49'/0'/0']${A}/0))`,
+    `tr(${A}/0)#abcd1234`,
+    `wsh(sortedmulti(2,${A}/0/*,${B}/0))`,
+    `sh(multi(2,${A}/0,${B}/0/*))`,
+  ]) {
+    assert.equal(
+      descriptorError(descriptor),
+      `Invalid descriptor: ${NO_WILDCARD}`,
+      descriptor
+    );
+  }
+});
+
+test("accepts bare keys and wildcard paths", () => {
+  for (const path of ["", "/0/*", "/*/0", "/*/*"]) {
+    const descriptor = `wpkh([00000000/84'/0'/0']${A}${path})`;
+    assert.equal(descriptorError(descriptor), null, path);
+  }
+});
+
+// The gap limit of a saved one still has to grow: one cosigner with a wildcard
+// is enough to give a new address at each index
+test("a saved multisig with one fixed key still derives new addresses", () => {
+  const { success, data } = deriveAddresses(
+    `wsh(sortedmulti(2,${A}/0/*,${B}/0))`,
+    5,
+    3
+  );
+  assert.equal(success, true);
+  assert.equal(new Set(data.map(({ address }) => address)).size, 3);
+});
