@@ -130,14 +130,11 @@ export default async ({ data: { originalName, ...request }, io }) => {
     return { error: "Failed to save descriptor changes" };
   }
 
-  remove(
-    existingDescriptor.addresses.map(({ address }) => ({
-      address,
-      collectionName: data.collectionName,
-      descriptorName: existingDescriptor.name,
-    })),
-    { emit: false }
-  );
+  remove(existingDescriptor.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    descriptorName: existingDescriptor.name,
+  })));
 
   // Enqueue addresses for balance checking
   enqueue(

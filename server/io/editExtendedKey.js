@@ -138,14 +138,11 @@ export default async ({ data: { originalName, ...request }, io }) => {
     return { error: "Failed to save extended key changes" };
   }
 
-  remove(
-    existingKey.addresses.map(({ address }) => ({
-      address,
-      collectionName: data.collectionName,
-      extendedKeyName: existingKey.name,
-    })),
-    { emit: false }
-  );
+  remove(existingKey.addresses.map(({ address }) => ({
+    address,
+    collectionName: data.collectionName,
+    extendedKeyName: existingKey.name,
+  })));
 
   // Enqueue addresses for balance checking
   enqueue(

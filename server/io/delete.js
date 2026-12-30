@@ -121,7 +121,7 @@ export default async ({ data, io }) => {
 
   // Remove the deleted addresses from the queue
   if (addressesToRemove.length > 0) {
-    remove(addressesToRemove, { emit: false });
+    remove(addressesToRemove);
   }
   mempool.updateTrackedAddresses();
 
