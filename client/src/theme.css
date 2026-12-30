@@ -1,4 +1,7 @@
 :root {
+  /* Native controls such as the select popup follow the dark theme */
+  color-scheme: dark;
+
   /* Primary Colors */
   --theme-primary: #ff61d8;
   --theme-secondary: #4df4ff;
@@ -352,6 +355,16 @@ body {
   padding: 12px;
   font-size: 1rem;
   letter-spacing: 0.05em;
+}
+
+.crystal-input::placeholder {
+  color: rgba(182, 247, 255, 0.72);
+  opacity: 1;
+}
+
+.crystal-input option {
+  background-color: var(--theme-surface);
+  color: var(--theme-text);
 }
 
 /* Scrollbar Styling */
