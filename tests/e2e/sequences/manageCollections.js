@@ -38,6 +38,18 @@ const saveCollapsedState = async (page, name) => {
   await expandToggle(page, name).click();
 };
 
+// On a phone the New Collection actions must not scroll off-screen (issue #238)
+const checkNewCollectionFitsPhone = async (page) => {
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await findAndClick(page, "new-collection-button");
+  for (const name of ["Add Collection", "Cancel Collection"]) {
+    await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole("button", { name: "Cancel Collection" }).click();
+  await page.setViewportSize(viewport);
+};
+
 export default async (page) => {
   // Navigate to addresses page
   await findAndClick(page, "watch-list-button");
@@ -51,6 +63,7 @@ export default async (page) => {
   await addCollection(page, "Test 42");
   await addCollection(page, "Test 2");
   console.log("Added additional test collections");
+  await checkNewCollectionFitsPhone(page);
 
   // Verify all collections are visible
   await expect(page.getByTestId("Donations Collection-name")).toBeVisible();
@@ -129,7 +142,14 @@ export default async (page) => {
   await editInput.fill("Never saved");
   await editInput.press("Escape");
   expect(await storedExpandedStates(page)).toEqual(before);
+  // The Cancel button does the same for touch users (issue #238)
   await findAndClick(page, "Donations Collection-edit");
+  await editInput.fill("Never saved");
+  await findAndClick(page, "Donations Collection-cancel");
+  await expect(editInput).not.toBeVisible();
+  expect(await storedExpandedStates(page)).toEqual(before);
+  await findAndClick(page, "Donations Collection-edit");
+  await expect(editInput).toHaveValue("Donations Collection");
   await editInput.fill("Donations Clicked");
   console.log("Filled in new collection name: Donations Clicked");
 
