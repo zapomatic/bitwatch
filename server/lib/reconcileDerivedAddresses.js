@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import hasAddressActivity from "./hasAddressActivity.js";
 
 export default function reconcileDerivedAddresses({
   existing,
@@ -7,6 +8,7 @@ export default function reconcileDerivedAddresses({
   monitor,
   derived,
   keepTrailing,
+  keepUnindexed,
 }) {
   const monitorChanged = !isDeepStrictEqual(previousMonitor, monitor);
   const updateAddress = (record) => ({
@@ -59,6 +61,20 @@ export default function reconcileDerivedAddresses({
     const lastIndex = derived.at(-1)?.index;
     addresses.push(
       ...existing.addresses.filter((addr) => addr.index > lastIndex).map(updateAddress)
+    );
+  }
+
+  if (keepUnindexed) {
+    // A used record without an index cannot be placed in the range, so it stays.
+    addresses.push(
+      ...existing.addresses
+        .filter(
+          (addr) =>
+            !Number.isInteger(addr.index) &&
+            !derivedByAddress.has(addr.address) &&
+            hasAddressActivity(addr)
+        )
+        .map(updateAddress)
     );
   }
 

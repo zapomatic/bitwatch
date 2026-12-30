@@ -372,3 +372,204 @@ test("descriptors are trimmed and whitespace variants are duplicates", async (co
     assert.match((await send(addDescriptor, data)).error, /already/);
   }
 });
+
+const zeroBalance = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+
+const range = (first, last) =>
+  Array.from({ length: last - first + 1 }, (_, i) => first + i);
+
+// Sets up one saved entry holding the given indices, and edits it
+const setupExpanded = (
+  context,
+  { field, edit, input, derive },
+  { indices, active = [], initialAddresses = 5, skip = 0 }
+) => {
+  const all = derive(30);
+  const addresses = indices.map((index) => ({
+    ...all[index],
+    name: active.includes(index) ? `Cold Vault ${index}` : `Savings ${index}`,
+    expect: { ...zeroBalance, chain_in: active.includes(index) ? 100000 : 0 },
+    monitor: { ...addressMonitor },
+    notify: { chatId: "99999" },
+    trackWebsocket: true,
+  }));
+  const collection = setupLegacy(context, field, {
+    ...input,
+    name: "Savings",
+    initialAddresses,
+    skip,
+    gapLimit: 2,
+    monitor,
+    addresses,
+  });
+  const before = globalThis.structuredClone(addresses);
+  return {
+    all,
+    before,
+    async save(changes) {
+      const result = await edit({
+        data: {
+          ...input,
+          originalName: "Savings",
+          name: "Savings",
+          collectionName: "Wallet",
+          ...changes,
+        },
+        io: socketIO.io,
+      });
+      assert.deepEqual(result, { success: true });
+      return collection[field][0];
+    },
+  };
+};
+
+const assertRange = (saved, all, first, last) => {
+  assert.deepEqual(
+    saved.addresses.map((a) => [a.index, a.address]),
+    range(first, last).map((index) => [index, all[index].address])
+  );
+};
+
+// Queueing for a balance check marks a record
+const unmarked = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.queued;
+    return copy;
+  });
+
+// The records that were saved before are unchanged; the others are new
+const assertPreserved = (saved, before) => {
+  for (const record of unmarked(saved.addresses)) {
+    const old = before.find((a) => a.index === record.index);
+    if (old) assert.deepEqual(record, old);
+    else assert.deepEqual(record.expect, zeroBalance);
+  }
+};
+
+for (const entry of cases) {
+  const { field } = entry;
+
+  for (const [title, setup, changes, [first, last]] of [
+    [
+      "lowering initialAddresses keeps active addresses and their gap",
+      { indices: range(0, 9), active: [4, 5] },
+      { initialAddresses: 3 },
+      [0, 7],
+    ],
+    [
+      "lowering initialAddresses trims an unused entry",
+      { indices: range(0, 6) },
+      { initialAddresses: 3 },
+      [0, 2],
+    ],
+    [
+      "raising skip keeps gap-expanded addresses",
+      { indices: range(0, 6), active: [4], initialAddresses: 3 },
+      { skip: 1 },
+      [1, 6],
+    ],
+    [
+      "lowering skip leaves no unmonitored index",
+      { indices: range(10, 15), active: [13], initialAddresses: 3, skip: 10 },
+      { skip: 0 },
+      [0, 15],
+    ],
+    [
+      "raising skip past every address starts over",
+      { indices: range(0, 6), active: [4] },
+      { skip: 20, initialAddresses: 3 },
+      [20, 22],
+    ],
+    [
+      "activity below the new skip does not extend the range",
+      { indices: range(0, 9), active: [4] },
+      { skip: 5, initialAddresses: 2 },
+      [5, 6],
+    ],
+    [
+      "the gap limit sent with the edit is used",
+      { indices: range(0, 6), active: [4] },
+      { initialAddresses: 2, gapLimit: 4 },
+      [0, 8],
+    ],
+    [
+      "a gap limit of 0 stops at the last used address",
+      { indices: range(0, 6), active: [4] },
+      { initialAddresses: 2, gapLimit: 0 },
+      [0, 4],
+    ],
+  ]) {
+    test(`editing ${field}: ${title}`, async (context) => {
+      const { all, before, save } = setupExpanded(context, entry, setup);
+      const saved = await save(changes);
+      assertRange(saved, all, first, last);
+      assertPreserved(saved, before);
+      // The count is stored as typed, not as widened for the active addresses
+      assert.equal(
+        saved.initialAddresses,
+        changes.initialAddresses ?? setup.initialAddresses ?? 5
+      );
+      assert.equal(saved.skip, changes.skip ?? setup.skip ?? 0);
+    });
+  }
+
+  test(`editing ${field}: lowering initialAddresses keeps an active record without an index`, async (context) => {
+    const { all, save } = setupExpanded(context, entry, {
+      indices: range(0, 4),
+      active: [4],
+    });
+    const record = {
+      address: all[8].address,
+      name: "Imported",
+      expect: { ...zeroBalance, chain_in: 5 },
+      monitor: { ...monitor },
+    };
+    const unused = { ...record, address: all[9].address, expect: zeroBalance };
+    const target = memory.db.collections.Wallet[field][0];
+    target.addresses.push({ ...record }, unused);
+
+    const saved = await save({ initialAddresses: 2 });
+
+    assert.deepEqual(unmarked(saved.addresses).at(-1), record);
+    assert.deepEqual(
+      saved.addresses.map((a) => a.index),
+      [...range(0, 6), undefined]
+    );
+  });
+}
+
+test("a changed descriptor or key replaces gap-expanded addresses", async (context) => {
+  for (const [entry, changes] of [
+    [cases[0], { derivationPath: "m/1" }],
+    [cases[1], { descriptor: `pkh(${key}/1/*)` }],
+  ]) {
+    await context.test(entry.field, async (t) => {
+      const { before, save } = setupExpanded(t, entry, {
+        indices: range(0, 6),
+        active: [4],
+      });
+      const saved = await save({ ...changes, initialAddresses: 3 });
+      assert.deepEqual(saved.addresses.map((a) => a.index), [0, 1, 2]);
+      assert.ok(saved.addresses.every((a) => a.address !== before[a.index].address));
+      assert.ok(saved.addresses.every((a) => a.expect.chain_in === 0));
+    });
+  }
+});
+
+test("a descriptor without a wildcard keeps each repeated record", async (context) => {
+  const fixed = `pkh(${key}/0/0)`;
+  const entry = {
+    field: "descriptors",
+    edit: editDescriptor,
+    input: { descriptor: fixed },
+    derive: (count) => deriveAddresses(fixed, 0, count).data,
+  };
+  const { all, before, save } = setupExpanded(context, entry, {
+    indices: range(0, 4),
+    active: [2],
+  });
+  const saved = await save({ initialAddresses: 2 });
+  assertRange(saved, all, 0, 4);
+  assert.deepEqual(unmarked(saved.addresses), before);
+});
