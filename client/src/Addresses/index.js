@@ -327,7 +327,6 @@ export default function Addresses() {
     if (copied) setStoredExpandedState(newName, expanded);
 
     pendingRenamesRef.current.add(newName);
-
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
       pendingRenamesRef.current.delete(newName);
       if (response.error) {
@@ -344,10 +343,6 @@ export default function Addresses() {
           severity: "success",
         });
         removeStoredExpandedState(oldName);
-        // Another tab, unaware of this rename, may have pruned the copy
-        if (copied && getStoredExpandedState(newName) === undefined) {
-          setStoredExpandedState(newName, expanded);
-        }
       }
     });
   }, [collections]);

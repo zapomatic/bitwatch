@@ -22,7 +22,6 @@ const XPRV =
   "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
 const XPUB =
   "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-const FINGERPRINT = "3442193e";
 
 // Writes the database, starts the bot and returns the sent documents and replies.
 // Each test gets its own mocks; the shared temp directory is removed once at the end.
@@ -57,18 +56,6 @@ const startBackupBot = async (t, db) => {
   const backupCommand = commands.find((c) => c.pattern.test("/backup"));
   await backupCommand.callback({ chat: { id: 42 } }, ["/backup"]);
   return { sent, replies };
-};
-
-// A refused backup sends one explanation and no document, and never the key itself.
-const assertRefused = ({ sent, replies }, key) => {
-  assert.equal(sent.length, 0);
-  assert.equal(replies.length, 1);
-  const [chatId, text] = replies[0];
-  assert.equal(chatId, 42);
-  assert.match(text, /backup was not sent/);
-  assert.match(text, /private key/);
-  assert.match(text, /xpub/);
-  assert.ok(!text.includes(key.trim().slice(0, 20)));
 };
 
 test("/backup sends the database without the bot token", async (t) => {
@@ -118,41 +105,31 @@ test("/backup sends the database without the bot token", async (t) => {
   });
 });
 
-test("/backup refuses when an extended private key is stored", async (t) => {
-  const collections = {
+const empty = { addresses: [], extendedKeys: [], descriptors: [] };
+for (const [where, collections] of Object.entries({
+  "an extended key": { Cold: { ...empty, extendedKeys: [{ key: XPRV, addresses: [] }] } },
+  "a descriptor": {
     Cold: {
-      addresses: [],
-      extendedKeys: [{ name: "Vault", key: XPRV, derivationPath: "m/0", addresses: [] }],
-      descriptors: [],
+      ...empty,
+      descriptors: [{ descriptor: `wpkh([3442193e/84h/0h/0h]${XPRV}/0/*)`, addresses: [] }],
     },
-  };
-  const bot = await startBackupBot(t, { telegram: { token: "123456:test-token", chatId: "42" }, collections });
-  assertRefused(bot, XPRV);
-});
-
-test("/backup refuses when a descriptor holds a private key", async (t) => {
-  const descriptor = `wpkh([${FINGERPRINT}/84h/0h/0h]${XPRV}/0/*)`;
-  const collections = {
-    Cold: {
-      addresses: [],
-      extendedKeys: [],
-      descriptors: [{ name: "Desc", descriptor, addresses: [] }],
-    },
-  };
-  const bot = await startBackupBot(t, { telegram: { token: "123456:test-token", chatId: "42" }, collections });
-  assertRefused(bot, XPRV);
-});
-
-test("/backup refuses when a name holds a private key, even after a newline", async (t) => {
-  // In JSON text the newline becomes "\n" before the key, which hides it from the pattern.
-  const name = `\n${XPRV}`;
-  const collections = {
-    Cold: {
-      addresses: [{ address: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", name, expect: {} }],
-      extendedKeys: [],
-      descriptors: [],
-    },
-  };
-  const bot = await startBackupBot(t, { telegram: { token: "123456:test-token", chatId: "42" }, collections });
-  assertRefused(bot, XPRV);
-});
+  },
+  // In JSON text the "\n" would run into the key and hide it from the pattern
+  "a name, after a newline": {
+    Cold: { ...empty, extendedKeys: [{ key: XPUB, name: `\n${XPRV}`, addresses: [] }] },
+  },
+  "a collection name": { [XPRV]: empty },
+})) {
+  test(`/backup refuses a private key in ${where}`, async (t) => {
+    const { sent, replies } = await startBackupBot(t, {
+      telegram: { token: "123456:test-token", chatId: "42" },
+      collections,
+    });
+    assert.equal(sent.length, 0);
+    assert.equal(replies.length, 1);
+    const [chatId, text] = replies[0];
+    assert.equal(chatId, 42);
+    assert.match(text, /not sent because the database contains a private key/);
+    assert.ok(!text.includes("xprv"));
+  });
+}

@@ -114,7 +114,7 @@ test("answers 304 when the browser already has the file", async () => {
   assert.equal(stale.status, 200);
 });
 
-test("refuses to be framed by other sites on every response", async () => {
+test("the page, its files and the refusal cannot be framed by other sites", async () => {
   const { etag } = (await get("/")).headers;
   const responses = [
     await get("/"),
@@ -124,8 +124,8 @@ test("refuses to be framed by other sites on every response", async () => {
   ];
   assert.deepEqual(responses.map((res) => res.status), [200, 200, 304, 403]);
   for (const res of responses) {
-    assert.equal(res.headers["x-frame-options"], "DENY", res.status);
-    assert.equal(res.headers["content-security-policy"], "frame-ancestors 'none'", res.status);
+    assert.equal(res.headers["x-frame-options"], "DENY");
+    assert.equal(res.headers["content-security-policy"], "frame-ancestors 'none'");
   }
 });
 

@@ -23,9 +23,6 @@ const sampleDbFile = path.join(
 // (full disk, power cut) leaves the previous db.json intact. Throws on failure.
 const writeDbFile = (contents) => {
   try {
-    // mode only applies when the file is created, so drop a leftover temporary
-    // file from an older version that may be world-readable
-    fs.rmSync(dbTmpFile, { force: true });
     fs.writeFileSync(dbTmpFile, contents, { flush: true, mode: 0o600 });
     fs.renameSync(dbTmpFile, dbFile);
   } catch (err) {
@@ -37,6 +34,16 @@ const writeDbFile = (contents) => {
     throw err;
   }
 };
+
+// Older versions saved with the default permissions, and an interrupted save may
+// have left its temporary file, which would pass its permissions on to db.json
+try {
+  fs.rmSync(dbTmpFile, { force: true });
+  fs.chmodSync(dbFile, 0o600);
+} catch {
+  // Best effort: db.json may not exist yet, and some mounted filesystems do not
+  // support chmod
+}
 
 // Initialize db.json if it doesn't exist
 if (!fs.existsSync(dbFile)) {
@@ -50,13 +57,6 @@ if (!fs.existsSync(dbFile)) {
 
   // Write the initialized database
   writeDbFile(JSON.stringify(sampleDb, null, 2));
-} else {
-  // Databases created before the owner-only mode keep their old permissions
-  try {
-    fs.chmodSync(dbFile, 0o600);
-  } catch {
-    // Best effort: some mounted filesystems do not support chmod
-  }
 }
 
 // Returns the value as a number when it is a positive number (or numeric
