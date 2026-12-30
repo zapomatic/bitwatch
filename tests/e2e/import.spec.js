@@ -12,6 +12,10 @@ const pick = (page, content) =>
 test("import reports a malformed file and lets it be picked again", async ({
   page,
 }) => {
+  const consoleErrors = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
   await page.goto("/");
   const input = page.locator("#import-file");
   const dialog = page.getByRole("dialog");
@@ -26,6 +30,10 @@ test("import reports a malformed file and lets it be picked again", async ({
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
   }
+
+  expect(
+    consoleErrors.filter((text) => text.includes("validateDOMNesting"))
+  ).toEqual([]);
 });
 
 test("successful import prunes expanded state for replaced collections", async ({
