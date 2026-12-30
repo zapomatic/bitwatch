@@ -9,7 +9,7 @@ const isObject = (value) =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const isObjectList = (value) => Array.isArray(value) && value.every(isObject);
 const isNonEmptyString = (value) => typeof value === "string" && value.length > 0;
-// Every address, root or derived, needs these; a derived one also gets them from the app
+// Single and derived addresses alike: every release has exported all three
 const isValidAddress = (addr) =>
   isObject(addr) &&
   isNonEmptyString(addr.address) &&

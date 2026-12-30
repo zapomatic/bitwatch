@@ -182,10 +182,12 @@ test("a collapsed extended key or descriptor stays collapsed when its address co
   page,
 }) => {
   const derived = (prefix, count) =>
-    Array.from({ length: count }, (_, index) => {
-      const amounts = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
-      return { address: `${prefix}${index}`, name: `${prefix} ${index}`, actual: amounts, expect: amounts };
-    });
+    Array.from({ length: count }, (_, index) => ({
+      address: `${prefix}${index}`,
+      name: `${prefix} ${index}`,
+      actual: amounts,
+      expect: amounts,
+    }));
   const withDerived = (count) => ({
     Savings: {
       addresses: [],
