@@ -121,7 +121,8 @@ export default async ({
         changes,
         collectionName,
         addr.name,
-        chatId
+        chatId,
+        parentItem?.name
       );
     } finally {
       sending.delete(addr);

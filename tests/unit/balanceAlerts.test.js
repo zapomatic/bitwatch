@@ -14,12 +14,18 @@ const { default: telegram } = await import("../../server/lib/telegram.js");
 const { default: handleBalanceUpdate } = await import(
   "../../server/lib/handleBalanceUpdate.js"
 );
+const { default: socketIO } = await import("../../server/io/index.js");
 const { default: saveExpected } = await import(
   "../../server/io/saveExpected.js"
+);
+const { acceptChanges, getAddressMessage } = await import(
+  "../../server/lib/telegramActions.js"
 );
 
 const nodeEnv = process.env.NODE_ENV;
 const address = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const derivedAddress = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+const descriptorAddress = "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3";
 const zero = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
 const record = () => ({ address, name: "Vault", expect: { ...zero } });
 let alerts;
@@ -206,4 +212,74 @@ test("tracks delivery on the record being updated", async () => {
   await check({ chain_in: 1000 }, { descriptorName: "Savings" });
 
   assert.equal(alerts.length, 1);
+});
+
+test("alerts a derived extended key address with its key name in the path", async () => {
+  memory.db.collections.Cold.extendedKeys = [
+    {
+      name: "Trezor",
+      addresses: [{ address: derivedAddress, name: "Vault", index: 0, expect: { ...zero } }],
+    },
+  ];
+
+  await check({ chain_in: 1000 }, { address: derivedAddress, extendedKeyName: "Trezor" });
+
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /Cold\/Trezor\/Vault/);
+  assert.doesNotMatch(alerts[0], /Cold\/Vault/);
+});
+
+test("alerts a derived descriptor address with its descriptor name in the path", async () => {
+  memory.db.collections.Cold.descriptors = [
+    {
+      name: "Savings",
+      addresses: [{ address: descriptorAddress, name: "Vault", index: 0, expect: { ...zero } }],
+      gapLimit: 0,
+    },
+  ];
+
+  await check({ chain_in: 1000 }, { address: descriptorAddress, descriptorName: "Savings" });
+
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /Cold\/Savings\/Vault/);
+});
+
+test("alerts a standalone address with the collection and name only", async () => {
+  await check({ chain_in: 1000 });
+
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /Cold\/Vault \(/);
+});
+
+test("a path from a derived alert selects only the derived address of a shared name", async () => {
+  memory.db.collections.Cold.extendedKeys = [
+    {
+      name: "Trezor",
+      addresses: [{ address: derivedAddress, name: "Vault", index: 0, expect: { ...zero } }],
+    },
+  ];
+
+  await check({ chain_in: 1000 }, { address: derivedAddress, extendedKeyName: "Trezor" });
+  const path = "Cold/Trezor/Vault";
+  assert.match(alerts[0], /Cold\/Trezor\/Vault/);
+
+  const shown = getAddressMessage(path);
+  assert.equal(shown.error, undefined);
+  assert.match(shown.message, new RegExp(derivedAddress));
+  assert.doesNotMatch(shown.message, new RegExp(address));
+
+  const originalIo = socketIO.io;
+  socketIO.io = { emit() {} };
+  let accepted;
+  try {
+    accepted = acceptChanges(path);
+  } finally {
+    socketIO.io = originalIo;
+  }
+  assert.equal(accepted.error, undefined);
+  const [standalone] = memory.db.collections.Cold.addresses;
+  const [derived] = memory.db.collections.Cold.extendedKeys[0].addresses;
+  assert.deepEqual(standalone.expect, zero);
+  assert.equal(standalone.actual, undefined);
+  assert.equal(derived.expect.chain_in, 1000);
 });
