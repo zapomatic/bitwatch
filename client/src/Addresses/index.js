@@ -940,6 +940,17 @@ export default function Addresses() {
                   apiEndpoint={explorerUrl}
                 />
               ))}
+              {/* Rendered only after the first state arrives (see the loading gate) */}
+              {Object.keys(collections).length === 0 && !newCollection && (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ py: 3 }}>
+                    <Box sx={{ color: "var(--theme-accent)", maxWidth: 280 }}>
+                      No collections yet. Click + Collection to add one, or use
+                      Import to load a saved list.
+                    </Box>
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </Box>

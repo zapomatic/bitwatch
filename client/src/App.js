@@ -19,7 +19,9 @@ import {
   List as WatchListIcon,
   Extension as IntegrationIcon,
 } from "./components/icons.js";
+import Button from "@mui/material/Button";
 import Toolbar from "@mui/material/Toolbar";
+import Title from "./Title.js";
 import Typography from "@mui/material/Typography";
 import Integrations from "./Integrations";
 import Configuration from "./Configuration";
@@ -102,6 +104,21 @@ const PAGES = {
   "/integrations": Integrations,
   "/config": Configuration,
 };
+
+function NotFound({ path, onHome }) {
+  return (
+    <Box className="crystal-panel" sx={{ p: 3, textAlign: "center" }}>
+      <Title>Page not found</Title>
+      <Typography sx={{ mb: 2 }}>
+        Nothing is at <code>{path}</code>. Check the address, or go back to the
+        Watch List.
+      </Typography>
+      <Button className="crystal-button" variant="contained" onClick={onHome}>
+        Go to Watch List
+      </Button>
+    </Box>
+  );
+}
 
 function AppContent() {
   const [version, setVersion] = useState("");
@@ -231,7 +248,11 @@ function AppContent() {
                   boxShadow: "none",
                 }}
               >
-                {Page && <Page />}
+                {Page ? (
+                  <Page />
+                ) : (
+                  <NotFound path={path} onHome={() => navigate("/")} />
+                )}
               </Paper>
             </Grid>
           </Grid>
