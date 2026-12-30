@@ -202,10 +202,8 @@ test("/start names Integrations and the Watch List and says which saves send a t
   await handlers[start]({ chat: { id: 5 }, text: "/start" });
   await flush();
   const text = TelegramClient.prototype.sendMessage.mock.calls.at(-1).arguments[1];
-  assert.match(text, /Integrations page/);
-  assert.match(text, /Watch List/);
-  assert.match(text, /Saving on the Integrations page sends a test message/);
-  assert.match(text, /Saving an override on the Watch List does not/);
+  assert.match(text, /Paste it on the Integrations page for the global chat ID, or on the Watch List/);
+  assert.match(text, /Click Save\. The Integrations page sends a test message; a Watch List override does not/);
   assert.match(text, /<code>5<\/code>/);
   assert.match(text, /Current status: ❌ Not configured/);
 });

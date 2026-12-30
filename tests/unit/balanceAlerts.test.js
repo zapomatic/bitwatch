@@ -260,8 +260,8 @@ test("a path from a derived alert selects only the derived address of a shared n
   ];
 
   await check({ chain_in: 1000 }, { address: derivedAddress, extendedKeyName: "Trezor" });
-  const path = "Cold/Trezor/Vault";
-  assert.match(alerts[0], /Cold\/Trezor\/Vault/);
+  const [, path] = alerts[0].match(/\n(\S+) \(/);
+  assert.equal(path, "Cold/Trezor/Vault");
 
   const shown = getAddressMessage(path);
   assert.equal(shown.error, undefined);

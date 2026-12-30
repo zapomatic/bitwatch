@@ -75,6 +75,13 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
     }));
   };
 
+  // Same order as resolveNotifyChatId on the server
+  const inheritedFrom = address?.extendedKeyName
+    ? "extended key, collection, or global"
+    : address?.descriptorName
+    ? "descriptor, collection, or global"
+    : "collection or global";
+
   return (
     <Dialog
       open={open}
@@ -152,13 +159,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
             onChange={(e) =>
               handleFormChange("notify", { chatId: e.target.value })
             }
-            helperText={
-              address?.extendedKeyName || address?.descriptorName
-                ? `Telegram chat ID to alert for this address. Leave blank to use the ${
-                    address.descriptorName ? "descriptor" : "extended key"
-                  }, collection, or global default. The recipient must send /start to your bot first.`
-                : "Telegram chat ID to alert for this address. Leave blank to use the collection or global default. The recipient must send /start to your bot first."
-            }
+            helperText={`Telegram chat ID to alert for this address. Leave blank to use the ${inheritedFrom} default. The recipient must send /start to your bot first.`}
             fullWidth
             inputProps={{
               "data-testid": "address-notify-chatid-input",

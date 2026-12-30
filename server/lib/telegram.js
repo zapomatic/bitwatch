@@ -184,7 +184,7 @@ const connect = async (sendTestMessage) => {
 
   currentBot.onText(/^\/start(?:@\w+)?$/, async (msg) => {
     const chatId = msg.chat.id;
-    const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it on the Integrations page for the global chat ID, or on the Watch List for an override on a collection, extended key, descriptor, or address\n3. Saving on the Integrations page sends a test message. Saving an override on the Watch List does not\n\nCurrent status: ${
+    const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it on the Integrations page for the global chat ID, or on the Watch List for an override on a collection, extended key, descriptor, or address\n3. Click Save. The Integrations page sends a test message; a Watch List override does not\n\nCurrent status: ${
       getConfiguredChatIds().has(String(chatId))
         ? "✅ Configured"
         : "❌ Not configured"
