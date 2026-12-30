@@ -1,6 +1,7 @@
 import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
+import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
@@ -10,10 +11,13 @@ export default async ({ data, io }) => {
     return { error: PRIVATE_KEY_ERROR };
   }
 
+  const counts = resolveCounts(data);
+  const monitor = data.monitor ?? memory.db.monitor;
+
   logger.info(
-    `Adding descriptor ${data.collectionName}/${data.name}, gap: ${data.gapLimit}, skip: ${data.skip}, initial: ${
-      data.initialAddresses
-    }, monitor:${getMonitorLog(data.monitor)}`
+    `Adding descriptor ${data.collectionName}/${data.name}, gap: ${counts.gapLimit}, skip: ${counts.skip}, initial: ${
+      counts.initialAddresses
+    }, monitor:${getMonitorLog(monitor)}`
   );
 
   if (!data.collectionName || !data.name || !data.descriptor) {
@@ -32,36 +36,24 @@ export default async ({ data, io }) => {
   }
 
   // Get all addresses in one batch
-  const allAddressesResult = await deriveAddresses(
-    data.descriptor,
-    0,
-    data.initialAddresses || 5,
-    data.skip || 0
-  );
-
-  // A fault in the descriptor itself is reported as such. An empty batch (a count
-  // below one) derives nothing, so it has not shown the descriptor to be valid.
-  const invalid =
-    (!allAddressesResult.success || !allAddressesResult.data.length) &&
-    descriptorError(data.descriptor);
-  if (invalid) {
-    logger.error(invalid);
-    return { error: invalid };
-  }
+  const invalidCounts = countsError(counts);
+  const allAddressesResult = invalidCounts
+    ? { success: false, error: invalidCounts }
+    : deriveAddresses(data.descriptor, 0, counts.initialAddresses, counts.skip);
 
   if (!allAddressesResult.success) {
-    logger.error(`Failed to derive addresses: ${allAddressesResult.error}`);
-    return { error: allAddressesResult.error };
+    // A fault in the descriptor itself is reported ahead of one in the counts
+    const error = descriptorError(data.descriptor) ?? allAddressesResult.error;
+    logger.error(error);
+    return { error };
   }
 
   // Create descriptor object
   const desc = {
     name: data.name,
     descriptor: data.descriptor,
-    gapLimit: data.gapLimit || 2,
-    skip: data.skip || 0,
-    initialAddresses: data.initialAddresses || 5,
-    monitor: { ...data.monitor },
+    ...counts,
+    monitor: { ...monitor },
     notify: normalizeNotify(data.notify),
     addresses: allAddressesResult.data.map((addr) => ({
       address: addr.address,
@@ -73,7 +65,7 @@ export default async ({ data, io }) => {
         mempool_in: 0,
         mempool_out: 0,
       },
-      monitor: { ...data.monitor },
+      monitor: { ...monitor },
       actual: null,
       error: false,
       errorMessage: null,

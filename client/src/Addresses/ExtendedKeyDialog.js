@@ -247,6 +247,7 @@ const ExtendedKeyDialog = ({
                 helperText="Number of unused addresses before stopping derivation"
                 fullWidth
                 inputProps={{
+                  min: 0,
                   "data-testid": "extended-key-gap-input",
                   "aria-label": "Gap limit",
                 }}
@@ -264,6 +265,7 @@ const ExtendedKeyDialog = ({
                 helperText="Number of addresses to derive initially"
                 fullWidth
                 inputProps={{
+                  min: 1,
                   "data-testid": "extended-key-initial-input",
                   "aria-label": "Initial addresses",
                 }}
@@ -279,6 +281,7 @@ const ExtendedKeyDialog = ({
                 helperText="Number of addresses to skip before starting derivation"
                 fullWidth
                 inputProps={{
+                  min: 0,
                   "data-testid": "extended-key-skip-input",
                   "aria-label": "Skip addresses",
                 }}

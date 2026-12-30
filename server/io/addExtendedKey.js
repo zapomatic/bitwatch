@@ -4,6 +4,7 @@ import {
   deriveExtendedKeyAddresses,
   deriveError,
 } from "../lib/deriveExtendedKeyAddresses.js";
+import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
@@ -24,13 +25,22 @@ export default async ({ data, io }) => {
     return { error: `Missing required fields: ${missingFields.join(", ")}` };
   }
 
+  const counts = resolveCounts(data);
+  const monitor = data.monitor ?? memory.db.monitor;
+
   logger.info(
     `Adding extended key ${data.collectionName}/${data.name} as ${maskKey(
       data.key
-    )}, path: ${data.derivationPath}, gap: ${data.gapLimit}, skip: ${
-      data.skip
-    }, initial: ${data.initialAddresses}, ${getMonitorLog(data.monitor)}`
+    )}, path: ${data.derivationPath}, gap: ${counts.gapLimit}, skip: ${
+      counts.skip
+    }, initial: ${counts.initialAddresses}, ${getMonitorLog(monitor)}`
   );
+
+  const invalid = countsError(counts);
+  if (invalid) {
+    logger.error(invalid);
+    return { error: invalid };
+  }
 
   // Check if extended key already exists
   const conflict = findExtendedKeyConflict(
@@ -42,13 +52,12 @@ export default async ({ data, io }) => {
     return { error: conflict };
   }
 
-  // Set default values if not provided
   const key = {
     ...data,
+    ...counts,
     notify: normalizeNotify(data.notify),
     addresses: [],
-    // Use provided monitor settings or get from database
-    monitor: { ...data.monitor },
+    monitor: { ...monitor },
   };
 
   // Derive initial addresses
