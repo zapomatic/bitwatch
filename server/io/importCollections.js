@@ -8,6 +8,14 @@ import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 const isObject = (value) =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const isObjectList = (value) => Array.isArray(value) && value.every(isObject);
+const isNonEmptyString = (value) => typeof value === "string" && value.length > 0;
+// Every address, root or derived, needs these; a derived one also gets them from the app
+const isValidAddress = (addr) =>
+  isObject(addr) &&
+  isNonEmptyString(addr.address) &&
+  isNonEmptyString(addr.name) &&
+  isObject(addr.expect);
+const isAddressList = (value) => Array.isArray(value) && value.every(isValidAddress);
 
 // Imported records as a restart would load them, not yet checked: a backup holds
 // whatever was on screen when it was exported
@@ -56,7 +64,7 @@ export default async ({ data, io }) => {
 
     // Validate each address in the collection
     for (const addr of collection.addresses) {
-      if (!isObject(addr) || !addr.address || !addr.name || !addr.expect) {
+      if (!isValidAddress(addr)) {
         logger.error(`Invalid address structure in collection ${name}`);
         return { error: `Invalid address structure in collection ${name}` };
       }
@@ -66,10 +74,10 @@ export default async ({ data, io }) => {
     if (collection.extendedKeys) {
       for (const extKey of collection.extendedKeys) {
         if (
-          !extKey.key ||
-          !extKey.name ||
-          !extKey.derivationPath ||
-          !isObjectList(extKey.addresses)
+          !isNonEmptyString(extKey.key) ||
+          !isNonEmptyString(extKey.name) ||
+          !isNonEmptyString(extKey.derivationPath) ||
+          !isAddressList(extKey.addresses)
         ) {
           logger.error(`Invalid extended key structure in collection ${name}`);
           return {
@@ -89,9 +97,9 @@ export default async ({ data, io }) => {
     if (collection.descriptors) {
       for (const desc of collection.descriptors) {
         if (
-          !desc.descriptor ||
-          !desc.name ||
-          !isObjectList(desc.addresses)
+          !isNonEmptyString(desc.descriptor) ||
+          !isNonEmptyString(desc.name) ||
+          !isAddressList(desc.addresses)
         ) {
           logger.error(`Invalid descriptor structure in collection ${name}`);
           return {
