@@ -5,10 +5,11 @@ import fs from "fs";
 const __filename = fileURLToPath(import.meta.url); // get the resolved path to the file
 const __dirname = path.dirname(__filename); // get the name of the directory
 
-// Ensure data directory exists
+// Ensure data directory exists. It holds the Telegram token and watched keys, so
+// only its owner may read it. An existing directory keeps its permissions.
 const dataDir = process.env.DATA_DIR || path.join(__dirname, "../data");
 if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 }
 
 const dbFile = path.join(dataDir, "db.json");
@@ -22,7 +23,10 @@ const sampleDbFile = path.join(
 // (full disk, power cut) leaves the previous db.json intact. Throws on failure.
 const writeDbFile = (contents) => {
   try {
-    fs.writeFileSync(dbTmpFile, contents, { flush: true });
+    // mode only applies when the file is created, so drop a leftover temporary
+    // file from an older version that may be world-readable
+    fs.rmSync(dbTmpFile, { force: true });
+    fs.writeFileSync(dbTmpFile, contents, { flush: true, mode: 0o600 });
     fs.renameSync(dbTmpFile, dbFile);
   } catch (err) {
     try {
@@ -46,6 +50,13 @@ if (!fs.existsSync(dbFile)) {
 
   // Write the initialized database
   writeDbFile(JSON.stringify(sampleDb, null, 2));
+} else {
+  // Databases created before the owner-only mode keep their old permissions
+  try {
+    fs.chmodSync(dbFile, 0o600);
+  } catch {
+    // Best effort: some mounted filesystems do not support chmod
+  }
 }
 
 // Returns the value as a number when it is a positive number (or numeric
