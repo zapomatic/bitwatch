@@ -19,7 +19,6 @@ import {
 let bot = null;
 let isConnected = false;
 let pendingReconnect = null;
-let healthCheckInterval = null;
 let reconnectionAttempts = 0;
 const RECONNECT_BACKOFF = 5000;
 const MAX_RECONNECT_DELAY = 60000;
@@ -60,8 +59,6 @@ const getConfiguredChatIds = () => {
 const cleanup = async ({ resetAttempts = true } = {}) => {
   clearTimeout(pendingReconnect?.timeout);
   pendingReconnect = null;
-  clearInterval(healthCheckInterval);
-  healthCheckInterval = null;
   isConnected = false;
   if (resetAttempts) reconnectionAttempts = 0;
 
@@ -103,20 +100,6 @@ const reconnect = () => {
   }, delay);
 };
 
-const healthCheck = async () => {
-  const currentBot = bot;
-  if (!currentBot || !isConnected) return;
-
-  try {
-    await currentBot.getMe();
-  } catch {
-    if (bot !== currentBot) return;
-    logger.error("Telegram health check failed");
-    isConnected = false;
-    reconnect();
-  }
-};
-
 const connect = async (sendTestMessage) => {
   await cleanup({ resetAttempts: sendTestMessage });
 
@@ -144,11 +127,9 @@ const connect = async (sendTestMessage) => {
         logger.info(`Test bot: ${_event} handler registered`),
       sendMessage: (_chatId, _message, _options) => Promise.resolve(true),
       sendDocument: (_chatId, _document, _options) => Promise.resolve(true),
-      getMe: () => Promise.resolve(true),
     };
     isConnected = true;
     reconnectionAttempts = 0;
-    healthCheckInterval = setInterval(healthCheck, 30000);
     return { success: true };
   }
 
@@ -173,7 +154,6 @@ const connect = async (sendTestMessage) => {
   bot = currentBot;
   isConnected = true;
   reconnectionAttempts = 0;
-  healthCheckInterval = setInterval(healthCheck, 30000);
 
   // Listener rejections are not handled by the bot library; catch so a failed
   // reply cannot crash the process.

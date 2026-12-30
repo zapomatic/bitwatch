@@ -5,7 +5,6 @@ import queue from "../lib/queue/index.js";
 export default async () => {
   return {
     version: pjson.version,
-    collections: memory.db.collections,
     websocketState: memory.state.websocketState,
     apiState: memory.state.apiState,
     queueLength: queue.items.length,
