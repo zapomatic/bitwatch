@@ -15,6 +15,7 @@ import {
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
+import { countFields, parseCounts } from "./countFields";
 
 const DERIVATION_PATH_OPTIONS = [
   {
@@ -38,9 +39,7 @@ const initialForm = (extendedKey) =>
         name: extendedKey.name,
         key: extendedKey.key,
         derivationPath: extendedKey.derivationPath,
-        gapLimit: extendedKey.gapLimit,
-        initialAddresses: extendedKey.initialAddresses,
-        skip: extendedKey.skip,
+        ...countFields(extendedKey),
         monitor: extendedKey.monitor || {
           ...DEFAULT_EXTENDED_KEY_FORM.monitor,
         },
@@ -50,9 +49,7 @@ const initialForm = (extendedKey) =>
         name: "",
         key: "",
         derivationPath: "",
-        gapLimit: DEFAULT_EXTENDED_KEY_FORM.gapLimit,
-        initialAddresses: DEFAULT_EXTENDED_KEY_FORM.initialAddresses,
-        skip: DEFAULT_EXTENDED_KEY_FORM.skip,
+        ...countFields(),
         monitor: { ...DEFAULT_EXTENDED_KEY_FORM.monitor },
         notify: { chatId: "" },
       };
@@ -68,10 +65,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     setFormData((prev) => {
       const newData = {
         ...prev,
-        [field]:
-          field === "name" || field === "key" || field === "derivationPath"
-            ? value
-            : Number(value),
+        [field]: value,
       };
 
       if (field === "key" && value && !prev.derivationPath) {
@@ -98,11 +92,17 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
       setError("Name, key, and derivation path are required");
       return;
     }
+    const { counts, error: countError } = parseCounts(values);
+    if (countError) {
+      setError(countError);
+      return;
+    }
+    const payload = { ...values, ...counts };
 
     setSaving(true);
     const result = await onSave(
       collectionName,
-      extendedKey ? { ...values, originalName: extendedKey.name } : values
+      extendedKey ? { ...payload, originalName: extendedKey.name } : payload
     );
     setSaving(false);
     if (result?.error) {
