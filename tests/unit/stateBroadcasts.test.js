@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { connect, emitWithAck, listen } from "./helpers/websocket.js";
+import { WebSocket } from "ws";
+import { connect, listen, waitForMessage } from "./helpers/websocket.js";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-broadcast-"));
 process.env.DATA_DIR = dataDir;
@@ -155,4 +156,34 @@ test("state sent to a browser has the queue length, not its items", async (t) =>
     assert.equal(state.queueLength, 2);
     assert.equal("queue" in state, false);
   }
+});
+
+test("a new connection is sent the whole Watch List state", async (t) => {
+  const collections = { a: { addresses: [] } };
+  setup(t, collections, {
+    api: "http://node.local:3006",
+    mempoolUI: "http://node.local:8080",
+    monitor: { interval: 1234 },
+  });
+  queue.items = [{ address: "a" }, { address: "b" }];
+  const server = createServer();
+  socketIO.io = null;
+  const io = socketIO.init(server);
+  const url = await listen(server);
+
+  // Listens before the open event, so the first message cannot be missed
+  const ws = new WebSocket(url);
+  t.after(async () => {
+    ws.terminate();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  const { data } = await waitForMessage(ws, (m) => m.event === "updateState");
+
+  assert.deepEqual(data, {
+    collections,
+    monitor: { interval: 1234 },
+    api: "http://node.local:3006",
+    mempoolUI: "http://node.local:8080",
+    queueLength: 2,
+  });
 });

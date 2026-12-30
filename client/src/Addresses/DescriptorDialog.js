@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -11,25 +11,12 @@ import {
   Grid,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_DESCRIPTOR_FORM } from "../config";
 
-const DescriptorDialog = ({
-  open,
-  onClose,
-  onSave,
-  collectionName,
-  descriptor,
-}) => {
-  const [formData, setFormData] = useState(DEFAULT_DESCRIPTOR_FORM);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  // Reset only when the dialog opens; see ExtendedKeyDialog for why the prop
-  // alone is not a safe trigger.
-  useEffect(() => {
-    if (!open) return;
-    if (descriptor) {
-      setFormData({
+const initialForm = (descriptor) =>
+  descriptor
+    ? {
         name: descriptor.name,
         descriptor: descriptor.descriptor,
         gapLimit: descriptor.gapLimit,
@@ -37,21 +24,19 @@ const DescriptorDialog = ({
         skip: descriptor.skip,
         monitor: descriptor.monitor || { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: descriptor.notify || { chatId: "" },
-      });
-    } else {
-      setFormData({
+      }
+    : {
         ...DEFAULT_DESCRIPTOR_FORM,
         monitor: { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: { chatId: "" },
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on open
-  }, [open]);
+      };
 
-  // The dialog stays mounted while closed, so drop an earlier attempt's error
-  useEffect(() => {
-    if (open) setError("");
-  }, [open]);
+// Mounted anew on each opening, so it starts from the entry being edited (or
+// the defaults), and later server updates leave the typed values alone
+const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
+  const [formData, setFormData] = useState(() => initialForm(descriptor));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({
@@ -78,14 +63,7 @@ const DescriptorDialog = ({
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      aria-labelledby="descriptor-dialog-title"
-      data-testid="descriptor-dialog"
-      maxWidth="sm"
-      fullWidth
-    >
+    <>
       <DialogTitle id="descriptor-dialog-title">
         {descriptor ? "Edit Descriptor" : "Add Descriptor"}
       </DialogTitle>
@@ -229,6 +207,22 @@ const DescriptorDialog = ({
           {descriptor ? "Save" : "Add"}
         </Button>
       </DialogActions>
+    </>
+  );
+};
+
+const DescriptorDialog = ({ open, ...formProps }) => {
+  const openingKey = useOpeningKey(open);
+  return (
+    <Dialog
+      open={open}
+      onClose={formProps.onClose}
+      aria-labelledby="descriptor-dialog-title"
+      data-testid="descriptor-dialog"
+      maxWidth="sm"
+      fullWidth
+    >
+      <DescriptorForm key={openingKey} {...formProps} />
     </Dialog>
   );
 };

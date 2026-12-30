@@ -29,3 +29,15 @@ test("an explicit Mempool UI wins", () => {
   const mempoolUI = "https://explorer.example";
   assert.equal(link({ ...PRIVATE_CONFIG, mempoolUI }), mempoolUI);
 });
+
+test("stored URLs are trimmed and lose trailing slashes", () => {
+  const url = "https://explorer.example";
+  assert.equal(link({ mempoolUI: `  ${url}//  ` }), url);
+  assert.equal(link({ api: ` ${url}/ `, mempoolUI: "" }), url);
+});
+
+test("whitespace-only values are treated as blank", () => {
+  const api = "http://node.local:3006";
+  assert.equal(link({ api, mempoolUI: "   " }), api);
+  assert.equal(link({ api: "  ", mempoolUI: " " }), "https://mempool.space");
+});

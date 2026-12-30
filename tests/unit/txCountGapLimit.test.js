@@ -26,6 +26,7 @@ const { default: detectBalanceChanges } = await import(
   "../../server/lib/detectBalanceChanges.js"
 );
 const { deriveAddresses } = await import("../../server/lib/descriptors.js");
+const { default: queue } = await import("../../server/lib/queue/index.js");
 
 const bip32 = BIP32Factory(ecc);
 const xpub = bip32.fromSeed(Buffer.alloc(32, 7)).neutered().toBase58();
@@ -176,3 +177,48 @@ test("gap limit derives past a run of Fulcrum-style spent addresses", async () =
   const maxIndex = Math.max(...parent.addresses.map((a) => a.index));
   assert.equal(maxIndex, used + gapLimit - 1);
 });
+
+for (const kind of ["descriptor", "extended key"]) {
+  test(`gap limit expansion enqueues each new address: ${kind}`, async () => {
+    const isDescriptor = kind === "descriptor";
+    const first = deriveAddresses(descriptor, 0, 1).data[0];
+    const parent = {
+      name: "Savings",
+      ...(isDescriptor ? { descriptor } : { key: xpub, derivationPath: "m/0" }),
+      gapLimit: 2,
+      monitor: {},
+      addresses: [
+        { address: first.address, name: "Savings 0", index: 0, expect: { ...zero }, actual: null, monitor: {} },
+      ],
+    };
+    memory.db = {
+      telegram: {},
+      monitor: {},
+      collections: {
+        Cold: {
+          addresses: [],
+          [isDescriptor ? "descriptors" : "extendedKeys"]: [parent],
+        },
+      },
+    };
+    queue.items = [];
+    const location = isDescriptor
+      ? { collectionName: "Cold", descriptorName: "Savings", extendedKeyName: undefined }
+      : { collectionName: "Cold", extendedKeyName: "Savings", descriptorName: undefined };
+
+    await handleBalanceUpdate({
+      address: first.address,
+      balance: { actual: spentOnChain },
+      ...location,
+    });
+
+    const derived = parent.addresses.filter((a) => a.index > 0);
+    assert.equal(derived.length, 2);
+    assert.deepEqual(derived.map((a) => a.queued), [true, true]);
+    assert.deepEqual(
+      queue.items,
+      derived.map((a) => ({ ...location, testResponse: undefined, address: a.address }))
+    );
+    queue.items = [];
+  });
+}
