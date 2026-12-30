@@ -187,3 +187,41 @@ test("null records are rejected instead of throwing", async () => {
     assert.match(result.error, /^Invalid .*\bBad$/);
   }
 });
+
+test("derived addresses and string fields are checked, and a rejected import changes nothing", async () => {
+  // Each bad edit is applied to a fresh copy of the export
+  const bad = [
+    ["address.address missing", (c) => delete c.addresses[0].address],
+    ["address.address not a string", (c) => (c.addresses[0].address = 5)],
+    ["address.name not a string", (c) => (c.addresses[0].name = 7)],
+    ["address.expect an array", (c) => (c.addresses[0].expect = [])],
+    ["extKey address missing", (c) => delete c.extendedKeys[0].addresses[1].address],
+    ["extKey address null", (c) => (c.extendedKeys[0].addresses[1].address = null)],
+    ["extKey address name not a string", (c) => (c.extendedKeys[0].addresses[0].name = {})],
+    ["extKey address expect missing", (c) => delete c.extendedKeys[0].addresses[0].expect],
+    ["extKey key not a string", (c) => (c.extendedKeys[0].key = 5)],
+    ["extKey name not a string", (c) => (c.extendedKeys[0].name = [])],
+    ["extKey derivationPath not a string", (c) => (c.extendedKeys[0].derivationPath = 3)],
+    ["descriptor address missing", (c) => delete c.descriptors[0].addresses[0].address],
+    ["descriptor address expect not an object", (c) => (c.descriptors[0].addresses[1].expect = "x")],
+    ["descriptor address name not a string", (c) => (c.descriptors[1].addresses[0].name = 2)],
+    ["descriptor not a string", (c) => (c.descriptors[0].descriptor = 9)],
+    ["descriptor name not a string", (c) => (c.descriptors[1].name = null)],
+  ];
+  for (const [label, edit] of bad) {
+    memory.db.collections = JSON.parse(JSON.stringify(exported));
+    memory.saveDb();
+    const saved = fs.readFileSync(memory.dbFile, "utf8");
+
+    const input = JSON.parse(JSON.stringify(exported));
+    edit(input.Cold);
+    const result = await importCollections({
+      data: { collections: input },
+      io: { emit() {} },
+    });
+
+    assert.match(result.error, /^Invalid .* structure in collection Cold$/, label);
+    assert.deepEqual(memory.db.collections, exported, label);
+    assert.equal(fs.readFileSync(memory.dbFile, "utf8"), saved, label);
+  }
+});

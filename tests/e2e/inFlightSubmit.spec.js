@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-const collections = { Savings: { addresses: [] } };
-const mutations = ["addCollection", "delete", "importCollections", "saveConfig", "addExtendedKey", "addDescriptor", "saveIntegrations"];
+const collections = {
+  Savings: { addresses: [] },
+  Stored: {
+    addresses: [{ address: "bc1qstored", name: "Stored address", expect: {} }],
+  },
+};
+const mutations = ["addCollection", "delete", "importCollections", "saveConfig", "addExtendedKey", "addDescriptor", "addAddress", "editAddress", "saveIntegrations"];
 
 // Holds every mutation's reply until the test sends it
 let sent;
@@ -22,7 +27,7 @@ test.beforeEach(async ({ page }) => {
       const { event, data, id } = JSON.parse(message);
       const reply = (response) =>
         socket.send(JSON.stringify({ ack: id, data: response }));
-      if (mutations.includes(event)) sent.push({ event, reply });
+      if (mutations.includes(event)) sent.push({ event, data, reply });
       else if (event === "client") {
         connects += 1;
         reply({ websocketState: "CONNECTED", apiState: "GOOD" });
@@ -158,5 +163,88 @@ for (const [kind, fields] of [
     const submit = page.getByTestId(`${kind}-submit-button`);
     await expectSingleSend(submit, () => submit.click());
     await expect(submit).toBeEnabled();
+  });
+}
+
+test("adding an address sends one request", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("Savings-add-address").click();
+  await page.getByTestId("address-name-input").fill("Cold");
+  await page.getByTestId("address-input").fill("bc1qexample");
+  const save = page.getByTestId("address-dialog-save");
+  // Both clicks in one task, before the test can see the button disabled
+  await expectSingleSend(save, () =>
+    save.evaluate((button) => {
+      button.click();
+      button.click();
+    })
+  );
+  await expect(save).toBeEnabled();
+  await expect(page.getByTestId("address-dialog")).toContainText("Nope");
+});
+
+test("editing an address names the original record", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("bc1qstored-edit-button").click();
+  await page.getByTestId("address-name-input").fill(" Renamed ");
+  await page.getByTestId("address-dialog-save").click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].data).toMatchObject({
+    collectionName: "Stored",
+    address: "bc1qstored",
+    name: "Renamed",
+  });
+  expect(sent[0].data).not.toHaveProperty("actual");
+  expect(sent[0].data).not.toHaveProperty("expect");
+});
+
+for (const { open, save, cancel, name, fields, message } of [
+  {
+    open: "Savings-add-address",
+    save: "address-dialog-save",
+    cancel: "address-dialog-cancel",
+    name: "address-name-input",
+    fields: { "address-input": "bc1qexample" },
+    message: "Address added successfully",
+  },
+  {
+    open: "Savings-add-extended-key",
+    save: "extended-key-submit-button",
+    cancel: "extended-key-cancel-button",
+    name: "extended-key-name-input",
+    fields: { "extended-key-key-input": "xpubExample" },
+    message: "Extended key added successfully",
+  },
+  {
+    open: "Savings-add-descriptor",
+    save: "descriptor-submit-button",
+    cancel: "descriptor-cancel-button",
+    name: "descriptor-name-input",
+    fields: { "descriptor-input": "pkh(xpubExample/0/*)" },
+    message: "Descriptor added successfully",
+  },
+]) {
+  test(`a cancelled ${open} save leaves the reopened dialog alone`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId(open).click();
+    await page.getByTestId(name).fill("First");
+    for (const [testId, value] of Object.entries(fields)) {
+      await page.getByTestId(testId).fill(value);
+    }
+    await page.getByTestId(save).click();
+    await expect.poll(() => sent.length).toBe(1);
+    await page.getByTestId(cancel).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.getByTestId(open).click();
+    await page.getByTestId(name).fill("Second");
+    sent[0].reply({ success: true });
+    await expect(page.getByText(message)).toBeVisible();
+    // Longer than the dialog's fade, so a wrong close would have finished
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId(name)).toHaveValue("Second");
+    await expect(page.getByTestId(save)).toBeEnabled();
   });
 }

@@ -14,6 +14,7 @@ import {
 import MonitorSettings from "../components/MonitorSettings";
 import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
+import useDialogSubmit from "./useDialogSubmit";
 import { DEFAULT_DESCRIPTOR_FORM } from "../config";
 import { countFields, parseCounts } from "./countFields";
 
@@ -37,16 +38,14 @@ const initialForm = (descriptor) =>
 // the defaults), and later server updates leave the typed values alone
 const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   const [formData, setFormData] = useState(() => initialForm(descriptor));
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, submit } = useDialogSubmit(onClose);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     setError("");
   };
 
-  const handleSubmit = async () => {
-    if (saving) return;
+  const handleSubmit = () => {
     // Pasted values often carry spaces or newlines
     const values = {
       ...formData,
@@ -65,14 +64,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
     const payload = descriptor
       ? { ...values, ...counts, originalName: descriptor.name }
       : { ...values, ...counts };
-    setSaving(true);
-    const result = await onSave(collectionName, payload);
-    setSaving(false);
-    if (result?.error) {
-      setError(result.error.toString());
-      return;
-    }
-    onClose();
+    submit(() => onSave(collectionName, payload));
   };
 
   return (

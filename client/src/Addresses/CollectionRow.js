@@ -132,11 +132,13 @@ const CollectionRow = ({
   };
 
   const handleAddExtendedKey = () => {
+    setEditingExtendedKey(null);
     setExtendedKeyDialogOpen(true);
     setIsExpanded(true);
   };
 
   const handleAddDescriptor = () => {
+    setEditingDescriptor(null);
     setDescriptorDialogOpen(true);
     setIsExpanded(true);
   };
@@ -457,20 +459,14 @@ const CollectionRow = ({
       </TableRow>
       <ExtendedKeyDialog
         open={extendedKeyDialogOpen}
-        onClose={() => {
-          setExtendedKeyDialogOpen(false);
-          setEditingExtendedKey(null);
-        }}
+        onClose={() => setExtendedKeyDialogOpen(false)}
         onSave={editingExtendedKey ? onEditExtendedKey : onAddExtendedKey}
         collectionName={collection.name}
         extendedKey={editingExtendedKey}
       />
       <DescriptorDialog
         open={descriptorDialogOpen}
-        onClose={() => {
-          setDescriptorDialogOpen(false);
-          setEditingDescriptor(null);
-        }}
+        onClose={() => setDescriptorDialogOpen(false)}
         onSave={editingDescriptor ? onEditDescriptor : onAddDescriptor}
         collectionName={collection.name}
         descriptor={editingDescriptor}
@@ -478,16 +474,7 @@ const CollectionRow = ({
       <AddressDialog
         open={addressDialogOpen}
         onClose={() => setAddressDialogOpen(false)}
-        onSave={(data) =>
-          onAddAddress(
-            collection.name,
-            data.name,
-            data.address,
-            data.monitor,
-            data.trackWebsocket,
-            data.notify
-          )
-        }
+        onSave={(data) => onAddAddress(collection.name, data)}
       />
       <Dialog
         open={notifyDialogOpen}

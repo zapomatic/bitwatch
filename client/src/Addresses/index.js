@@ -55,9 +55,9 @@ export default function Addresses() {
   const [deleteDialog, setDeleteDialog] = useState({
     open: false,
     address: null,
-    collection: null,
-    extendedKey: null,
-    descriptor: null,
+    collectionName: null,
+    extendedKeyName: null,
+    descriptorName: null,
     message: "",
   });
   const [displayBtc, setDisplayBtc] = useState(() => getStoredDisplayUnit());
@@ -196,6 +196,9 @@ export default function Addresses() {
       return;
     }
     setAdding(true);
+    // Set before emitting: the server pushes the new collection ahead of its
+    // reply, and its row reads this state as it mounts
+    setJustCreatedCollection(collectionName);
     socketIO.emit(
       "addCollection",
       {
@@ -207,51 +210,18 @@ export default function Addresses() {
       (response) => {
         setAdding(false);
         if (response.error) {
+          setJustCreatedCollection(null);
           setNotification({
             open: true,
             message: response.error,
             severity: "error",
           });
         } else {
-          setJustCreatedCollection(collectionName);
           setNewCollection(null);
         }
       }
     );
   };
-
-  // Resolves with the server response so the dialog can stay open on error
-  const handleAddAddress = (
-    collectionName,
-    name,
-    address,
-    monitor,
-    trackWebsocket,
-    notify
-  ) =>
-    new Promise((resolve) => {
-      socketIO.emit(
-        "addAddress",
-        {
-          collectionName,
-          name,
-          address,
-          monitor,
-          trackWebsocket,
-          notify,
-        },
-        (response) => {
-          if (response.success) {
-            setNotification({
-              open: true,
-              message: "Address added successfully",
-              severity: "success",
-            });
-          }
-          resolve(response);
-        }
-      );
-    });
 
   const handleDelete = useCallback(
     ({ address, collectionName, extendedKeyName, descriptorName, message }) => {
@@ -275,6 +245,12 @@ export default function Addresses() {
         });
       }
     },
+    []
+  );
+
+  // Only closes: the dialog keeps its text while it fades out
+  const closeDeleteDialog = useCallback(
+    () => setDeleteDialog((prev) => ({ ...prev, open: false })),
     []
   );
 
@@ -306,17 +282,10 @@ export default function Addresses() {
             severity: "success",
           });
         }
-        setDeleteDialog({
-          open: false,
-          address: null,
-          collectionName: null,
-          extendedKeyName: null,
-          descriptorName: null,
-          message: "",
-        });
+        closeDeleteDialog();
       }
     );
-  }, [deleteDialog, deleting]);
+  }, [deleteDialog, deleting, closeDeleteDialog]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
     // Copy before emitting: the server pushes the renamed collection ahead of
@@ -538,34 +507,6 @@ export default function Addresses() {
     });
   };
 
-  // Resolves with the server response so the dialog can stay open on error
-  const handleSaveAddress = (updatedAddress) =>
-    new Promise((resolve) => {
-      socketIO.emit(
-        "editAddress",
-        {
-          collectionName: editDialog.collectionName,
-          address: editDialog.address.address,
-          name: updatedAddress.name,
-          monitor: updatedAddress.monitor,
-          trackWebsocket: updatedAddress.trackWebsocket,
-          notify: updatedAddress.notify,
-          extendedKeyName: editDialog.address.extendedKeyName,
-          descriptorName: editDialog.address.descriptorName,
-        },
-        (response) => {
-          if (response.success) {
-            setNotification({
-              open: true,
-              message: "Address updated successfully",
-              severity: "success",
-            });
-          }
-          resolve(response);
-        }
-      );
-    });
-
   // Resolves with the server response so the dialog can stay open and show the
   // error itself
   const saveFromDialog = (event, successMessage) => (collectionName, data) =>
@@ -581,6 +522,25 @@ export default function Addresses() {
         resolve(response);
       });
     });
+
+  const handleAddAddress = saveFromDialog(
+    "addAddress",
+    "Address added successfully"
+  );
+  const saveEditedAddress = saveFromDialog(
+    "editAddress",
+    "Address updated successfully"
+  );
+  // The record is named by what it was when Edit opened, never by typed text
+  const handleSaveAddress = (data) => {
+    const { address, extendedKeyName, descriptorName } = editDialog.address;
+    return saveEditedAddress(editDialog.collectionName, {
+      ...data,
+      address,
+      extendedKeyName,
+      descriptorName,
+    });
+  };
 
   const handleAddExtendedKey = saveFromDialog(
     "addExtendedKey",
@@ -961,16 +921,7 @@ export default function Addresses() {
         {/* Delete confirmation dialog */}
         <Dialog
           open={deleteDialog.open}
-          onClose={() =>
-            setDeleteDialog({
-              open: false,
-              address: null,
-              collection: null,
-              extendedKey: null,
-              descriptor: null,
-              message: "",
-            })
-          }
+          onClose={closeDeleteDialog}
           PaperProps={{
             sx: {
               background: "var(--theme-surface)",
@@ -989,16 +940,7 @@ export default function Addresses() {
           </DialogContent>
           <DialogActions>
             <Button
-              onClick={() =>
-                setDeleteDialog({
-                  open: false,
-                  address: null,
-                  collection: null,
-                  extendedKey: null,
-                  descriptor: null,
-                  message: "",
-                })
-              }
+              onClick={closeDeleteDialog}
               className="crystal-button"
               data-testid="delete-confirmation-cancel"
             >
@@ -1084,9 +1026,7 @@ export default function Addresses() {
 
         <AddressDialog
           open={editDialog.open}
-          onClose={() =>
-            setEditDialog({ open: false, collection: null, address: null })
-          }
+          onClose={() => setEditDialog((prev) => ({ ...prev, open: false }))}
           address={editDialog.address}
           onSave={handleSaveAddress}
         />

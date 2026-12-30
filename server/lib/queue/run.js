@@ -92,8 +92,7 @@ const runQueue = async () => {
         () => {
           memory.state.apiState = "BACKOFF";
           emitQueueState();
-        },
-        addrObj.testResponse
+        }
       );
       queue.lastProcessedTime = Date.now();
 

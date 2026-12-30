@@ -67,6 +67,8 @@ const openApp = async (page, { serverError } = {}) => {
   await page.goto("/");
   await expect(page.getByTestId("Empty-name")).toBeVisible();
   await page.getByRole("button", { name: "Expand Empty collection" }).click();
+  // The buttons inside move while the row expands, so an early click misses them
+  await expect(page.locator(".MuiCollapse-entered")).toBeVisible();
 };
 
 const openDialog = async (page, dialog) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   TableRow,
   TableCell,
@@ -61,12 +61,6 @@ const DerivedSetRow = ({
   const nameProp = { [`${kind}Name`]: item.name };
   const [isExpanded, setIsExpanded] = useState(true);
 
-  useEffect(() => {
-    if (item.addresses?.length > 0) {
-      setIsExpanded(true);
-    }
-  }, [item.addresses?.length]);
-
   const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -117,19 +111,11 @@ const DerivedSetRow = ({
       severity: "info",
     });
 
-    // Get test response from window context if it exists
-    let testResponse = undefined;
-    if (window.__TEST_RESPONSE__) {
-      testResponse = window.__TEST_RESPONSE__;
-      window.__TEST_RESPONSE_USED__ = true;
-      window.__TEST_RESPONSE__ = undefined;
-    }
     socketIO.emit(
       "refreshBalance",
       {
         collectionName: collection.name,
         ...nameProp,
-        testResponse,
       },
       (response) => {
         setIsRefreshing(false);
