@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
 import { countFields, parseCounts } from "./countFields";
@@ -113,7 +114,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   };
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSubmit}>
       <DialogTitle id="extended-key-dialog-title">
         {extendedKey ? "Edit Extended Key" : "Add Extended Key"}
       </DialogTitle>
@@ -305,7 +306,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSubmit}
+          type="submit"
           variant="contained"
           disabled={saving}
           data-testid="extended-key-submit-button"
@@ -314,7 +315,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
           {extendedKey ? "Save" : "Add"}
         </Button>
       </DialogActions>
-    </>
+    </SubmitForm>
   );
 };
 

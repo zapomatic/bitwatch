@@ -7,6 +7,7 @@ import Title from "./Title";
 import "./theme.css";
 import { FormControlLabel, Switch } from "@mui/material";
 import CrystalNotification from "./components/CrystalNotification";
+import SubmitForm from "./components/SubmitForm";
 import { Box } from "@mui/material";
 import MonitorSettings from "./components/MonitorSettings";
 
@@ -251,7 +252,7 @@ function Config() {
   };
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSave}>
       <div className="crystal-panel">
         <div
           style={{
@@ -321,7 +322,7 @@ function Config() {
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
               className="crystal-button crystal-button-primary"
-              onClick={handleSave}
+              type="submit"
               disabled={!loaded || saving}
               aria-label="Save Configuration"
               data-testid="save-configuration"
@@ -339,7 +340,7 @@ function Config() {
         severity={notification.severity}
         testId="config-notification"
       />
-    </>
+    </SubmitForm>
   );
 }
 
