@@ -66,4 +66,33 @@ for (const { path, event, saveButton, field, savedValue, config } of pages) {
     await expect(save).toBeEnabled();
     expect(requests).toHaveLength(2);
   });
+
+  test(`${path} reports a failed first connection and loads once connected`, async ({ page }) => {
+    let attempts = 0;
+    const requests = [];
+    await page.routeWebSocket("**/ws", (socket) => {
+      attempts += 1;
+      // Closing before the handler returns means the page never sees it open
+      if (attempts === 1) return socket.close();
+      socket.onMessage((message) => {
+        const request = JSON.parse(message);
+        if (request.event !== event) return;
+        requests.push(() => socket.send(JSON.stringify({
+          ack: request.id,
+          data: config,
+        })));
+      });
+    });
+
+    await page.goto(path);
+    const save = page.getByRole("button", { name: saveButton });
+    await expect(page.getByRole("alert")).toContainText("Connection lost");
+    await expect.poll(() => requests.length).toBe(1);
+    await expect(save).toBeDisabled();
+
+    requests[0]();
+    await expect(page.locator(field)).toHaveValue(savedValue);
+    await expect(save).toBeEnabled();
+    expect(requests).toHaveLength(1);
+  });
 }
