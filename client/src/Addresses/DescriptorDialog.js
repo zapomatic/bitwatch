@@ -22,6 +22,7 @@ const DescriptorDialog = ({
 }) => {
   const [formData, setFormData] = useState(DEFAULT_DESCRIPTOR_FORM);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   // Reset only when the dialog opens; see ExtendedKeyDialog for why the prop
   // alone is not a safe trigger.
@@ -62,10 +63,13 @@ const DescriptorDialog = ({
   };
 
   const handleSubmit = async () => {
+    if (saving) return;
     const payload = descriptor
       ? { ...formData, originalName: descriptor.name }
       : formData;
+    setSaving(true);
     const result = await onSave(collectionName, payload);
+    setSaving(false);
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -218,6 +222,7 @@ const DescriptorDialog = ({
         <Button
           onClick={handleSubmit}
           variant="contained"
+          disabled={saving}
           data-testid="descriptor-submit-button"
           aria-label={descriptor ? "Save descriptor" : "Add descriptor"}
         >

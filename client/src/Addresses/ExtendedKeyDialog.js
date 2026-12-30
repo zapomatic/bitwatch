@@ -40,6 +40,7 @@ const ExtendedKeyDialog = ({
 }) => {
   const [formData, setFormData] = useState(DEFAULT_EXTENDED_KEY_FORM);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   // Reset only when the dialog opens. The component stays mounted while closed,
   // so keying on the prop alone left Add mode (prop always null) showing the
@@ -102,16 +103,19 @@ const ExtendedKeyDialog = ({
   };
 
   const handleSubmit = async () => {
+    if (saving) return;
     // Ensure all required fields are present
     if (!formData.name || !formData.key || !formData.derivationPath) {
       setError("Name, key, and derivation path are required");
       return;
     }
 
+    setSaving(true);
     const result = await onSave(
       collectionName,
       extendedKey ? { ...formData, originalName: extendedKey.name } : formData
     );
+    setSaving(false);
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -324,6 +328,7 @@ const ExtendedKeyDialog = ({
         <Button
           onClick={handleSubmit}
           variant="contained"
+          disabled={saving}
           data-testid="extended-key-submit-button"
           aria-label={extendedKey ? "Save extended key" : "Add extended key"}
         >

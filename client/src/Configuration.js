@@ -52,6 +52,7 @@ const Configs = {
 function Config() {
   const [loaded, setLoaded] = useState(false);
   const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [saving, setSaving] = useState(false);
   const [updateAllAddresses, setUpdateAllAddresses] = useState(false);
   const [notification, setNotification] = useState({
     open: false,
@@ -81,7 +82,8 @@ function Config() {
   };
 
   const handleSave = () => {
-    if (!loaded) return;
+    if (!loaded || saving) return;
+    setSaving(true);
     socketIO.emit(
       "saveConfig",
       {
@@ -94,6 +96,7 @@ function Config() {
         updateAllAddresses,
       },
       (response) => {
+        setSaving(false);
         if (response.error) {
           return setNotification({
             open: true,
@@ -311,7 +314,7 @@ function Config() {
             <Button
               className="crystal-button crystal-button-primary"
               onClick={handleSave}
-              disabled={!loaded}
+              disabled={!loaded || saving}
               aria-label="Save Configuration"
               data-testid="save-configuration"
             >
