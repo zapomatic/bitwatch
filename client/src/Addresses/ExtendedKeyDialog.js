@@ -61,6 +61,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   const [formData, setFormData] = useState(() => initialForm(extendedKey));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pathsOpen, setPathsOpen] = useState(false);
 
   const handleChange = (field, value) => {
     setFormData((prev) => {
@@ -179,6 +180,21 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   // "input" (typing) and "clear" (X button) still update it.
                   if (reason === "reset") return;
                   handleChange("derivationPath", newInputValue);
+                }}
+                open={pathsOpen}
+                onOpen={() => setPathsOpen(true)}
+                onClose={() => setPathsOpen(false)}
+                onKeyDown={(e) => {
+                  // While the list shows, Enter settles the path instead of
+                  // saving. MUI does that only for a highlighted option. The
+                  // attribute is false when no option matches what was typed.
+                  if (
+                    e.key === "Enter" &&
+                    e.target.getAttribute("aria-expanded") === "true"
+                  ) {
+                    e.preventDefault();
+                    setPathsOpen(false);
+                  }
                 }}
                 freeSolo
                 forcePopupIcon

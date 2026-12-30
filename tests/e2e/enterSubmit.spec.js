@@ -176,6 +176,38 @@ test("Enter on a highlighted derivation path picks it, and the next Enter saves"
   await expectSent("addExtendedKey", { derivationPath: "m/86'/0'/0'/1" });
 });
 
+test("Enter on a typed derivation path closes the list, and the next Enter saves", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("Savings-add-extended-key").click();
+  await fill(page, dialogs[1].fields);
+  const path = page.getByTestId("extended-key-path-input");
+  await path.fill("m/1");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await path.press("Enter");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(path).toHaveValue("m/1");
+  expect(sent).toHaveLength(0);
+
+  await path.press("Enter");
+  await expectSent("addExtendedKey", { derivationPath: "m/1" });
+});
+
+test("Enter on a derivation path that is not in the list saves at once", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByTestId("Savings-add-extended-key").click();
+  await fill(page, dialogs[1].fields);
+  const path = page.getByTestId("extended-key-path-input");
+  await path.clear();
+  await path.pressSequentially("m/7");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await path.press("Enter");
+  await expectSent("addExtendedKey", { derivationPath: "m/7" });
+});
+
 for (const [width, height] of [
   [1280, 720],
   [375, 812],
