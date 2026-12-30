@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
+import useDialogSubmit from "./useDialogSubmit";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
 import { countFields, parseCounts } from "./countFields";
 
@@ -58,8 +59,7 @@ const initialForm = (extendedKey) =>
 // the defaults), and later server updates leave the typed values alone
 const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   const [formData, setFormData] = useState(() => initialForm(extendedKey));
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, submit } = useDialogSubmit(onClose);
 
   const handleChange = (field, value) => {
     setFormData((prev) => {
@@ -78,8 +78,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     setError("");
   };
 
-  const handleSubmit = async () => {
-    if (saving) return;
+  const handleSubmit = () => {
     // Pasted values often carry spaces or newlines
     const values = {
       ...formData,
@@ -99,17 +98,12 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     }
     const payload = { ...values, ...counts };
 
-    setSaving(true);
-    const result = await onSave(
-      collectionName,
-      extendedKey ? { ...payload, originalName: extendedKey.name } : payload
+    submit(() =>
+      onSave(
+        collectionName,
+        extendedKey ? { ...payload, originalName: extendedKey.name } : payload
+      )
     );
-    setSaving(false);
-    if (result?.error) {
-      setError(result.error.toString());
-      return;
-    }
-    onClose();
   };
 
   return (
