@@ -95,7 +95,7 @@ test("a save during an automatic reconnect leaves one bot polling", async () => 
   });
   await answerAll();
 
-  assert.deepEqual(await save, { success: true });
+  assert.deepEqual(await save, { success: true, hasToken: true });
   await assertOneBotSendsOneAlert();
 });
 
@@ -107,7 +107,7 @@ test("clearing the settings during a connect leaves no bot running", async () =>
   await answerAll();
   await first;
 
-  assert.deepEqual(await cleared, { success: true });
+  assert.deepEqual(await cleared, { success: true, hasToken: false });
   assert.equal(polling.size, 0);
 });
 

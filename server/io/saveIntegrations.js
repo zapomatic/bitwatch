@@ -15,6 +15,12 @@ const rollBack = (config, previous) => {
   if (memory.db.telegram === undefined) delete memory.db.telegram;
 };
 
+// Clients never see the token, so every reply says whether one is stored now
+const reply = (result) => ({
+  ...result,
+  hasToken: Boolean(memory.db.telegram?.token),
+});
+
 export default async ({ data }) => {
   // Clients never receive the token (see getIntegrations), so a missing one
   // keeps the stored token and an empty string clears it.
@@ -50,7 +56,7 @@ export default async ({ data }) => {
     if (stopsBot && memory.db.telegram?.token && memory.db.telegram?.chatId) {
       await telegram.init();
     }
-    return { error: "Failed to save integrations" };
+    return reply({ error: "Failed to save integrations" });
   }
 
   // Only initialize telegram if we have both token and chatId
@@ -61,19 +67,19 @@ export default async ({ data }) => {
 
     if (!result.success) {
       logger.error(`Telegram initialization failed: ${result.error}`);
-      return { error: result.error };
+      return reply({ error: result.error });
     }
     logger.success("Telegram initialized successfully");
   } else if (config.token || config.chatId) {
     logger.info("Telegram is off until both token and chat ID are set");
-    return {
+    return reply({
       success: true,
       warning:
         "Saved. Telegram stays off until you enter both a bot token and a chat ID.",
-    };
+    });
   } else {
     logger.info("Telegram configuration cleared");
   }
 
-  return { success: true };
+  return reply({ success: true });
 };

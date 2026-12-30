@@ -182,7 +182,7 @@ test("saving only a token or only a chat ID says Telegram is off", async () => {
     assert.match(result.warning, /Telegram stays off/);
   }
   const cleared = await saveIntegrations({ data: { telegram: { token: "" } } });
-  assert.deepEqual(cleared, { success: true });
+  assert.deepEqual(cleared, { success: true, hasToken: false });
 });
 
 test("survives a failed reply to /start or a plain message", async () => {
