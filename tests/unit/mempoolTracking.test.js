@@ -131,3 +131,20 @@ test("deleting a key untracks only addresses with no remaining tracked copy", as
   );
   assert.deepEqual((await server.waitForLists(3))[2], ["first", "second"]);
 });
+
+test("an address saved in uppercase Bech32 is tracked and re-checked", async (t) => {
+  const { server } = await setup(t, 3);
+  await server.waitForLists(1);
+
+  const lower = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+  const upper = lower.toUpperCase();
+  memory.db.collections.wallet.addresses.push({
+    address: upper,
+    trackWebsocket: true,
+  });
+  mempool.updateTrackedAddresses();
+  assert.deepEqual((await server.waitForLists(2))[1], ["first", lower, "second"]);
+
+  await server.send(transactions(lower));
+  assert.deepEqual(queued(), [upper, "waiting"]);
+});

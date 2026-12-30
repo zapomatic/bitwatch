@@ -82,3 +82,27 @@ test("addAddress leaves existing stored addresses untouched when rejecting", () 
     assert.equal(result.error, "Not a valid Bitcoin address");
     assert.equal(JSON.stringify(memory.db.collections.Cold.addresses), before);
   }));
+
+test("addAddress stores an uppercase Bech32 address in lowercase", () =>
+  withIsolatedDb(async () => {
+    for (const address of [VALID.segwit, VALID.taproot]) {
+      const result = await add(address.toUpperCase());
+      assert.equal(result.error, undefined);
+    }
+    assert.deepEqual(
+      memory.db.collections.Cold.addresses.map((a) => a.address),
+      [VALID.segwit, VALID.taproot]
+    );
+  }));
+
+test("addAddress treats both cases of a Bech32 address as duplicates", () =>
+  withIsolatedDb(async () => {
+    const duplicate = "Address already exists in this collection";
+    await add(VALID.segwit);
+    assert.equal((await add(VALID.segwit.toUpperCase())).error, duplicate);
+
+    // Saved in uppercase by an earlier version
+    memory.db.collections.Cold.addresses[0].address = VALID.segwit.toUpperCase();
+    assert.equal((await add(VALID.segwit)).error, duplicate);
+    assert.equal(memory.db.collections.Cold.addresses.length, 1);
+  }));
