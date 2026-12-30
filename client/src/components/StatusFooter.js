@@ -167,7 +167,8 @@ export default function StatusFooter({ onVersion }) {
         Made with ❤️ and 🤖 by{" "}
         <Link
           color="inherit"
-          target="zap"
+          target="_blank"
+          rel="noopener noreferrer"
           href="https://zapomatic.github.io/"
         >
           Zap-O-Matic

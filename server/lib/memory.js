@@ -5,10 +5,11 @@ import fs from "fs";
 const __filename = fileURLToPath(import.meta.url); // get the resolved path to the file
 const __dirname = path.dirname(__filename); // get the name of the directory
 
-// Ensure data directory exists
+// Ensure data directory exists. It holds the Telegram token and watched keys, so
+// only its owner may read it. An existing directory keeps its permissions.
 const dataDir = process.env.DATA_DIR || path.join(__dirname, "../data");
 if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 }
 
 const dbFile = path.join(dataDir, "db.json");
@@ -22,7 +23,7 @@ const sampleDbFile = path.join(
 // (full disk, power cut) leaves the previous db.json intact. Throws on failure.
 const writeDbFile = (contents) => {
   try {
-    fs.writeFileSync(dbTmpFile, contents, { flush: true });
+    fs.writeFileSync(dbTmpFile, contents, { flush: true, mode: 0o600 });
     fs.renameSync(dbTmpFile, dbFile);
   } catch (err) {
     try {
@@ -33,6 +34,16 @@ const writeDbFile = (contents) => {
     throw err;
   }
 };
+
+// Older versions saved with the default permissions, and an interrupted save may
+// have left its temporary file, which would pass its permissions on to db.json
+try {
+  fs.rmSync(dbTmpFile, { force: true });
+  fs.chmodSync(dbFile, 0o600);
+} catch {
+  // Best effort: db.json may not exist yet, and some mounted filesystems do not
+  // support chmod
+}
 
 // Initialize db.json if it doesn't exist
 if (!fs.existsSync(dbFile)) {

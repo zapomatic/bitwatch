@@ -114,6 +114,21 @@ test("answers 304 when the browser already has the file", async () => {
   assert.equal(stale.status, 200);
 });
 
+test("the page, its files and the refusal cannot be framed by other sites", async () => {
+  const { etag } = (await get("/")).headers;
+  const responses = [
+    await get("/"),
+    await get("/static/js/main.js"),
+    await get("/", { headers: { "If-None-Match": etag } }),
+    await get("/", { headers: { Host: "bitwatch.example.com" } }),
+  ];
+  assert.deepEqual(responses.map((res) => res.status), [200, 200, 304, 403]);
+  for (const res of responses) {
+    assert.equal(res.headers["x-frame-options"], "DENY");
+    assert.equal(res.headers["content-security-policy"], "frame-ancestors 'none'");
+  }
+});
+
 test("serves index.html for client routes and unknown paths", async () => {
   for (const url of ["/", "/config", "/integrations", "/static", "/index.html/"]) {
     const res = await get(url);

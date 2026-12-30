@@ -63,7 +63,26 @@ test("pruneStoredExpandedState removes stale names and preserves active state", 
     }
   ));
 
+for (const [label, value] of [
+  ["every stored name is active", JSON.stringify({ Retained: true })],
+  ["nothing is stored", undefined],
+]) {
+  test(`pruneStoredExpandedState does not write when ${label}`, () =>
+    withLocalStorage(value, () => {
+      let writes = 0;
+      globalThis.window.localStorage.setItem = () => (writes += 1);
+      pruneStoredExpandedState(["Retained", "New"]);
+      assert.equal(writes, 0);
+    }));
+}
+
 for (const corrupted of ["{oops", "null", "[]", "[true]", "5", '"text"']) {
+  test(`pruneStoredExpandedState replaces corrupted state ${corrupted}`, () =>
+    withLocalStorage(corrupted, (values) => {
+      pruneStoredExpandedState(["Donations"]);
+      assert.equal(values.get(EXPANDED_KEY), "{}");
+    }));
+
   test(`corrupted expanded state ${corrupted} reads as empty and is replaced`, () =>
     withLocalStorage(corrupted, (values) => {
       assert.equal(getStoredExpandedState("0"), undefined);
