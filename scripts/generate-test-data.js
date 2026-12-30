@@ -1,5 +1,9 @@
 // scripts/generate-test-data.js
 
+// Must stay first: server modules load the database at import time, so this
+// points DATA_DIR at a temporary directory before any of them run.
+import "../tests/unit/setup-data-dir.js";
+
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 import * as bitcoin from "bitcoinjs-lib";
