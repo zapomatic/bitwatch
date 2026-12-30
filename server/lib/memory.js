@@ -68,6 +68,21 @@ const loadDb = () => {
     db.monitor = sampleDb.monitor;
   }
 
+  // Older databases lack per-address monitors and may hold live fields from
+  // prereleases. Normalize them in memory the way a save would write them, so
+  // balances are checked with the right settings before any save. Nothing is
+  // written to disk here.
+  if (
+    db.collections &&
+    typeof db.collections === "object" &&
+    !Array.isArray(db.collections)
+  ) {
+    // The round trip gives each record its own monitor object
+    db.collections = JSON.parse(
+      JSON.stringify(toPersistedCollections(db.collections, db.monitor))
+    );
+  }
+
   // Databases from before v1.5.0 have no apiDelay, and a blank limit can be
   // saved; use the sample value for anything that is not a positive number.
   db.apiDelay = toPositiveNumber(db.apiDelay) ?? sampleDb.apiDelay;
@@ -119,7 +134,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
       {
         ...collection,
         notify: normalizeNotify(collection.notify),
-        addresses: collection.addresses.map((addr) =>
+        addresses: (collection.addresses ?? []).map((addr) =>
           serializeAddress(addr, defaultMonitor)
         ),
         extendedKeys: collection.extendedKeys?.map((extKey) => {
@@ -135,7 +150,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
             initialAddresses: extKey.initialAddresses,
             notify: normalizeNotify(extKey.notify),
             monitor: fallbackMonitor,
-            addresses: extKey.addresses.map((addr) =>
+            addresses: (extKey.addresses ?? []).map((addr) =>
               serializeAddress(addr, fallbackMonitor, addr.index)
             ),
           };
@@ -156,7 +171,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
             totalSignatures: desc.totalSignatures,
             notify: normalizeNotify(desc.notify),
             monitor: fallbackMonitor,
-            addresses: desc.addresses.map((addr) =>
+            addresses: (desc.addresses ?? []).map((addr) =>
               serializeAddress(addr, fallbackMonitor, addr.index)
             ),
           };
