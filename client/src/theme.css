@@ -41,7 +41,9 @@ body {
   border-radius: 8px;
   padding: 15px;
   position: relative;
-  overflow: hidden;
+  /* Not hidden: focus or a click could then scroll the panel sideways, into the
+     space its shine animation takes up, with no scrollbar to bring it back */
+  overflow: clip;
   backdrop-filter: blur(5px);
 }
 
