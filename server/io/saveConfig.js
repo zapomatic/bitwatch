@@ -1,6 +1,13 @@
 import memory, { toPositiveNumber } from "../lib/memory.js";
 import mempool from "../lib/mempool.js";
+import normalizeUrl from "../lib/normalizeUrl.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
+
+const isHttpUrl = (value) => {
+  // new URL("localhost:3006") succeeds, so the protocol must be checked too.
+  const url = URL.parse(value);
+  return !!url && ["http:", "https:"].includes(url.protocol);
+};
 
 export default async function saveConfig({ data, io }) {
   if (!data?.api) {
@@ -18,21 +25,24 @@ export default async function saveConfig({ data, io }) {
     };
   }
 
-  // new URL("localhost:3006") succeeds, so the protocol must be checked too.
-  const endpoint = URL.parse(data.api);
-  if (!endpoint || !["http:", "https:"].includes(endpoint.protocol)) {
+  const api = normalizeUrl(data.api);
+  if (!isHttpUrl(api)) {
     return { error: "API endpoint must start with http:// or https://" };
   }
+  const mempoolUI = normalizeUrl(data.mempoolUI);
+  if (mempoolUI && !isHttpUrl(mempoolUI)) {
+    return { error: "Mempool UI must start with http:// or https://" };
+  }
 
-  const apiChanged = data.api !== memory.db.api;
+  const apiChanged = api !== memory.db.api;
 
   logger.info(
-    `Saving config ${data.api} at delay ${data.apiDelay}ms, parallel ${data.apiParallelLimit}, debug=${data.debugLogging}, mempoolUI=${data.mempoolUI || 'auto'}`
+    `Saving config ${api} at delay ${data.apiDelay}ms, parallel ${data.apiParallelLimit}, debug=${data.debugLogging}, mempoolUI=${mempoolUI || 'auto'}`
   );
 
   const saved = memory.commit(() => {
-    memory.db.api = data.api;
-    memory.db.mempoolUI = data.mempoolUI;
+    memory.db.api = api;
+    memory.db.mempoolUI = mempoolUI;
     memory.db.apiDelay = apiDelay;
     memory.db.apiParallelLimit = apiParallelLimit;
     memory.db.debugLogging = data.debugLogging;

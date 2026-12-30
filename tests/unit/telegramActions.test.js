@@ -4,6 +4,7 @@ import memory from "../../server/lib/memory.js";
 import socketIO from "../../server/io/index.js";
 import {
   acceptChanges,
+  formatAddressLink,
   getAddressMessage,
   getStatusMessage,
 } from "../../server/lib/telegramActions.js";
@@ -144,4 +145,15 @@ test("accept is unchanged for a healthy address", () => {
     acceptChanges("Healthy").message,
     "Cold/Healthy has no pending changes."
   );
+});
+
+test("address links ignore whitespace and trailing slashes in the API URL", () => {
+  memory.db.telegram = {};
+  memory.db.api = "  http://node.local:3006// ";
+  assert.equal(
+    formatAddressLink("addr"),
+    '<a href="http://node.local:3006/address/addr">addr</a>'
+  );
+  memory.db.api = "   ";
+  assert.match(formatAddressLink("addr"), /"https:\/\/mempool\.space\/address\/addr"/);
 });

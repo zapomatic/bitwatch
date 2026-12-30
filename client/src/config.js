@@ -20,9 +20,15 @@ export const PRIVATE_CONFIG = {
 
 // Base URL for address links. A blank Mempool UI follows the API Endpoint,
 // except for Umbrel's internal address, which a browser cannot reach.
-export const getExplorerUrl = ({ api, mempoolUI }, hostname) => {
+// Settings saved by older versions may have whitespace or trailing slashes
+const normalizeUrl = (value) =>
+  `${value ?? ""}`.trim().replace(/(?<!\/)\/+$/, "");
+
+export const getExplorerUrl = (settings, hostname) => {
+  const mempoolUI = normalizeUrl(settings.mempoolUI);
   if (mempoolUI) return mempoolUI;
-  if (api?.includes("10.21.21.26")) return `http://${hostname}:3006`;
+  const api = normalizeUrl(settings.api);
+  if (api.includes("10.21.21.26")) return `http://${hostname}:3006`;
   return api || DEFAULT_CONFIG.api;
 };
 

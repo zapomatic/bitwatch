@@ -202,3 +202,52 @@ test("a failed or rejected config save broadcasts nothing", async (t) => {
   });
   assert.deepEqual(rejected.emitted, []);
 });
+
+const useSettings = (t) => {
+  const originalDb = memory.db;
+  t.after(() => {
+    memory.db = originalDb;
+  });
+  memory.db = { api: "https://mempool.space", mempoolUI: "" };
+  t.mock.method(memory, "saveDb", () => true);
+  t.mock.method(mempool, "reconnect", () => {});
+  return (data) =>
+    saveConfig({
+      io: new EventEmitter(),
+      data: {
+        api: "https://mempool.space",
+        apiDelay: 100,
+        apiParallelLimit: 1,
+        ...data,
+      },
+    });
+};
+
+test("saved URLs are trimmed and lose trailing slashes", async (t) => {
+  const save = useSettings(t);
+  const result = await save({
+    api: "  http://node.local:3006// ",
+    mempoolUI: " https://explorer.example/ ",
+  });
+  assert.deepEqual(result, { success: true });
+  assert.equal(memory.db.api, "http://node.local:3006");
+  assert.equal(memory.db.mempoolUI, "https://explorer.example");
+});
+
+test("a blank or missing Mempool UI is stored empty", async (t) => {
+  const save = useSettings(t);
+  for (const mempoolUI of ["   ", "", undefined]) {
+    assert.deepEqual(await save({ mempoolUI }), { success: true });
+    assert.equal(memory.db.mempoolUI, "");
+  }
+});
+
+test("a Mempool UI that is not an http(s) URL is rejected", async (t) => {
+  const save = useSettings(t);
+  for (const mempoolUI of ["umbrel.local:3006", "192.168.1.5", "http://"]) {
+    assert.deepEqual(await save({ mempoolUI }), {
+      error: "Mempool UI must start with http:// or https://",
+    });
+    assert.equal(memory.db.mempoolUI, "");
+  }
+});
