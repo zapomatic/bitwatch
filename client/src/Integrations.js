@@ -48,6 +48,7 @@ function Integrations() {
     if (!loaded || saving) return;
     setSaving(true);
     socketIO.emit("saveIntegrations", config, (response) => {
+      setSaving(false);
       if (!response) {
         console.error("No response received from saveIntegrations");
         return;
@@ -63,20 +64,19 @@ function Integrations() {
           ? "warning"
           : "success",
       });
-      setSaving(false);
 
-      if (token === undefined) return;
       // The server stores the token even when Telegram then fails to start.
       // Keep what was typed on failure so it can be corrected or re-sent.
+      // A lost connection does not say what is stored, so keep what we knew.
       setConfig((prev) => ({
         ...prev,
         telegram: {
           ...prev.telegram,
-          hasToken: !!token,
+          hasToken: response.hasToken ?? prev.telegram?.hasToken,
           token:
-            response.success && prev.telegram.token === token
+            response.success && prev.telegram?.token === token
               ? undefined
-              : prev.telegram.token,
+              : prev.telegram?.token,
         },
       }));
     });
