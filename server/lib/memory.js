@@ -81,10 +81,16 @@ const loadDb = () => {
   return db;
 };
 
+// A chat ID pasted with stray whitespace still names the same chat. Missing and
+// blank values come back as "".
+export const trimChatId = (chatId) => String(chatId ?? "").trim();
+
 // Persist a notification override as just `{ chatId }`, or drop it entirely
 // when no chat ID is set (undefined values are omitted by JSON.stringify).
-const normalizeNotify = (notify) =>
-  notify?.chatId ? { chatId: notify.chatId } : undefined;
+export const normalizeNotify = (notify) => {
+  const chatId = trimChatId(notify?.chatId);
+  return chatId ? { chatId } : undefined;
+};
 
 const pickMonitor = (monitor) => ({
   chain_in: monitor.chain_in,

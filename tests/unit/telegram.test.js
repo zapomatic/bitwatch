@@ -5,6 +5,7 @@ import TelegramClient from "../../server/lib/telegramClient.js";
 import memory from "../../server/lib/memory.js";
 import telegram from "../../server/lib/telegram.js";
 import saveIntegrations from "../../server/io/saveIntegrations.js";
+import resolveNotifyChatId from "../../server/lib/resolveNotifyChatId.js";
 
 const nodeEnv = process.env.NODE_ENV;
 let calls;
@@ -264,4 +265,61 @@ test("a 403 on the startup test message still fails init", async () => {
     error:
       "Telegram couldn't message that chat. Open your bot, press Start, then save again.",
   });
+});
+
+test("resolveNotifyChatId trims saved IDs and falls past blank ones", () => {
+  const levels = [" 2 ", "3\n", " 4", "5 "];
+  const resolve = ([addr, parent, collection, global]) => {
+    memory.db = {
+      telegram: { chatId: global },
+      collections: { Cold: { notify: { chatId: collection } } },
+    };
+    return resolveNotifyChatId({
+      addr: { notify: { chatId: addr } },
+      parentItem: { notify: { chatId: parent } },
+      collectionName: "Cold",
+    });
+  };
+  for (const [index, expected] of ["2", "3", "4", "5", null].entries()) {
+    const chatIds = levels.map((chatId, level) => (level < index ? "  " : chatId));
+    assert.equal(resolve(chatIds), expected);
+  }
+});
+
+test("/start and admin commands recognize a chat whose saved ID is padded", async () => {
+  memory.db = {
+    telegram: { token: "123:fake", chatId: " 1 " },
+    collections: { Cold: { addresses: [], notify: { chatId: "\t2 " } } },
+  };
+  await telegram.init();
+  const handler = (command) =>
+    handlers[Object.keys(handlers).find((key) => key.startsWith(`^\\/${command}`))];
+  const reply = async (command, id) => {
+    await handler(command)({ chat: { id }, text: `/${command}` });
+    await flush();
+    return TelegramClient.prototype.sendMessage.mock.calls.at(-1).arguments[1];
+  };
+
+  for (const id of [1, 2]) {
+    assert.match(await reply("start", id), /✅ Configured/);
+  }
+  assert.doesNotMatch(await reply("help", 1), /only available/);
+});
+
+test("the global chat ID is trimmed when sending, and blank means not configured", async () => {
+  memory.db.telegram.chatId = " 1 ";
+  await telegram.init();
+  assert.equal(await telegram.sendMessage("alert"), true);
+  assert.equal(
+    await telegram.notifyBalanceChange("addr", { chain_in: 1 }, "Cold", "Vault"),
+    true
+  );
+  assert.deepEqual(
+    TelegramClient.prototype.sendMessage.mock.calls.map((call) => call.arguments[0]),
+    ["1", "1"]
+  );
+
+  memory.db.telegram.chatId = "   ";
+  assert.equal(await telegram.sendMessage("alert"), false);
+  assert.equal((await telegram.init()).error, "Missing token or chat ID");
 });

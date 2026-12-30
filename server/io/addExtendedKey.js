@@ -1,4 +1,4 @@
-import memory from "../lib/memory.js";
+import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog, maskKey } from "../lib/logger.js";
 import {
   deriveExtendedKeyAddresses,
@@ -45,6 +45,7 @@ export default async ({ data, io }) => {
   // Set default values if not provided
   const key = {
     ...data,
+    notify: normalizeNotify(data.notify),
     addresses: [],
     // Use provided monitor settings or get from database
     monitor: { ...data.monitor },

@@ -1,5 +1,5 @@
 import fs from "fs";
-import memory from "./memory.js";
+import memory, { trimChatId } from "./memory.js";
 import logger, { shortAddress } from "./logger.js";
 import TelegramClient from "./telegramClient.js";
 import {
@@ -30,15 +30,18 @@ let pending = Promise.resolve();
 // must not await serialize() itself, or it would wait on itself forever.
 const serialize = (task) => (pending = pending.catch(() => {}).then(task));
 
+const getGlobalChatId = () => trimChatId(memory.db.telegram?.chatId);
+
 // Collect every chat ID that is allowed to receive notifications: the global
 // default plus any per-collection / per-key / per-descriptor / per-address
 // override. Used to recognize partners who DM the bot from their own chat.
 const getConfiguredChatIds = () => {
   const ids = new Set();
   const add = (chatId) => {
-    if (chatId) ids.add(String(chatId));
+    const id = trimChatId(chatId);
+    if (id) ids.add(id);
   };
-  add(memory.db.telegram?.chatId);
+  add(getGlobalChatId());
   for (const collection of Object.values(memory.db.collections || {})) {
     add(collection.notify?.chatId);
     for (const addr of collection.addresses || []) add(addr.notify?.chatId);
@@ -117,7 +120,7 @@ const healthCheck = async () => {
 const connect = async (sendTestMessage) => {
   await cleanup({ resetAttempts: sendTestMessage });
 
-  if (!memory.db.telegram?.token || !memory.db.telegram?.chatId) {
+  if (!memory.db.telegram?.token || !getGlobalChatId()) {
     logger.warning("Telegram not configured - missing token or chat ID");
     return { success: false, error: "Missing token or chat ID" };
   }
@@ -192,9 +195,7 @@ const connect = async (sendTestMessage) => {
   // Management commands (accept, add, backup...) act on the whole database, so
   // they are limited to the global chat ID. Per-collection/address override
   // chats only receive alerts.
-  const isAdminChat = (msg) =>
-    !!memory.db.telegram?.chatId &&
-    String(msg.chat.id) === String(memory.db.telegram.chatId);
+  const isAdminChat = (msg) => String(msg.chat.id) === getGlobalChatId();
 
   const onAdminCommand = (name, handler) =>
     currentBot.onText(
@@ -315,13 +316,13 @@ const init = (sendTestMessage = false) =>
   serialize(() => connect(sendTestMessage));
 
 const describeChat = (chatId) =>
-  String(chatId) === String(memory.db.telegram?.chatId)
+  String(chatId) === getGlobalChatId()
     ? "main chat"
     : "override chat";
 
 const sendMessage = async (message, chatId) => {
   const currentBot = bot;
-  const targetChatId = chatId || memory.db.telegram?.chatId;
+  const targetChatId = chatId || getGlobalChatId();
   if (!currentBot || !isConnected || !targetChatId) {
     logger.warning("sendMessage called but bot not ready.");
     return false;
@@ -363,7 +364,7 @@ const notifyBalanceChange = async (
   name,
   chatId
 ) => {
-  const targetChatId = chatId || memory.db.telegram?.chatId;
+  const targetChatId = chatId || getGlobalChatId();
   if (!bot || !isConnected || !targetChatId) {
     // Undelivered changes are retried at every check, so stay quiet for
     // users who never set Telegram up.
