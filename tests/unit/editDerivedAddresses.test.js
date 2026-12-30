@@ -78,11 +78,7 @@ for (const { field, edit, input, derive } of cases) {
       queue.items = originalQueue;
     });
 
-    let saved;
-    context.mock.method(memory, "saveDb", () => {
-      saved = globalThis.structuredClone(collection[field][0]);
-      return true;
-    });
+    const saveDb = context.mock.method(memory, "saveDb", () => true);
     const save = async (changes) => {
       const { name, skip, initialAddresses, monitor } = collection[field][0];
       const result = await edit({
@@ -98,19 +94,32 @@ for (const { field, edit, input, derive } of cases) {
         io,
       });
       assert.deepEqual(result, { success: true });
-      return saved;
+      return globalThis.structuredClone(collection[field][0]);
     };
 
     const chatEdited = await save({ notify: { chatId: "222" } });
     assert.deepEqual(chatEdited.notify, { chatId: "222" });
     assert.deepEqual(chatEdited.addresses, originalAddresses);
 
-    const renamed = await save({ name: "Spending" });
+    const queueName = field === "extendedKeys" ? "extendedKeyName" : "descriptorName";
+    const assertQueued = (name, addresses) => {
+      assert.deepEqual(
+        queue.items.map((item) => [item.collectionName, item[queueName], item.address]),
+        addresses.map(({ address }) => ["Wallet", name, address])
+      );
+    };
+    assertQueued("Savings", chatEdited.addresses);
+
+    const renamed = await save({
+      name: "Spending",
+      ...(field === "extendedKeys" && { originalName: "Savings" }),
+    });
     const renamedAddresses = originalAddresses.map((addr) => ({
       ...addr,
       name: addr.index === 0 ? "Rent" : `Spending ${addr.index}`,
     }));
     assert.deepEqual(renamed.addresses, renamedAddresses);
+    assertQueued("Spending", renamed.addresses);
 
     // Increasing the minimum within the existing range retains gap-limit addresses.
     const increased = await save({ initialAddresses: 3 });
@@ -142,5 +151,56 @@ for (const { field, edit, input, derive } of cases) {
       addresses.slice(1).map((addr) => addr.address)
     );
     assert.deepEqual(shifted.addresses.slice(0, 4), monitored.addresses.slice(1));
+    assertQueued("Spending", shifted.addresses);
+
+    if (field === "descriptors") {
+      const checksummed = await save({
+        originalName: "Spending",
+        name: "Checking",
+        descriptor: `${descriptor}#abcd1234`,
+      });
+      assert.equal(checksummed.name, "Checking");
+      assert.equal(checksummed.descriptor, `${descriptor}#abcd1234`);
+      assert.equal(Object.hasOwn(checksummed, "originalName"), false);
+      assert.deepEqual(checksummed.addresses, shifted.addresses.map((addr) => ({
+        ...addr,
+        name: `Checking ${addr.index}`,
+      })));
+
+      const changeDescriptor = `pkh(${key}/1/*)`;
+      const changed = await save({
+        originalName: "Checking",
+        descriptor: changeDescriptor,
+      });
+      const expected = deriveAddresses(changeDescriptor, 0, 5, 1);
+      assert.equal(expected.success, true);
+      assert.deepEqual(
+        changed.addresses.map((addr) => addr.address),
+        expected.data.map((addr) => addr.address)
+      );
+      assert.equal(changed.addresses.some((addr) => addr.notify?.chatId === "555"), false);
+
+      collection.descriptors.push({ ...parent, name: "Other" });
+      const beforeConflicts = globalThis.structuredClone(memory.db.collections);
+      const saveCount = saveDb.mock.callCount();
+      for (const [changes, error] of [
+        [{ name: "Other" }, "Another descriptor with this name already exists"],
+        [{ descriptor }, "Another descriptor with this descriptor string already exists"],
+      ]) {
+        const result = await editDescriptor({
+          data: {
+            collectionName: "Wallet",
+            originalName: "Checking",
+            name: "Checking",
+            descriptor: changeDescriptor,
+            ...changes,
+          },
+          io,
+        });
+        assert.deepEqual(result, { error });
+        assert.deepEqual(memory.db.collections, beforeConflicts);
+        assert.equal(saveDb.mock.callCount(), saveCount);
+      }
+    }
   });
 }

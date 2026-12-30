@@ -1,4 +1,5 @@
 import socketIO from "./io";
+import { loadSettings } from "./utils/loadSettings.js";
 import { useEffect, useState } from "react";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -39,7 +40,7 @@ const Configs = {
   },
   debugLogging: {
     label: "Enable Debug Logging",
-    help: "Show detailed debug logs in the server console",
+    help: "Show detailed logs in the server console. These include your addresses and balances, so check them before sharing.",
     default: DEFAULT_CONFIG.debugLogging,
   },
   monitor: {
@@ -49,6 +50,7 @@ const Configs = {
 };
 
 function Config() {
+  const [loaded, setLoaded] = useState(false);
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [updateAllAddresses, setUpdateAllAddresses] = useState(false);
   const [notification, setNotification] = useState({
@@ -58,9 +60,19 @@ function Config() {
   });
 
   useEffect(() => {
-    socketIO.emit("getConfig", {}, (response) => {
+    return loadSettings("getConfig", (response) => {
+      if (!response || response.error) {
+        setNotification({
+          open: true,
+          message: `Could not load configuration${response?.error ? `: ${response.error}` : ""}`,
+          severity: "error",
+        });
+        return;
+      }
       const mergedConfig = { ...DEFAULT_CONFIG, ...response };
       setConfig(mergedConfig);
+      setLoaded(true);
+      setNotification((previous) => ({ ...previous, open: false }));
     });
   }, []);
 
@@ -69,6 +81,7 @@ function Config() {
   };
 
   const handleSave = () => {
+    if (!loaded) return;
     socketIO.emit(
       "saveConfig",
       {
@@ -298,6 +311,7 @@ function Config() {
             <Button
               className="crystal-button crystal-button-primary"
               onClick={handleSave}
+              disabled={!loaded}
               aria-label="Save Configuration"
               data-testid="save-configuration"
             >

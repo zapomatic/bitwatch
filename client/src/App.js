@@ -13,7 +13,7 @@ import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import MuiAppBar from "@mui/material/AppBar";
 import Paper from "@mui/material/Paper";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Settings as SettingsIcon,
   List as WatchListIcon,
@@ -25,8 +25,7 @@ import Typography from "@mui/material/Typography";
 import Integrations from "./Integrations";
 import Configuration from "./Configuration";
 import { usePath } from "./utils/usePath.js";
-import Tooltip from "@mui/material/Tooltip";
-import { defaultMonitorSettings } from "./config";
+import StatusFooter from "./components/StatusFooter.js";
 
 const AppBar = styled(MuiAppBar)(({ theme }) => ({
   zIndex: theme.zIndex.drawer + 1,
@@ -107,134 +106,27 @@ const PAGES = {
 
 function AppContent() {
   const [version, setVersion] = useState("");
-  const [websocketState, setWebsocketState] = useState("DISCONNECTED");
-  const [apiState, setApiState] = useState("UNKNOWN");
-  const [serverState, setServerState] = useState("DISCONNECTED");
-  const [queue, setQueue] = useState({
-    items: [],
-  });
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
   const Page = PAGES[path.toLowerCase()];
 
-  const onSocketConnect = useCallback(() => {
-    socketIO.emit(
-      "client",
-      {},
-      ({ version, websocketState, apiState, queue, monitor }) => {
-        setVersion(version);
-        setWebsocketState(websocketState);
-        setApiState(apiState);
-        setServerState("CONNECTED");
-        if (queue) {
-          setQueue(queue);
-        }
-        if (monitor) {
-          Object.assign(defaultMonitorSettings, monitor);
-        }
-      }
-    );
-  }, []);
-
   useEffect(() => {
-    socketIO.on("reload", () => {
+    const onReload = () => {
       console.log("reload sent from backend");
       window.location = "/";
-    });
-    socketIO.on("info", function (response) {
+    };
+    const onInfo = (response) => {
       console.log(`socket:info`, response);
       setVersion(response.version);
-    });
-    socketIO.on("connect", onSocketConnect);
-    socketIO.on("reconnect", onSocketConnect);
-    socketIO.on("disconnect", () => {
-      setServerState("DISCONNECTED");
-    });
-    socketIO.on("updateState", (state) => {
-      // console.log("Received state update:", state);
-      if (state.websocketState) {
-        // console.log("Updating WebSocket state to:", state.websocketState);
-        setWebsocketState(state.websocketState);
-      }
-      if (state.apiState) {
-        // console.log("Updating API state to:", state.apiState);
-        setApiState(state.apiState);
-      }
-      if (state.queue) {
-        // console.log("Updating queue to:", state.queue);
-        setQueue(state.queue);
-      }
-      if (state.monitor) {
-        // console.log("Updating monitor settings to:", state.monitor);
-        Object.assign(defaultMonitorSettings, state.monitor);
-      }
-    });
+    };
+    socketIO.on("reload", onReload);
+    socketIO.on("info", onInfo);
 
     return () => {
-      socketIO.removeAllListeners("info");
-      socketIO.removeAllListeners("connect");
-      socketIO.removeAllListeners("reconnect");
-      socketIO.removeAllListeners("disconnect");
-      socketIO.removeAllListeners("reload");
-      socketIO.removeAllListeners("updateState");
+      socketIO.off("reload", onReload);
+      socketIO.off("info", onInfo);
     };
-  }, [onSocketConnect]);
-
-  const getStatusColor = (state) => {
-    switch (state) {
-      case "CONNECTED":
-      case "GOOD":
-        return "var(--theme-success)";
-      case "BACKOFF":
-        return "var(--theme-warning)";
-      case "ERROR":
-      case "FAILED":
-      case "DISCONNECTED":
-        return "var(--theme-danger)";
-      default:
-        return "var(--theme-text)";
-    }
-  };
-
-  const StatusIndicator = ({ label, state }) => {
-    const color = getStatusColor(state);
-    const isBackoff = state === "BACKOFF";
-
-    return (
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Tooltip title={state} arrow>
-          <Box
-            aria-label={`${label} status: ${state}`}
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              backgroundColor: color,
-              animation: isBackoff ? "pulse 1.5s infinite" : "none",
-              "@keyframes pulse": {
-                "0%": {
-                  boxShadow: `0 0 0 0 ${color}80`,
-                },
-                "70%": {
-                  boxShadow: `0 0 0 6px ${color}00`,
-                },
-                "100%": {
-                  boxShadow: `0 0 0 0 ${color}00`,
-                },
-              },
-            }}
-          />
-        </Tooltip>
-        <Typography
-          variant="body2"
-          sx={{ color: "text.secondary" }}
-          data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}
-        >
-          {label}
-        </Typography>
-      </Box>
-    );
-  };
+  }, []);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -243,10 +135,9 @@ function AppContent() {
         <Toolbar sx={{ pr: "24px", minHeight: "48px !important" }}>
           <img
             src="/bitwatch-512-transparent.png"
-            alt="favicon"
+            alt=""
             width="32"
             height="32"
-            sx={{}}
           />
           <Typography
             component="h1"
@@ -255,22 +146,48 @@ function AppContent() {
             noWrap
             sx={{
               flexGrow: 1,
-              cursor: "pointer",
-              "&:hover": {
-                textShadow: "0 0 8px var(--theme-glow-secondary)",
-              },
             }}
-            onClick={() => navigate("/")}
           >
-            itwatch {version}
+            <Link
+              component="a"
+              href="/"
+              color="inherit"
+              underline="none"
+              aria-label={`Bitwatch ${version}`}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                navigate("/");
+              }}
+              sx={{
+                "&:hover": {
+                  textShadow: "0 0 8px var(--theme-glow-secondary)",
+                },
+              }}
+            >
+              Bitwatch {version}
+            </Link>
           </Typography>
-          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+          <Box
+            component="nav"
+            aria-label="Primary"
+            sx={{ display: "flex", gap: 1, alignItems: "center" }}
+          >
             <IconButton
               color="inherit"
               onClick={() => navigate("/")}
               className="header-nav-icon"
               size="small"
               aria-label="Watch List"
+              aria-current={path.toLowerCase() === "/" ? "page" : undefined}
               title="Watch List"
               data-testid="watch-list-button"
             >
@@ -282,6 +199,9 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Integrations"
+              aria-current={
+                path.toLowerCase() === "/integrations" ? "page" : undefined
+              }
               title="Integrations"
               data-testid="integrations-button"
             >
@@ -293,6 +213,9 @@ function AppContent() {
               className="header-nav-icon"
               size="small"
               aria-label="Settings"
+              aria-current={
+                path.toLowerCase() === "/config" ? "page" : undefined
+              }
               title="Settings"
               data-testid="settings-button"
             >
@@ -312,7 +235,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: 7,
+          pb: { xs: 14, sm: 12, md: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
@@ -333,74 +256,7 @@ function AppContent() {
           </Grid>
         </Container>
       </Box>
-      <Box
-        component="footer"
-        sx={{
-          position: "fixed",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          backgroundColor: "var(--theme-surface)",
-          borderTop: "1px solid rgba(77, 244, 255, 0.3)",
-          backdropFilter: "blur(5px)",
-          zIndex: 1000,
-          py: 1,
-          px: 2,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          <StatusIndicator label="Bitwatch Socket" state={serverState} />
-          <StatusIndicator label="Mempool Socket" state={websocketState} />
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Tooltip
-              title={`API Status: ${apiState}, Queue (${queue.items.length})`}
-              arrow
-            >
-              <Box
-                sx={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  backgroundColor: getStatusColor(apiState),
-                  animation:
-                    apiState === "BACKOFF" ? "pulse 1.5s infinite" : "none",
-                  "@keyframes pulse": {
-                    "0%": {
-                      boxShadow: `0 0 0 0 ${getStatusColor(apiState)}80`,
-                    },
-                    "70%": {
-                      boxShadow: `0 0 0 6px ${getStatusColor(apiState)}00`,
-                    },
-                    "100%": {
-                      boxShadow: `0 0 0 0 ${getStatusColor(apiState)}00`,
-                    },
-                  },
-                }}
-              />
-            </Tooltip>
-            API {queue.items.length > 0 && `(${queue.items.length})`}
-          </Box>
-        </Box>
-        <Typography
-          variant="caption"
-          sx={{
-            color: "var(--theme-accent)",
-            opacity: 0.7,
-          }}
-        >
-          Made with ❤️ and 🤖 by{" "}
-          <Link
-            color="inherit"
-            target="zap"
-            href="https://zapomatic.github.io/"
-          >
-            Zap-O-Matic
-          </Link>
-        </Typography>
-      </Box>
+      <StatusFooter onVersion={setVersion} />
     </Box>
   );
 }

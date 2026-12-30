@@ -2,21 +2,25 @@ import * as React from "react";
 import Typography from "@mui/material/Typography";
 import "./theme.css";
 
-function Title(props) {
+function Title({ children, sx, noWrap }) {
   return (
     <Typography
       component="h2"
       variant="h6"
-      sx={{
-        color: "var(--theme-secondary)",
-        textShadow: "0 0 10px var(--theme-glow-secondary)",
-        fontFamily: '"Roboto Mono", monospace',
-        letterSpacing: "0.1em",
-        marginBottom: "1rem",
-      }}
+      noWrap={noWrap}
+      sx={[
+        {
+          color: "var(--theme-secondary)",
+          textShadow: "0 0 10px var(--theme-glow-secondary)",
+          fontFamily: '"Roboto Mono", monospace',
+          letterSpacing: "0.1em",
+          marginBottom: "1rem",
+        },
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
       gutterBottom
     >
-      {props.children}
+      {children}
     </Typography>
   );
 }

@@ -1,23 +1,15 @@
-import io from "socket.io-client";
+import { createSocket } from "./utils/socket.js";
 
-// The browser tests run the server on another port
-const SERVER_PORT = process.env.REACT_APP_SERVER_PORT || 3117;
-const SERVER_HOST = window.location.hostname;
-const SERVER_PROTOCOL = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-const socketIO = io(`${SERVER_PROTOCOL}//${SERVER_HOST}:${SERVER_PORT}`, {
-  reconnection: true,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
-  reconnectionAttempts: Infinity,
-  transports: ["websocket"],
-  upgrade: false,
-});
+const url = new URL("/ws", window.location.href);
+url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+if (process.env.NODE_ENV === "development") {
+  // npm run dev and the browser tests serve the API one port below the page
+  url.port -= 1;
+}
+const socketIO = createSocket(url.href);
 
 // Log the connection URL for debugging
-console.log(
-  `Connecting to WebSocket at ${SERVER_PROTOCOL}//${SERVER_HOST}:${SERVER_PORT}`
-);
+console.log(`Connecting to WebSocket at ${url.href}`);
 
 socketIO.on("disconnect", (socket) => {
   console.log(`socket disconnect`, socket);

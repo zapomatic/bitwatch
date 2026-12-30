@@ -23,7 +23,10 @@ const DescriptorDialog = ({
   const [formData, setFormData] = useState(DEFAULT_DESCRIPTOR_FORM);
   const [error, setError] = useState("");
 
+  // Reset only when the dialog opens; see ExtendedKeyDialog for why the prop
+  // alone is not a safe trigger.
   useEffect(() => {
+    if (!open) return;
     if (descriptor) {
       setFormData({
         name: descriptor.name,
@@ -41,7 +44,8 @@ const DescriptorDialog = ({
         notify: { chatId: "" },
       });
     }
-  }, [descriptor]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on open
+  }, [open]);
 
   // The dialog stays mounted while closed, so drop an earlier attempt's error
   useEffect(() => {
@@ -58,7 +62,10 @@ const DescriptorDialog = ({
   };
 
   const handleSubmit = async () => {
-    const result = await onSave(collectionName, formData);
+    const payload = descriptor
+      ? { ...formData, originalName: descriptor.name }
+      : formData;
+    const result = await onSave(collectionName, payload);
     if (result?.error) {
       setError(result.error.toString());
       return;

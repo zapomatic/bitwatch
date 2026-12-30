@@ -1,6 +1,9 @@
 import memory from "../lib/memory.js";
+import queue from "../lib/queue/index.js";
 import logger from "../lib/logger.js";
 import mempool from "../lib/mempool.js";
+import repairTaprootAddresses from "../lib/repairTaprootAddresses.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
   logger.info("Importing collections");
@@ -39,6 +42,12 @@ export default async ({ data, io }) => {
             error: `Invalid extended key structure in collection ${name}`,
           };
         }
+        if (hasPrivateKey(extKey.key)) {
+          logger.error(`Private key in extended key ${extKey.name} in collection ${name}`);
+          return {
+            error: `${PRIVATE_KEY_ERROR} (extended key "${extKey.name}" in collection "${name}")`,
+          };
+        }
       }
     }
 
@@ -51,23 +60,35 @@ export default async ({ data, io }) => {
             error: `Invalid descriptor structure in collection ${name}`,
           };
         }
+        if (hasPrivateKey(desc.descriptor)) {
+          logger.error(`Private key in descriptor ${desc.name} in collection ${name}`);
+          return {
+            error: `${PRIVATE_KEY_ERROR} (descriptor "${desc.name}" in collection "${name}")`,
+          };
+        }
       }
     }
   }
 
-  // Replace the existing collections with the imported ones
-  memory.db.collections = data.collections;
+  // A backup from an earlier version can hold wrong Taproot addresses
+  repairTaprootAddresses(data.collections);
 
-  // Save to disk
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
+  // Replace the existing collections with the imported ones
+  const saved = memory.commit(() => {
+    memory.db.collections = data.collections;
+  });
+  if (!saved) {
     logger.error("Failed to save imported collections");
     return { error: "Failed to save imported collections" };
   }
 
+  queue.items.length = 0;
   mempool.updateTrackedAddresses();
 
   // Emit the updated state to all clients
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

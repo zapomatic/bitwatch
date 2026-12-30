@@ -82,8 +82,6 @@ export default async (page) => {
       await addExtendedKey(page, "Donations", key);
       console.log(`Added ${key.name}`);
 
-      const firstAddressIndex = key.skip ? key.skip-1 : 0;
-
       // Find the extended key row
       const keyRow = page.getByTestId(`${key.key}-row`);
       // scroll to the key row
@@ -130,11 +128,11 @@ export default async (page) => {
         const nameCell = page.locator(`[data-testid="${expectedAddress}-name"]`);
         await expect(nameCell).toContainText(`${key.name} ${addressIndex}`);
       }
-      // For the first extended key, verify all addresses have alert settings
-      if (key.name === "Test XPUB") {
-        // Use the first derived address for these tests
-        const firstAddressIndex = key.skip ? key.skip - 1 : 0;
-        const firstExpectedAddress = testData.extendedKeys[key.keyId].addresses[firstAddressIndex].address;
+      // Exercise refresh, editing and gap-limit derivation on the xpub fixture.
+      if (key.keyId === "xpub1") {
+        const fixtureAddresses = testData.extendedKeys[key.keyId].addresses;
+        const firstAddressIndex = key.skip;
+        const firstExpectedAddress = fixtureAddresses[firstAddressIndex].address;
         // Test single address refresh using helper (should show 0 balances)
         await refreshBalance(page, firstExpectedAddress, {
           chain_in: "0.00000000 ₿",
@@ -155,21 +153,19 @@ export default async (page) => {
 
         // Then test full row refresh
         await findAndClick(page, `${key.key}-refresh-all-button`);
-        console.log("Clicked refresh button for extended key");
+        await expect(page.getByText("All addresses queued for refresh")).toBeVisible();
+        console.log("Queued balance refresh for the extended key");
 
         // Verify we have the expected number of addresses (just initial addresses)
-        await expect(page.locator(`[data-testid="${key.key}-address-list"] tr.address-row`)).toHaveCount(key.initialAddresses);
+        await expect(addressRows).toHaveCount(key.initialAddresses);
 
         await verifyBalance(page, firstExpectedAddress, {
-            chain_in: "0.00010000 ₿",
-            chain_out: "0.00000000 ₿",
-            mempool_in: "0.00000000 ₿",
-            mempool_out: "0.00000000 ₿"
+          mempool_in: "0.00010000 ₿"
         });
 
         // Verify balances for all other addresses
-        for (let i = 1; i < key.initialAddresses + key.skip; i++) {  // Start at 3 since our first address is at 2
-          const addr = testData.extendedKeys[key.keyId].addresses[i].address;
+        for (let i = firstAddressIndex + 1; i < key.initialAddresses + key.skip; i++) {
+          const addr = fixtureAddresses[i].address;
           await verifyBalance(page, addr, {
             chain_in: "0.00000000 ₿",
             chain_out: "0.00000000 ₿",
@@ -188,13 +184,13 @@ export default async (page) => {
         // Verify the dialog closed and name was updated
         await page.waitForSelector('[data-testid="address-dialog"]', { state: "hidden", timeout: 2000 });
         await expect(page.getByText("Address updated successfully")).toBeVisible();
-        await expect(page.getByTestId(`${firstExpectedAddress}-name`)).toContainText(`${key.name} 2 Edited`);
+        await expect(page.getByTestId(`${firstExpectedAddress}-name`)).toContainText(`${key.name} ${firstAddressIndex} Edited`);
         console.log(`Edited address name in ${key.name}`);
 
         // Trigger update on second address so we the backend has a reason
         // to derive more addresses (to ensure the gap is respected)
         const secondAddressIndex = firstAddressIndex + 1;
-        const secondExpectedAddress = testData.extendedKeys[key.keyId].addresses[secondAddressIndex].address;
+        const secondExpectedAddress = fixtureAddresses[secondAddressIndex].address;
         await refreshBalance(page, secondExpectedAddress, {
           chain_in: "0.00000000 ₿",
           chain_out: "0.00000000 ₿",
@@ -202,10 +198,7 @@ export default async (page) => {
           mempool_out: "0.00000000 ₿"
         }, key.key);
         console.log(`trigger activity update for ${key.name} address ${secondAddressIndex}`);
-        // wait for the new addresses to be visible
-        await expect(
-          page.locator(`[data-testid="${key.key}-address-list"] tr.address-row`)
-        ).toHaveCount(key.initialAddresses + 1);
+        await expect(addressRows).toHaveCount(key.initialAddresses + 1);
 
         // Now test editing the extended key itself
         await findAndClick(page, `${key.key}-edit-button`);
@@ -216,46 +209,30 @@ export default async (page) => {
         await expect(page.getByTestId("extended-key-key-input")).toHaveValue(key.key);
         await expect(page.getByTestId("extended-key-skip-input")).toHaveValue(key.skip.toString());
         await expect(page.getByTestId("extended-key-initial-input")).toHaveValue(key.initialAddresses.toString());
-        // Update the skip value to 50
-        await page.getByTestId("extended-key-skip-input").fill("50");
-        // Save the changes
+        const newSkip = 3;
+        await page.getByTestId("extended-key-skip-input").fill(String(newSkip));
         await findAndClick(page, "extended-key-submit-button", { allowOverlay: true });
-        // Wait for the dialog to close
-        await expect(page.locator('[data-testid="extended-key-dialog"]')).not.toBeVisible();
-        // Wait for success notification
+        await expect(page.getByTestId("extended-key-dialog")).not.toBeVisible();
         await expect(page.getByText("Extended key updated successfully")).toBeVisible();
-        // Expand the section if it's collapsed
         await ensureExpanded(page, key.key);
-        // After setting skip=50, we should see addresses starting from index 50
-        // After setting skip=50, we should see addresses starting from index 50
-        const addr50 = testData.extendedKeys[key.keyId].addresses[50].address;
-        const addr51 = testData.extendedKeys[key.keyId].addresses[51].address;
-        await expect(page.getByTestId(`${addr50}-name`)).toContainText("Test XPUB 50");
-        await expect(page.getByTestId(`${addr51}-name`)).toContainText("Test XPUB 51");
-        // Verify we don't have index 0 (it should be skipped)
-        const index0Row = page.getByTestId(`${testData.extendedKeys[key.keyId].addresses[0].address}-name`);
-        await expect(index0Row).not.toBeVisible();
-        // Verify we don't have index 52 (we only requested 2 addresses)
-        const index52Row = page.getByTestId(`${testData.extendedKeys[key.keyId].addresses[52].address}-name`);
-        await expect(index52Row).not.toBeVisible();
-        // verify total number of addresses (should be initialAddresses=3)
-        const addressesAfterSkip = await page.locator(`[data-testid="${key.key}-address-list"] tr.address-row`).all();
-        expect(addressesAfterSkip.length).toBe(key.initialAddresses);
-        // Test gap limit behavior after finding activity
+
+        const addressName = (index) => page.getByTestId(`${fixtureAddresses[index].address}-name`);
+        const lastInitialIndex = newSkip + key.initialAddresses - 1;
+        const nextIndex = lastInitialIndex + 1;
+        for (let index = newSkip; index <= lastInitialIndex; index++) {
+          await expect(addressName(index)).toHaveText(`${key.name} ${index}`);
+        }
+        await expect(addressName(firstAddressIndex)).not.toBeVisible();
+        await expect(addressName(nextIndex)).not.toBeVisible();
+        await expect(addressRows).toHaveCount(key.initialAddresses);
+        console.log(`Verified extended key edit with Skip ${newSkip}`);
+
         console.log("Testing gap limit behavior after finding activity");
-        // Trigger activity on address 54
-        const addr54 = testData.extendedKeys[key.keyId].addresses[54].address;
-        await refreshBalance(page, addr54, {
+        await refreshBalance(page, fixtureAddresses[lastInitialIndex].address, {
           chain_in: "0.00010000 ₿"
         }, key.key);
-        console.log("Triggered activity on address 54");
-        // Verify that address 55 was derived (not 105)
-        const addr55 = testData.extendedKeys[key.keyId].addresses[55].address;
-        await expect(page.getByTestId(`${addr55}-name`)).toBeVisible();
-        await expect(page.getByTestId(`${addr55}-name`)).toContainText("Test XPUB 55");
-        // Verify that address 105 was NOT derived
-        const index105Row = page.getByTestId(`${testData.extendedKeys[key.keyId].addresses[105].address}-name`);
-        await expect(index105Row).not.toBeVisible();
+        await expect(addressName(nextIndex)).toHaveText(`${key.name} ${nextIndex}`);
+        await expect(addressRows).toHaveCount(key.initialAddresses + 1);
         console.log("Verified gap limit behavior after finding activity");
         // Test raw extended key handling
         console.log("Testing raw extended key handling");
@@ -285,7 +262,18 @@ export default async (page) => {
         const firstAddress = page.locator(`[data-testid="${firstZpubAddress}-row"] td:nth-child(2)`);
         await expect(firstAddress).toContainText(firstZpubAddress.slice(0, 15));
         console.log("Verified raw extended key handling");
-        console.log("Verified extended key edit with skip=50");
+        // The loop adds this key and path again later, which would be rejected
+        await findAndClick(page, `${testData.extendedKeys.zpub1.key}-delete-button`);
+        await findAndClick(page, "delete-confirmation-confirm", { allowOverlay: true });
+        await expect(rawZpubRow).not.toBeVisible();
+        // Later steps use the original derived addresses.
+        await findAndClick(page, `${key.key}-edit-button`);
+        await expect(page.getByTestId("extended-key-skip-input")).toHaveValue(String(newSkip));
+        await page.getByTestId("extended-key-skip-input").fill(String(key.skip));
+        await findAndClick(page, "extended-key-submit-button", { allowOverlay: true });
+        await expect(page.getByTestId("extended-key-dialog")).not.toBeVisible();
+        await ensureExpanded(page, key.key);
+        await expect(addressName(firstAddressIndex)).toHaveText(`${key.name} ${firstAddressIndex}`);
       }
       // Collapse the extended key section after testing
       await ensureCollapsed(page, key.key);

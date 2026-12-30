@@ -28,8 +28,7 @@ import {
   CheckBox as CheckBoxIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
-import ExtendedKeyRow from "./ExtendedKeyRow";
-import DescriptorRow from "./DescriptorRow";
+import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
 import ExtendedKeyDialog from "./ExtendedKeyDialog";
 import DescriptorDialog from "./DescriptorDialog";
@@ -43,7 +42,6 @@ import {
 
 const CollectionRow = ({
   collection,
-  onSaveExpected,
   onDelete,
   onAddAddress,
   onAddExtendedKey,
@@ -140,20 +138,22 @@ const CollectionRow = ({
   };
 
   const handleRenameCollection = () => {
-    if (!newName) {
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
       setNotification({
+        open: true,
         message: "Please provide a name for the collection",
         severity: "error",
       });
       return;
     }
 
-    if (newName === collection.name) {
+    if (trimmedName === collection.name) {
       setIsEditing(false);
       return;
     }
 
-    onRenameCollection(collection.name, newName);
+    onRenameCollection(collection.name, trimmedName);
     setIsEditing(false);
   };
 
@@ -167,7 +167,13 @@ const CollectionRow = ({
       >
         <TableCell>
           <Box sx={{ display: "flex", alignItems: "center" }}>
-            <IconButton size="small" onClick={handleExpandClick} sx={{ mr: 1 }}>
+            <IconButton
+              size="small"
+              onClick={handleExpandClick}
+              aria-expanded={isExpanded}
+              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${collection.name} collection`}
+              sx={{ mr: 1 }}
+            >
               {isExpanded ? <ExpandLess /> : <ExpandMore />}
             </IconButton>
             {isEditing ? (
@@ -193,6 +199,7 @@ const CollectionRow = ({
                   }}
                   autoFocus
                   className="crystal-input"
+                  aria-label="Collection name"
                   data-testid={`${collection.name}-edit-input`}
                   style={{
                     flex: 1,
@@ -247,6 +254,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
+              changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -258,6 +266,7 @@ const CollectionRow = ({
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
+              changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
               pending={totals.hasPending}
@@ -350,15 +359,17 @@ const CollectionRow = ({
                         <TableCell>Addresses</TableCell>
                         <TableCell>Chain Balance</TableCell>
                         <TableCell>Mempool Balance</TableCell>
-                        <TableCell></TableCell>
+                        <TableCell aria-label="Actions" />
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
-                        <ExtendedKeyRow
-                          key={extendedKey.key}
-                          extendedKey={extendedKey}
-                          onEdit={() => handleEditExtendedKey(extendedKey)}
+                        <DerivedSetRow
+                          key={extendedKey.name}
+                          item={extendedKey}
+                          id={extendedKey.key}
+                          kind="extendedKey"
+                          onEdit={handleEditExtendedKey}
                           onDelete={onDelete}
                           collection={collection}
                           displayBtc={displayBtc}
@@ -368,14 +379,15 @@ const CollectionRow = ({
                         />
                       ))}
                       {(collection.descriptors || []).map((descriptor) => (
-                        <DescriptorRow
-                          key={descriptor.descriptor}
-                          descriptor={descriptor}
+                        <DerivedSetRow
+                          key={descriptor.name}
+                          item={descriptor}
+                          id={descriptor.descriptor}
+                          kind="descriptor"
                           collection={collection}
                           onEdit={handleEditDescriptor}
                           onDelete={onDelete}
                           onEditAddress={onEditAddress}
-                          onSaveExpected={onSaveExpected}
                           displayBtc={displayBtc}
                           setNotification={setNotification}
                           apiEndpoint={apiEndpoint}
@@ -419,7 +431,6 @@ const CollectionRow = ({
             data.address,
             data.monitor,
             data.trackWebsocket,
-            () => setAddressDialogOpen(false),
             data.notify
           )
         }

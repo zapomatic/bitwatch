@@ -18,7 +18,7 @@ import saveExpected from "./saveExpected.js";
 import saveIntegrations from "./saveIntegrations.js";
 
 // Event names mapped to their handlers. A function, so that handlers in an import
-// cycle with socket.io (through the queue) are only read once all have loaded.
+// cycle with the WebSocket handlers (through the queue) are read after loading.
 export default () => ({
   addAddress,
   addCollection,

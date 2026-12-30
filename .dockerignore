@@ -1,3 +1,12 @@
-server/data/db.json
-server/node_modules
+.git
+node_modules
 client/node_modules
+client/build
+client/.dev
+server/data/*
+!server/data/.gitkeep
+test-results
+playwright-report
+tests
+test-data
+**/*.log

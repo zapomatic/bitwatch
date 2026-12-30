@@ -3,6 +3,7 @@ import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { WebSocketServer } from "ws";
+import deleteItem from "../../server/io/delete.js";
 import editAddress from "../../server/io/editAddress.js";
 import socketIO from "../../server/io/index.js";
 import memory from "../../server/lib/memory.js";
@@ -111,4 +112,22 @@ test("a server cap of one keeps one address live", async (t) => {
   memory.db.collections.wallet.addresses[0].trackWebsocket = false;
   mempool.updateTrackedAddresses();
   assert.deepEqual((await server.waitForLists(3))[2], ["second"]);
+});
+
+test("deleting a key untracks only addresses with no remaining tracked copy", async (t) => {
+  const { server, io } = await setup(t, 3);
+  await server.waitForLists(1);
+
+  const { collections } = memory.db;
+  const key = collections.wallet.extendedKeys[0];
+  collections.backup = { addresses: [{ ...key.addresses[0] }] };
+  key.addresses.push({ address: "third", trackWebsocket: true });
+  mempool.updateTrackedAddresses();
+  assert.deepEqual((await server.waitForLists(2))[1], ["first", "second", "third"]);
+
+  assert.deepEqual(
+    await deleteItem({ data: { collectionName: "wallet", extendedKeyName: "key" }, io }),
+    { success: true }
+  );
+  assert.deepEqual((await server.waitForLists(3))[2], ["first", "second"]);
 });

@@ -1,27 +1,28 @@
 # Build stage for React client
-FROM --platform=$BUILDPLATFORM node:22-alpine as client-builder
+FROM --platform=$BUILDPLATFORM node:22-alpine AS client-builder
 WORKDIR /app
 COPY client/package*.json ./
-RUN npm install
+RUN npm ci
 COPY client/ ./
 RUN npm run build
 
-# Build stage for Node.js server
-FROM --platform=$TARGETPLATFORM node:22-alpine
+# Runtime stage for the Node.js server
+FROM node:22-alpine
 WORKDIR /app
+
+# Install production dependencies first so this layer is cached across
+# server and client source changes
+COPY package*.json ./
+RUN npm ci --omit=dev
 
 # Copy server files
 COPY server/ ./server/
-COPY package*.json ./
 
 # Copy built client files
 COPY --from=client-builder /app/build ./client/build
 
-# Install production dependencies
-RUN npm install --production
-
-# Set ownership of the app directory to UID 1000
-RUN chown -R 1000:1000 /app
+# Only the data directory must be writable by UID 1000; the code stays root-owned
+RUN chown -R 1000:1000 /app/server/data
 
 # Switch to non-root user
 USER 1000

@@ -3,12 +3,14 @@ import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Title from "./Title";
 import socketIO from "./io";
+import { loadSettings } from "./utils/loadSettings.js";
 import CrystalNotification from "./components/CrystalNotification";
 import "./theme.css";
 import Box from "@mui/material/Box";
 import { FormControlLabel, Switch } from "@mui/material";
 
 function Integrations() {
+  const [loaded, setLoaded] = useState(false);
   const [config, setConfig] = useState({});
   const [saving, setSaving] = useState(false);
   const [notification, setNotification] = useState({
@@ -18,8 +20,18 @@ function Integrations() {
   });
 
   useEffect(() => {
-    socketIO.emit("getIntegrations", {}, (response) => {
-      setConfig(response || {});
+    return loadSettings("getIntegrations", (response) => {
+      if (!response || response.error) {
+        setNotification({
+          open: true,
+          message: `Could not load integrations${response?.error ? `: ${response.error}` : ""}`,
+          severity: "error",
+        });
+        return;
+      }
+      setConfig(response);
+      setLoaded(true);
+      setNotification((previous) => ({ ...previous, open: false }));
     });
   }, []);
 
@@ -27,7 +39,13 @@ function Integrations() {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  // The server never sends the token back. An undefined token keeps the saved
+  // one, and an empty string (the Clear button) removes it.
+  const token = config.telegram?.token;
+  const showSavedToken = token === undefined && !!config.telegram?.hasToken;
+
   const saveConfig = useCallback(() => {
+    if (!loaded || saving) return;
     setSaving(true);
     socketIO.emit("saveIntegrations", config, (response) => {
       if (!response) {
@@ -37,13 +55,32 @@ function Integrations() {
       setNotification({
         open: true,
         message: response.success
-          ? "Integrations saved successfully!"
-          : "Failed to create telegram bot. Check credentials and try again.",
-        severity: response.success ? "success" : "error",
+          ? response.warning || "Integrations saved successfully!"
+          : response.error || "Failed to save integrations.",
+        severity: !response.success
+          ? "error"
+          : response.warning
+          ? "warning"
+          : "success",
       });
       setSaving(false);
+
+      if (token === undefined) return;
+      // The server stores the token even when Telegram then fails to start.
+      // Keep what was typed on failure so it can be corrected or re-sent.
+      setConfig((prev) => ({
+        ...prev,
+        telegram: {
+          ...prev.telegram,
+          hasToken: !!token,
+          token:
+            response.success && prev.telegram.token === token
+              ? undefined
+              : prev.telegram.token,
+        },
+      }));
     });
-  }, [config]);
+  }, [config, loaded, saving, token]);
 
   const handleChange = (section, field, value) => {
     setConfig((prev) => ({
@@ -62,13 +99,19 @@ function Integrations() {
 
         <div className="crystal-panel-content">
           <div className="data-item">
-            <Typography variant="h6" className="crystal-heading">
+            <Typography component="h3" variant="h6" className="crystal-heading">
               Telegram
             </Typography>
 
             <div
               style={{ display: "flex", flexDirection: "column", gap: "16px" }}
             >
+              <Typography component="ol" variant="body2" sx={{ m: 0, pl: 3 }}>
+                <li>Create a bot with @BotFather and paste its token below.</li>
+                <li>Open your new bot and press Start.</li>
+                <li>Get your chat ID from @userinfobot, paste it, and save.</li>
+              </Typography>
+
               <div>
                 <Typography
                   component="label"
@@ -89,19 +132,30 @@ function Integrations() {
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="telegram-token"
+                    type="password"
+                    autoComplete="off"
                     className="crystal-input"
-                    value={config.telegram?.token || ""}
+                    value={token || ""}
                     onChange={(e) =>
-                      handleChange("telegram", "token", e.target.value)
+                      // Erasing what was typed is not the same as Clear
+                      handleChange(
+                        "telegram",
+                        "token",
+                        e.target.value || undefined
+                      )
                     }
-                    placeholder="Enter your Telegram bot token"
-                    style={{ flex: 1 }}
+                    placeholder={
+                      showSavedToken
+                        ? "Saved. Enter a new token to replace it."
+                        : "Enter your Telegram bot token"
+                    }
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
                     variant="outlined"
                     size="small"
                     onClick={() => handleChange("telegram", "token", "")}
-                    disabled={!config.telegram?.token}
+                    disabled={!token && !showSavedToken}
                     className="crystal-button"
                   >
                     Clear
@@ -135,7 +189,7 @@ function Integrations() {
                       handleChange("telegram", "chatId", e.target.value)
                     }
                     placeholder="Enter your Telegram chat ID"
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
                     variant="outlined"
@@ -161,6 +215,7 @@ function Integrations() {
                   id="telegram-link-target"
                   className="crystal-input"
                   data-testid="telegram-link-target"
+                  style={{ width: "100%", maxWidth: "100%" }}
                   value={config.telegram?.linkTarget || "api"}
                   onChange={(e) =>
                     handleChange("telegram", "linkTarget", e.target.value)
@@ -204,7 +259,7 @@ function Integrations() {
             <Button
               className="crystal-button crystal-button-primary"
               onClick={saveConfig}
-              disabled={saving}
+              disabled={!loaded || saving}
               data-testid="save-integrations"
               aria-label="Save Integrations"
             >

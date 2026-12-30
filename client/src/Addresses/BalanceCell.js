@@ -10,8 +10,10 @@ import {
 import { formatSatoshis } from "../utils/format";
 
 const BalanceCell = ({
+  changed,
   displayBtc,
   error,
+  errorMessage,
   expect,
   label,
   monitor,
@@ -59,11 +61,19 @@ const BalanceCell = ({
       );
     }
 
-    // Collection row - show verification status
-    return value === expect ? (
-      <CheckIcon className="crystal-text-success" sx={{ fontSize: "1rem" }} />
+    // Summary row - show verification status
+    return changed ? (
+      <WarningIcon
+        className="crystal-text-warning"
+        sx={{ fontSize: "1rem" }}
+        titleAccess="Unaccepted balance changes"
+      />
     ) : (
-      <WarningIcon className="crystal-text-warning" sx={{ fontSize: "1rem" }} />
+      <CheckIcon
+        className="crystal-text-success"
+        sx={{ fontSize: "1rem" }}
+        titleAccess="Balances match expected"
+      />
     );
   };
 
@@ -77,23 +87,30 @@ const BalanceCell = ({
       {label && <Typography className="crystal-text">{label}</Typography>}
       {renderMonitoringIcon()}
       <Box className="crystal-flex crystal-flex-start crystal-gap-1">
-        <Typography
+        <Box
+          component="span"
           className="crystal-text"
-          aria-label="Balance value"
           data-testid={dataTestId}
           sx={{
-            opacity: pending || actualValue === 0 ? 0.3 : 1,
             position: "relative",
             display: "flex",
             alignItems: "center",
             gap: "4px",
           }}
         >
-          {pending
-            ? "queued..."
-            : error
-            ? "—"
-            : formatSatoshis(actualValue, displayBtc)}
+          <Box
+            component="span"
+            sx={{
+              color:
+                pending || actualValue === 0 ? "#a5a0c4" : "inherit",
+            }}
+          >
+            {pending
+              ? "queued..."
+              : error
+              ? "—"
+              : formatSatoshis(actualValue, displayBtc)}
+          </Box>
           <Tooltip title={queued ? "Balance update queued" : ""}>
             <RefreshIcon
               className="crystal-text-secondary"
@@ -101,6 +118,9 @@ const BalanceCell = ({
                 fontSize: "1rem",
                 visibility: queued ? "visible" : "hidden",
                 animation: queued ? "spin 1s linear infinite" : "none",
+                "@media (prefers-reduced-motion: reduce)": {
+                  animation: "none",
+                },
                 "@keyframes spin": {
                   "0%": { transform: "rotate(0deg)" },
                   "100%": { transform: "rotate(360deg)" },
@@ -110,24 +130,49 @@ const BalanceCell = ({
           </Tooltip>
           {!pending && !error && diff !== 0 && (
             <Typography
+              component="span"
               className={`crystal-text ${
                 diff > 0 ? "crystal-text-success" : "crystal-text-danger"
               }`}
               sx={{ fontSize: "0.9em", fontWeight: 500 }}
-              aria-label="Balance difference"
               data-testid={`${dataTestId}-diff`}
             >
               ({diff > 0 ? "+" : ""}
               {formatSatoshis(diff, displayBtc)})
             </Typography>
           )}
-        </Typography>
+        </Box>
         {error && (
-          <Tooltip title="Failed to fetch balance">
-            <WarningIcon
-              className="crystal-text-warning"
-              sx={{ fontSize: "1rem" }}
-            />
+          <Tooltip
+            title={
+              errorMessage
+                ? `Failed to fetch balance: ${errorMessage}`
+                : "Failed to fetch balance"
+            }
+          >
+            <button
+              type="button"
+              aria-label={
+                errorMessage
+                  ? `Failed to fetch balance: ${errorMessage}`
+                  : "Failed to fetch balance"
+              }
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                padding: 0,
+                border: 0,
+                background: "transparent",
+                color: "inherit",
+                cursor: "help",
+              }}
+            >
+              <WarningIcon
+                className="crystal-text-warning"
+                sx={{ fontSize: "1rem" }}
+                aria-hidden="true"
+              />
+            </button>
           </Tooltip>
         )}
       </Box>

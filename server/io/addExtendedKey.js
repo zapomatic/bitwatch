@@ -4,10 +4,17 @@ import {
   deriveExtendedKeyAddresses,
   DERIVE_ERROR,
 } from "../lib/deriveExtendedKeyAddresses.js";
-import editExtendedKey from "./editExtendedKey.js";
+import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import enqueue from "../lib/queue/enqueue.js";
+import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 
 export default async ({ data, io }) => {
+  // Refuse before anything is logged, stored or sent to other clients
+  if (hasPrivateKey(data.key)) {
+    logger.error("addExtendedKey: refused a private key");
+    return { error: PRIVATE_KEY_ERROR };
+  }
+
   // Validate required fields
   const requiredFields = ["collectionName", "name", "key", "derivationPath"];
   const missingFields = requiredFields.filter((field) => !data[field]);
@@ -25,27 +32,14 @@ export default async ({ data, io }) => {
     }, initial: ${data.initialAddresses}, ${getMonitorLog(data.monitor)}`
   );
 
-  // Create collection if it doesn't exist
-  if (!memory.db.collections[data.collectionName]) {
-    memory.db.collections[data.collectionName] = {
-      addresses: [],
-      extendedKeys: [],
-      descriptors: [],
-    };
-  }
-
   // Check if extended key already exists
-  const collection = memory.db.collections[data.collectionName];
-  if (!collection.extendedKeys) {
-    collection.extendedKeys = [];
-  }
-  const existingKey = collection.extendedKeys.find(
-    (k) => k.name === data.name || k.key === data.key
+  const conflict = findExtendedKeyConflict(
+    memory.db.collections[data.collectionName]?.extendedKeys || [],
+    data
   );
-
-  if (existingKey) {
-    logger.info("Extended key already exists, editing instead");
-    return editExtendedKey({ data, io });
+  if (conflict) {
+    logger.error(conflict);
+    return { error: conflict };
   }
 
   // Set default values if not provided
@@ -86,20 +80,21 @@ export default async ({ data, io }) => {
     },
   }));
 
-  // Add extended key to collection
-  collection.extendedKeys.push(key);
+  const saved = memory.commit(() => {
+    const collection = memory.ensureCollection(data.collectionName);
+    collection.extendedKeys ||= [];
+    collection.extendedKeys.push(key);
+  });
+  if (!saved) {
+    logger.error("Failed to save extended key");
+    return { error: "Failed to save extended key" };
+  }
 
   // Enqueue addresses for balance checking
   enqueue({
     collectionName: data.collectionName,
     extendedKeyName: data.name,
   });
-
-  const saveResult = memory.saveDb();
-  if (!saveResult) {
-    logger.error("Failed to save extended key");
-    return { error: "Failed to save extended key" };
-  }
 
   io.emit("updateState", { collections: memory.db.collections });
   return { success: true };

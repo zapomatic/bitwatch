@@ -176,8 +176,14 @@ export default async (page) => {
     .toEqual({ Donations: saved });
   console.log("Verified collection was renamed to: Donations");
 
-  // Later sequences expect this collection to be open
-  await expandToggle(page, "Donations").click();
+  // Later sequences expect this collection to be open. A click can be lost
+  // while the renamed row settles, so retry until it is saved as open.
+  await expect(async () => {
+    if (!(await storedExpandedStates(page)).Donations) {
+      await expandToggle(page, "Donations").click();
+    }
+    expect((await storedExpandedStates(page)).Donations).toBe(true);
+  }).toPass({ timeout: 10000 });
 
   // Set a per-collection Telegram notification chat ID (issue #20)
   await findAndClick(page, "Donations-notify-button");

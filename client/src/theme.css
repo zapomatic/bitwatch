@@ -754,4 +754,12 @@ body {
   );
   transform: rotate(45deg);
   animation: crystalShine 3s linear infinite;
-} 
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crystal-panel::after,
+  .crystal-button-primary::after,
+  .crystal-toggle-button.active::after {
+    animation: none;
+  }
+}

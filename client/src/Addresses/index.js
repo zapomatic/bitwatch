@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Table,
   TableBody,
   TableCell,
   TableHead,
+  TableSortLabel,
   TableRow,
   Toolbar,
-  Typography,
   Box,
   Dialog,
   DialogActions,
@@ -34,6 +34,7 @@ import {
   getStoredExpandedState,
   setStoredExpandedState,
   removeStoredExpandedState,
+  pruneStoredExpandedState,
 } from "../utils/expandedState";
 
 const STORAGE_KEY = "bitwatch_display_unit";
@@ -46,6 +47,7 @@ const getStoredDisplayUnit = () => {
 };
 
 export default function Addresses() {
+  const importInputRef = useRef(null);
   const [collections, setCollections] = useState({});
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
@@ -156,7 +158,6 @@ export default function Addresses() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         console.log("Page became visible, requesting state update...");
-        setLoading(true);
         socketIO.emit("requestState");
       }
     };
@@ -203,77 +204,38 @@ export default function Addresses() {
     );
   };
 
+  // Resolves with the server response so the dialog can stay open on error
   const handleAddAddress = (
     collectionName,
     name,
     address,
     monitor,
     trackWebsocket,
-    setNewAddress,
     notify
-  ) => {
-    socketIO.emit(
-      "addAddress",
-      {
-        collectionName,
-        name,
-        address,
-        monitor,
-        trackWebsocket,
-        notify,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else if (response.status === "ok" && response.record) {
-          // The address was added successfully and is in a loading state
-          // The UI will update automatically when the updateState event is received
-          setNewAddress(null);
-        }
-      }
-    );
-  };
-
-  const saveExpected = useCallback((row) => {
-    const updatedRow = {
-      ...row,
-      expect: row.actual,
-    };
-    socketIO.emit("saveExpected", updatedRow, (response) => {
-      if (response?.error) {
-        console.error("Error saving expected state:", response.error);
-        setNotification({
-          open: true,
-          message: `Failed to save expected balance: ${response.error}`,
-          severity: "error",
-        });
-      } else {
-        // Update local state to reflect the new expected values
-        setCollections((prevCollections) => {
-          const newCollections = { ...prevCollections };
-          const collection = newCollections[row.collection];
-          if (collection) {
-            const address = collection.addresses.find(
-              (addr) => addr.address === row.address
-            );
-            if (address) {
-              address.expect = { ...address.actual };
-            }
+  ) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "addAddress",
+        {
+          collectionName,
+          name,
+          address,
+          monitor,
+          trackWebsocket,
+          notify,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address added successfully",
+              severity: "success",
+            });
           }
-          return newCollections;
-        });
-        setNotification({
-          open: true,
-          message: "Expected balance saved",
-          severity: "success",
-        });
-      }
+          resolve(response);
+        }
+      );
     });
-  }, []);
 
   const handleDelete = useCallback(
     ({ address, collectionName, extendedKeyName, descriptorName, message }) => {
@@ -482,10 +444,22 @@ export default function Addresses() {
   const handleImport = (event) => {
     const file = event.target.files[0];
     if (!file) return;
+    // Clear the input so picking the same file again fires a change event
+    event.target.value = "";
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const parseResult = JSON.parse(e.target.result);
+      let parseResult;
+      try {
+        parseResult = JSON.parse(e.target.result);
+      } catch {
+        setImportDialog({
+          open: true,
+          file: null,
+          error: "This file is not valid JSON.",
+        });
+        return;
+      }
 
       if (
         !parseResult ||
@@ -570,6 +544,7 @@ export default function Addresses() {
           severity: "error",
         });
       } else {
+        pruneStoredExpandedState(Object.keys(importDialog.file.collections));
         setNotification({
           open: true,
           message: "Collections imported successfully",
@@ -584,46 +559,37 @@ export default function Addresses() {
     setEditDialog({
       open: true,
       collectionName,
-      address: {
-        ...address,
-        parentKey: address.parentKey || null, // Preserve parentKey if it exists
-      },
+      address,
     });
   };
 
-  const handleSaveAddress = (updatedAddress) => {
-    socketIO.emit(
-      "editAddress",
-      {
-        collectionName: editDialog.collectionName,
-        address: editDialog.address.address,
-        name: updatedAddress.name,
-        monitor: updatedAddress.monitor,
-        trackWebsocket: updatedAddress.trackWebsocket,
-        notify: updatedAddress.notify,
-        parentKey: editDialog.address.parentKey,
-      },
-      (response) => {
-        if (response.error) {
-          setNotification({
-            open: true,
-            message: response.error,
-            severity: "error",
-          });
-        } else {
-          setNotification({
-            open: true,
-            message: "Address updated successfully",
-            severity: "success",
-          });
-          // Wait for notification to be shown before closing dialog
-          setTimeout(() => {
-            setEditDialog({ open: false, collectionName: null, address: null });
-          }, 100);
+  // Resolves with the server response so the dialog can stay open on error
+  const handleSaveAddress = (updatedAddress) =>
+    new Promise((resolve) => {
+      socketIO.emit(
+        "editAddress",
+        {
+          collectionName: editDialog.collectionName,
+          address: editDialog.address.address,
+          name: updatedAddress.name,
+          monitor: updatedAddress.monitor,
+          trackWebsocket: updatedAddress.trackWebsocket,
+          notify: updatedAddress.notify,
+          extendedKeyName: editDialog.address.extendedKeyName,
+          descriptorName: editDialog.address.descriptorName,
+        },
+        (response) => {
+          if (response.success) {
+            setNotification({
+              open: true,
+              message: "Address updated successfully",
+              severity: "success",
+            });
+          }
+          resolve(response);
         }
-      }
-    );
-  };
+      );
+    });
 
   // Resolves with the server response so the dialog can stay open and show the
   // error itself
@@ -674,8 +640,7 @@ export default function Addresses() {
   if (loading) {
     return (
       <div className="crystal-panel">
-        <Title>
-          <Toolbar
+        <Toolbar
             sx={{
               flexDirection: "row",
               gap: 2,
@@ -685,20 +650,10 @@ export default function Addresses() {
               width: "100%",
             }}
           >
-            <Typography
-              component="h1"
-              variant="h6"
-              color="inherit"
-              noWrap
-              sx={{
-                flexGrow: 1,
-                color: "var(--theme-secondary)",
-              }}
-            >
+            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
               Loading...
-            </Typography>
-          </Toolbar>
-        </Title>
+            </Title>
+        </Toolbar>
       </div>
     );
   }
@@ -706,30 +661,30 @@ export default function Addresses() {
   return (
     <>
       <div className="crystal-panel">
-        <Title>
-          <Toolbar
+        <Toolbar
             sx={{
               flexDirection: "row",
+              flexWrap: "wrap",
               gap: 2,
+              rowGap: 1,
               alignItems: "center",
               maxWidth: "1200px",
               margin: "0 auto",
               width: "100%",
             }}
           >
-            <Typography
-              component="h1"
-              variant="h6"
-              color="inherit"
-              noWrap
+            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
+              Watch List
+            </Title>
+            <Box
               sx={{
-                flexGrow: 1,
-                color: "var(--theme-secondary)",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 2,
+                rowGap: 1,
+                alignItems: "center",
               }}
             >
-              Watch List
-            </Typography>
-            <Box sx={{ display: "flex", gap: 2, alignItems: "center" }}>
               <Button
                 className="crystal-button"
                 onClick={handleExport}
@@ -746,29 +701,29 @@ export default function Addresses() {
                 Export
               </Button>
               <input
+                ref={importInputRef}
                 type="file"
                 accept=".json"
                 style={{ display: "none" }}
                 id="import-file"
                 onChange={handleImport}
               />
-              <label htmlFor="import-file">
-                <Button
-                  component="span"
-                  className="crystal-button"
-                  startIcon={<FileUploadIcon />}
-                  sx={{
-                    background: "var(--theme-surface)",
-                    color: "var(--theme-text)",
-                    "&:hover": {
-                      background: "rgba(77, 244, 255, 0.1)",
-                      boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                    },
-                  }}
-                >
-                  Import
-                </Button>
-              </label>
+              <Button
+                type="button"
+                className="crystal-button"
+                onClick={() => importInputRef.current?.click()}
+                startIcon={<FileUploadIcon />}
+                sx={{
+                  background: "var(--theme-surface)",
+                  color: "var(--theme-text)",
+                  "&:hover": {
+                    background: "rgba(77, 244, 255, 0.1)",
+                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
+                  },
+                }}
+              >
+                Import
+              </Button>
               <Button
                 className="crystal-button"
                 data-testid="refresh-all-balances"
@@ -790,6 +745,8 @@ export default function Addresses() {
               <Button
                 className="crystal-button"
                 onClick={handleToggleDisplayUnit}
+                aria-label={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
+                title={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
                 sx={{
                   background: "var(--theme-surface)",
                   color: "var(--theme-text)",
@@ -827,7 +784,6 @@ export default function Addresses() {
               </Button>
             </Box>
           </Toolbar>
-        </Title>
         <Box
           className="scrollable-container"
           sx={{
@@ -847,85 +803,83 @@ export default function Addresses() {
               <TableRow>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("name")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-name"
-                  aria-label={`Sort by name ${
-                    sortConfig.field === "name"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                  sortDirection={
+                    sortConfig.field === "name" ? sortConfig.direction : false
+                  }
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    data-testid="sort-by-name"
+                    active={sortConfig.field === "name"}
+                    direction={
+                      sortConfig.field === "name" ? sortConfig.direction : "asc"
+                    }
+                    onClick={() => handleSort("name")}
+                  >
                     Collection
-                    {sortConfig.field === "name" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("addresses")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-addresses"
-                  aria-label={`Sort by addresses ${
+                  sortDirection={
                     sortConfig.field === "addresses"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                      ? sortConfig.direction
+                      : false
+                  }
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    data-testid="sort-by-addresses"
+                    active={sortConfig.field === "addresses"}
+                    direction={
+                      sortConfig.field === "addresses"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("addresses")}
+                  >
                     Addresses
-                    {sortConfig.field === "addresses" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("chain_in")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-chain"
-                  aria-label={`Sort by chain balance ${
-                    sortConfig.field === "chain_in"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                  sortDirection={
+                    sortConfig.field === "chain_in" ? sortConfig.direction : false
+                  }
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    data-testid="sort-by-chain"
+                    active={sortConfig.field === "chain_in"}
+                    direction={
+                      sortConfig.field === "chain_in"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("chain_in")}
+                  >
                     On-Chain
-                    {sortConfig.field === "chain_in" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
                 <TableCell
                   className="crystal-table-header"
-                  onClick={() => handleSort("mempool_in")}
-                  sx={{ cursor: "pointer" }}
-                  data-testid="sort-by-mempool"
-                  aria-label={`Sort by mempool balance ${
+                  sortDirection={
                     sortConfig.field === "mempool_in"
-                      ? sortConfig.direction === "asc"
-                        ? "descending"
-                        : "ascending"
-                      : "ascending"
-                  }`}
+                      ? sortConfig.direction
+                      : false
+                  }
                 >
-                  <Box className="crystal-flex crystal-flex-start crystal-gap-1">
+                  <TableSortLabel
+                    data-testid="sort-by-mempool"
+                    active={sortConfig.field === "mempool_in"}
+                    direction={
+                      sortConfig.field === "mempool_in"
+                        ? sortConfig.direction
+                        : "asc"
+                    }
+                    onClick={() => handleSort("mempool_in")}
+                  >
                     Mempool
-                    {sortConfig.field === "mempool_in" && (
-                      <span>{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
-                    )}
-                  </Box>
+                  </TableSortLabel>
                 </TableCell>
-                <TableCell className="crystal-table-header"></TableCell>
+                <TableCell className="crystal-table-header" aria-label="Actions" />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -945,9 +899,11 @@ export default function Addresses() {
                       aria-label="Collection Name"
                       placeholder="Collection Name"
                       style={{ width: "100%" }}
-                      onKeyPress={(e) => {
+                      onKeyDown={(e) => {
                         if (e.key === "Enter" && newCollection.name.trim()) {
                           handleAddCollection();
+                        } else if (e.key === "Escape") {
+                          setNewCollection(null);
                         }
                       }}
                       autoFocus
@@ -1005,7 +961,6 @@ export default function Addresses() {
                 <CollectionRow
                   key={name}
                   collection={{ ...collection, name }}
-                  onSaveExpected={saveExpected}
                   onDelete={handleDelete}
                   onAddAddress={handleAddAddress}
                   onAddExtendedKey={handleAddExtendedKey}

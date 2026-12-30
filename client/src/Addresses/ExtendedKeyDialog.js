@@ -41,7 +41,12 @@ const ExtendedKeyDialog = ({
   const [formData, setFormData] = useState(DEFAULT_EXTENDED_KEY_FORM);
   const [error, setError] = useState("");
 
+  // Reset only when the dialog opens. The component stays mounted while closed,
+  // so keying on the prop alone left Add mode (prop always null) showing the
+  // previous entry, and a parent re-render with a new object identity would
+  // wipe in-progress edits.
   useEffect(() => {
+    if (!open) return;
     if (extendedKey) {
       setFormData({
         name: extendedKey.name,
@@ -68,7 +73,8 @@ const ExtendedKeyDialog = ({
         notify: { chatId: "" },
       });
     }
-  }, [extendedKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on open
+  }, [open]);
 
   // The dialog stays mounted while closed, so drop an earlier attempt's error
   useEffect(() => {
@@ -102,7 +108,10 @@ const ExtendedKeyDialog = ({
       return;
     }
 
-    const result = await onSave(collectionName, formData);
+    const result = await onSave(
+      collectionName,
+      extendedKey ? { ...formData, originalName: extendedKey.name } : formData
+    );
     if (result?.error) {
       setError(result.error.toString());
       return;
@@ -180,7 +189,11 @@ const ExtendedKeyDialog = ({
                       : newValue?.path || "";
                   handleChange("derivationPath", path);
                 }}
-                onInputChange={(event, newInputValue) => {
+                onInputChange={(event, newInputValue, reason) => {
+                  // "reset" fires when the saved value is loaded into the
+                  // field (e.g. opening Edit); it must not overwrite the form.
+                  // "input" (typing) and "clear" (X button) still update it.
+                  if (reason === "reset") return;
                   handleChange("derivationPath", newInputValue);
                 }}
                 freeSolo
