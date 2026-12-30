@@ -387,7 +387,7 @@ export default function Addresses() {
   }, [collections]);
 
   const handleCloseNotification = () => {
-    setNotification({ ...notification, open: false });
+    setNotification((prev) => ({ ...prev, open: false }));
   };
 
   const handleExport = () => {

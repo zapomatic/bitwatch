@@ -27,11 +27,15 @@ const empty = {
 
 let socket;
 
-const openApp = async (page, { collections = {}, apiState = "GOOD", holdState = false } = {}) => {
+const openApp = async (
+  page,
+  { collections = {}, apiState = "GOOD", holdState = false, path = "/", onRequest } = {}
+) => {
   await page.routeWebSocket("**/ws", (ws) => {
     socket = ws;
     ws.onMessage((message) => {
       const { event, id } = JSON.parse(message);
+      onRequest?.(event, (data) => ws.send(JSON.stringify({ ack: id, data })));
       if (event === "client") {
         const data = { websocketState: "CONNECTED", apiState };
         ws.send(JSON.stringify({ ack: id, data }));
@@ -41,7 +45,7 @@ const openApp = async (page, { collections = {}, apiState = "GOOD", holdState = 
       }
     });
   });
-  await page.goto("/");
+  await page.goto(path);
 };
 
 test("empty Watch List shows guidance only after the first state arrives", async ({
@@ -176,4 +180,72 @@ test("delete buttons are red and a configured notification bell is green", async
 
   await expect(page.getByTestId("Savings-notify-button")).toHaveCSS("color", success);
   await expect(page.getByTestId("Empty-notify-button")).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
+// Timers only move on runFor, so notification timeouts and transitions are exact.
+// Pause just ahead of the page's clock: a long jump would drop the socket as stale.
+const pauseClock = async (page) => {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+};
+
+test("an error notification stays on outside clicks and closes on Close or Escape", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openApp(page, {
+    path: "/config",
+    onRequest: (event, reply) => {
+      if (event === "getConfig") reply({});
+      if (event === "saveConfig") reply({ error: "Invalid API URL" });
+    },
+  });
+  const save = page.getByRole("button", { name: "Save Configuration" });
+  await expect(save).toBeEnabled();
+  await pauseClock(page);
+  const notification = page.getByTestId("config-notification");
+
+  for (const dismiss of [
+    () => notification.getByRole("button", { name: "Close" }).click(),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    await save.click();
+    await expect(notification).toContainText("Invalid API URL");
+    // MUI starts listening for outside clicks on a timer
+    await page.clock.runFor(1000);
+    await page.getByTestId("config-api").click();
+    // Long enough for a closing transition to finish
+    await page.clock.runFor(1000);
+    await expect(notification).toBeVisible();
+
+    await dismiss();
+    await page.clock.runFor(1000);
+    await expect(notification).toHaveCount(0);
+  }
+});
+
+test("a replacement notification gets a full timeout before auto-hiding", async ({ page }) => {
+  let replyToRefresh;
+  await page.clock.install();
+  await openApp(page, {
+    collections: populated,
+    onRequest: (event, reply) => {
+      if (event === "refreshBalance") replyToRefresh = reply;
+    },
+  });
+  const refresh = page.getByTestId("savings0-refresh-button");
+  await expect(refresh).toBeVisible();
+  await pauseClock(page);
+  const notification = page.getByTestId("notification");
+
+  await refresh.click();
+  await expect(notification).toContainText("Refreshing balance for Savings 0");
+  await expect.poll(() => Boolean(replyToRefresh)).toBe(true);
+  await page.clock.runFor(5000);
+  replyToRefresh({ error: "API unavailable" });
+  await expect(notification).toContainText("Failed to refresh balance: API unavailable");
+
+  await page.clock.runFor(5000);
+  await expect(notification).toBeVisible();
+  await page.clock.runFor(2000);
+  await expect(notification).toHaveCount(0);
 });
