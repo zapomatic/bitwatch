@@ -25,7 +25,7 @@ const logger = {
     console.log(`[${new Date().toISOString()}] ❌ ${message}`);
   },
   debug: (message) => {
-    if (memory.db.debugLogging) {
+    if (memory.db.debugLogging || process.env.DEBUG) {
       console.log(`[${new Date().toISOString()}] 🔍 ${message}`);
     }
   },

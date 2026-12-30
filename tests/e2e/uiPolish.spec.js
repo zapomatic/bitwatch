@@ -86,6 +86,30 @@ test("balance values have no bottom margin", async ({ page }) => {
   for (const margin of margins) expect(margin).toBe("0px");
 });
 
+test("the display unit toggle switches balances between BTC and satoshis", async ({ page }) => {
+  const balance = { chain_in: 150000, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+  await openApp(page, {
+    collections: {
+      Savings: {
+        addresses: [{ ...populated.Savings.addresses[0], actual: balance, expect: balance }],
+      },
+    },
+  });
+  const cell = page.getByTestId("savings0-chain-in");
+  const toggle = page.getByTestId("display-unit-toggle");
+  await expect(cell).toHaveText(/₿$/);
+  await expect(toggle).toHaveAccessibleName("Switch display unit to satoshis");
+
+  await toggle.click();
+  await expect(cell).toHaveText(/ sat$/);
+  await expect(toggle).toHaveAccessibleName("Switch display unit to BTC");
+  expect(await page.evaluate(() => window.localStorage.getItem("bitwatch_display_unit"))).toBe("false");
+
+  await toggle.click();
+  await expect(cell).toHaveText(/₿$/);
+  expect(await page.evaluate(() => window.localStorage.getItem("bitwatch_display_unit"))).toBe("true");
+});
+
 test("API status matches the socket indicators", async ({ page }) => {
   await openApp(page, { collections: populated });
   const api = page.getByRole("status", { name: "API Status: GOOD, Queue (0)" });
@@ -117,6 +141,60 @@ test("notify dialog fits a phone screen", async ({ page }) => {
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// Summary rows show a check only when every address is verified. Pending and
+// errored addresses show no check, and an unaccepted change shows the warning.
+const changedAmounts = { chain_in: 1000, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+const summaryAddress = (name, extra = {}) => ({ address: name, name, expect: amounts, ...extra });
+const summaryScenarios = [
+  { name: "a pending address", addresses: [summaryAddress("p0")], text: "queued...", checks: 0, warnings: 0 },
+  { name: "an errored address", addresses: [summaryAddress("e0", { actual: amounts, error: true })], text: "—", checks: 0, warnings: 0 },
+  { name: "verified balances", addresses: [summaryAddress("v0", { actual: amounts })], checks: 2, warnings: 0 },
+  {
+    name: "an unaccepted change and a pending address",
+    addresses: [summaryAddress("c0", { actual: changedAmounts }), summaryAddress("p1")],
+    text: "queued...",
+    checks: 0,
+    warnings: 1,
+  },
+  {
+    name: "an unaccepted change and an errored address",
+    addresses: [summaryAddress("c1", { actual: changedAmounts }), summaryAddress("e1", { actual: amounts, error: true })],
+    text: "—",
+    checks: 0,
+    warnings: 1,
+  },
+];
+const summaryLevels = [
+  {
+    name: "collection",
+    setup: (addresses) => ({ Savings: { addresses } }),
+    row: (page) => page.getByRole("row").filter({ has: page.getByTestId("Savings-name") }),
+  },
+  {
+    name: "extended key",
+    setup: (addresses) => ({ Savings: { addresses: [], extendedKeys: [{ name: "Key", key: "xpub-test", addresses }] } }),
+    row: (page) => page.getByTestId("xpub-test-row"),
+  },
+  {
+    name: "descriptor",
+    setup: (addresses) => ({ Savings: { addresses: [], descriptors: [{ name: "Desc", descriptor: "desc-test", addresses }] } }),
+    row: (page) => page.getByTestId("desc-test-row"),
+  },
+];
+for (const level of summaryLevels) {
+  for (const scenario of summaryScenarios) {
+    test(`${level.name} row with ${scenario.name} shows the matching balance icon`, async ({ page }) => {
+      await openApp(page, { collections: level.setup(scenario.addresses) });
+      await expect(page.getByTestId("Savings-name")).toBeVisible();
+      const row = level.row(page);
+      await expect(row).toBeVisible();
+      if (scenario.text) await expect(row.getByText(scenario.text, { exact: true }).first()).toBeVisible();
+      await expect(row.getByRole("img", { name: "Balances match expected" })).toHaveCount(scenario.checks);
+      await expect(row.getByRole("img", { name: "Unaccepted balance changes" })).toHaveCount(scenario.warnings);
+    });
+  }
+}
 
 test("unknown paths show a page not found panel that returns to the Watch List", async ({
   page,

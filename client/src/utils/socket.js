@@ -19,6 +19,7 @@ export const createSocket = (url) => {
   const acks = new Map();
   const outbox = [];
   let ws;
+  let drop;
   let retryTimer;
   let staleTimer;
   let closed = false;
@@ -31,12 +32,6 @@ export const createSocket = (url) => {
   const isOpen = () => ws?.readyState === window.WebSocket.OPEN;
   const fire = (event, data) => {
     for (const fn of listeners.get(event) ?? []) fn(data);
-  };
-  // Removes every request still waiting and returns the callbacks to settle
-  const takePending = () => {
-    const callbacks = [...acks.values(), ...outbox.splice(0).map((entry) => entry.callback)];
-    acks.clear();
-    return callbacks.filter(Boolean);
   };
   const send = ({ message, id, callback }) => {
     ws.send(message);
@@ -56,7 +51,8 @@ export const createSocket = (url) => {
       // Sent requests may have already changed server state, so they are not
       // replayed. Their callbacks, and those of requests never sent, get an
       // error instead of never running.
-      const lost = takePending();
+      const lost = [...acks.values(), ...outbox.splice(0).map((entry) => entry.callback)].filter(Boolean);
+      acks.clear();
       if (!closed) {
         retryTimer = setTimeout(connect, delay);
         delay = Math.min(delay * 2, MAX_DELAY_MS);
@@ -65,13 +61,15 @@ export const createSocket = (url) => {
       settle(lost);
       if (opened) fire("disconnect");
     };
+    // Waiting for the close handshake would delay recovery on a dead link, and
+    // its late close must not disturb a later connection.
+    drop = () => {
+      socket.close();
+      finish();
+    };
     const touch = () => {
       clearTimeout(staleTimer);
-      staleTimer = setTimeout(() => {
-        socket.close();
-        // Waiting for the close handshake would delay recovery on a dead link.
-        finish();
-      }, STALE_MS);
+      staleTimer = setTimeout(drop, STALE_MS);
     };
 
     socket.onopen = () => {
@@ -112,7 +110,7 @@ export const createSocket = (url) => {
       return isOpen();
     },
     emit(event, data, callback) {
-      if (closed || (!initialConnecting && !isOpen())) {
+      if (!initialConnecting && !isOpen()) {
         if (callback) settle([callback]);
         return;
       }
@@ -124,15 +122,20 @@ export const createSocket = (url) => {
     on: (event, fn) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),
     off: (event, fn) => listeners.set(event, (listeners.get(event) ?? []).filter((listener) => listener !== fn)),
     removeAllListeners: (event) => listeners.delete(event),
+    // Reopens after disconnect(). Calls the connect function above, not itself.
+    connect() {
+      if (!closed) return;
+      closed = false;
+      delay = INITIAL_DELAY_MS;
+      connect();
+    },
     disconnect() {
       closed = true;
       clearTimeout(retryTimer);
       clearTimeout(staleTimer);
-      // Nothing will reply after close, so settle what is pending rather than
-      // leave callers (and their disabled buttons) waiting forever.
-      const pending = takePending();
-      ws?.close();
-      settle(pending);
+      // Also settles what is pending: nothing will reply after close, and callers
+      // (and their disabled buttons) would wait forever.
+      drop();
     },
   };
 };

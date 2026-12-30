@@ -208,8 +208,8 @@ test("a throwing callback does not stop other callbacks or the reconnect, and a 
   assert.deepEqual(second.sent, []);
 });
 
-test("disconnect settles requests that were never sent, and later ones at once", (t) => {
-  const { socket } = start(t);
+test("disconnect settles requests that were never sent, and later ones at once until it opens again", (t) => {
+  const { socket, connections } = start(t);
   const replies = [];
   const load = () => socket.emit("getConfig", {}, (data) => replies.push(data));
   socket.emit("requestState");
@@ -220,6 +220,12 @@ test("disconnect settles requests that were never sent, and later ones at once",
   socket.emit("requestState");
   load();
   assert.deepEqual(replies, [{ error: LOST }, { error: LOST }]);
+
+  socket.connect();
+  load();
+  assert.deepEqual(replies, [{ error: LOST }, { error: LOST }, { error: LOST }]);
+  connections[1].open();
+  assert.deepEqual(connections[1].sent, []);
 });
 
 test("reports whether it is connected, for code that starts listening late", (t) => {
@@ -229,4 +235,60 @@ test("reports whether it is connected, for code that starts listening late", (t)
   assert.equal(socket.connected, true);
   connections[0].drop();
   assert.equal(socket.connected, false);
+});
+
+test("connects again after disconnect, with the backoff reset and the old socket ignored", (t) => {
+  const { socket, connections } = start(t);
+  const events = [];
+  socket.on("connect", () => events.push("connect"));
+  socket.on("disconnect", () => events.push("disconnect"));
+  socket.on("ping", () => events.push("ping"));
+  connections[0].drop();
+  t.mock.timers.tick(1000);
+  const [, first] = connections;
+  first.open();
+
+  socket.disconnect();
+  assert.equal(socket.connected, false);
+  assert.deepEqual(events, ["connect", "disconnect"]);
+  socket.connect();
+  assert.equal(connections.length, 3);
+  const [, , second] = connections;
+  second.open();
+  first.receive('{"event":"ping"}');
+  first.drop();
+  assert.equal(socket.connected, true);
+  assert.deepEqual(events, ["connect", "disconnect", "connect"]);
+
+  second.drop();
+  t.mock.timers.tick(1000);
+  assert.equal(connections.length, 4);
+});
+
+test("a disconnect before the connection opens fires no event and starts the backoff over", (t) => {
+  const { socket, connections } = start(t);
+  let disconnects = 0;
+  socket.on("disconnect", () => disconnects++);
+  connections[0].drop();
+  t.mock.timers.tick(1000);
+  socket.disconnect();
+  socket.connect();
+  connections[1].drop();
+  assert.equal(disconnects, 0);
+  connections[2].drop();
+  t.mock.timers.tick(1000);
+  assert.equal(connections.length, 4);
+});
+
+test("connect does nothing while connecting, open or waiting to retry", (t) => {
+  const { socket, connections } = start(t);
+  socket.connect();
+  connections[0].open();
+  socket.connect();
+  assert.equal(connections.length, 1);
+  connections[0].drop();
+  socket.connect();
+  assert.equal(connections.length, 1);
+  t.mock.timers.tick(1000);
+  assert.equal(connections.length, 2);
 });

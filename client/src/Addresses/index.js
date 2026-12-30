@@ -46,6 +46,8 @@ import {
 
 export default function Addresses() {
   const importInputRef = useRef(null);
+  // New names of renames the server has not answered yet
+  const pendingRenamesRef = useRef(new Set());
   const [collections, setCollections] = useState({});
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
@@ -141,6 +143,11 @@ export default function Addresses() {
     const handleStateUpdate = (updatedState) => {
       // console.log("State update received:", updatedState);
       if (updatedState?.collections) {
+        // Forget names removed elsewhere, before any row reads its saved state
+        pruneStoredExpandedState([
+          ...Object.keys(updatedState.collections),
+          ...pendingRenamesRef.current,
+        ]);
         // Replace the entire collections state instead of merging
         setCollections(updatedState.collections);
         setLoading(false);
@@ -319,7 +326,9 @@ export default function Addresses() {
     const copied = !collections[newName] && typeof expanded === "boolean";
     if (copied) setStoredExpandedState(newName, expanded);
 
+    pendingRenamesRef.current.add(newName);
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
+      pendingRenamesRef.current.delete(newName);
       if (response.error) {
         if (copied) removeStoredExpandedState(newName);
         setNotification({
@@ -431,7 +440,8 @@ export default function Addresses() {
       if (
         !parseResult ||
         !parseResult.collections ||
-        typeof parseResult.collections !== "object"
+        typeof parseResult.collections !== "object" ||
+        Array.isArray(parseResult.collections)
       ) {
         setImportDialog({
           open: true,
@@ -445,7 +455,13 @@ export default function Addresses() {
       for (const [name, collection] of Object.entries(
         parseResult.collections
       )) {
-        if (!collection || !Array.isArray(collection.addresses)) {
+        if (
+          !collection ||
+          !Array.isArray(collection.addresses) ||
+          [collection.extendedKeys, collection.descriptors].some(
+            (list) => list != null && !Array.isArray(list)
+          )
+        ) {
           setImportDialog({
             open: true,
             file: null,
@@ -722,7 +738,10 @@ export default function Addresses() {
                     fontFamily: "monospace",
                     fontWeight: "bold",
                     fontSize: "1.1em",
+                    lineHeight: 1,
                   },
+                  // The label alone is shorter than the icon buttons; match their height
+                  minHeight: 36,
                 }}
                 data-testid="display-unit-toggle"
               >
@@ -739,7 +758,6 @@ export default function Addresses() {
               <Button
                 className="crystal-button crystal-button-primary"
                 onClick={() => setNewCollection({ name: "" })}
-                size="small"
                 startIcon={<AddIcon />}
                 data-testid="new-collection-button"
                 aria-label="New Collection"
@@ -785,20 +803,10 @@ export default function Addresses() {
             />
             <Box sx={{ display: "flex", gap: 1 }}>
               <Button
-                className="crystal-button"
+                className="crystal-button crystal-button-primary"
                 aria-label="Add Collection"
                 onClick={handleAddCollection}
                 disabled={adding || !newCollection.name.trim()}
-                sx={{
-                  background:
-                    "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
-                  color: "var(--theme-background)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg, var(--theme-secondary), var(--theme-primary))",
-                    boxShadow: "0 0 15px var(--theme-glow-primary)",
-                  },
-                }}
               >
                 Add
               </Button>

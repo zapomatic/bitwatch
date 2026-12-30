@@ -1,7 +1,3 @@
-import "@fontsource/roboto-mono/300.css";
-import "@fontsource/roboto-mono/400.css";
-import "@fontsource/roboto-mono/500.css";
-import "@fontsource/roboto-mono/700.css";
 import { styled } from "@mui/material/styles";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import Addresses from "./Addresses/index.js";
@@ -136,6 +132,7 @@ function AppContent() {
             alt=""
             width="32"
             height="32"
+            style={{ marginRight: 10 }}
           />
           <Typography
             component="h1"
@@ -233,7 +230,7 @@ function AppContent() {
           height: "100vh",
           overflow: "auto",
           pt: 5,
-          pb: { xs: 14, sm: 12, md: 7 },
+          pb: { xs: 14, sm: 12, md: 9, lg: 7 },
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
