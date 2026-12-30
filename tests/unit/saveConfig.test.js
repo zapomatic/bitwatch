@@ -252,3 +252,20 @@ test("a Mempool UI that is not an http(s) URL is rejected", async (t) => {
     assert.equal(memory.db.mempoolUI, "");
   }
 });
+
+test("a missing, empty or blank API endpoint is reported as required", async () => {
+  const io = new EventEmitter();
+  for (const api of [undefined, null, "", "   "]) {
+    assert.deepEqual(await saveConfig({ io, data: { api } }), {
+      error: "API endpoint is required",
+    });
+  }
+  assert.deepEqual(await saveConfig({ io, data: {} }), {
+    error: "API endpoint is required",
+  });
+  // A non-string value is not a missing field, so it fails the URL check
+  assert.match(
+    (await saveConfig({ io, data: { api: 42, apiDelay: 100, apiParallelLimit: 1 } })).error,
+    /^API endpoint must start with http:\/\/ or https:\/\/$/
+  );
+});
