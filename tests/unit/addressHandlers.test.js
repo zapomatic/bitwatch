@@ -182,3 +182,95 @@ test("add and edit reject a descriptor that cannot be derived, whatever the batc
     }
   }
 });
+
+// Each handler that stores a notification override: how to call it and where
+// the record it wrote ends up
+const notifyTargets = [
+  {
+    add: "addAddress",
+    edit: "editAddress",
+    data: { name: "Vault", address, monitor: {} },
+    record: (collection) => collection.addresses[0],
+  },
+  {
+    add: "addExtendedKey",
+    edit: "editExtendedKey",
+    data: { name: "Key", key: xpub, derivationPath: "m/0", initialAddresses: 1, monitor: {} },
+    record: (collection) => collection.extendedKeys[0],
+  },
+  {
+    add: "addDescriptor",
+    edit: "editDescriptor",
+    data: { name: "Desc", descriptor: `wpkh(${xpub}/0/*)`, initialAddresses: 1, monitor: {} },
+    record: (collection) => collection.descriptors[0],
+  },
+];
+
+// The handlers queue balance checks; keep those out of the other tests
+const keepQueue = (t) => {
+  const originalItems = queue.items;
+  queue.items = [];
+  t.after(() => {
+    queue.items = originalItems;
+  });
+};
+
+const paddedNotify = [
+  [{ chatId: " 12345 " }, { chatId: "12345" }],
+  [{ chatId: "   " }, undefined],
+];
+
+for (const { add, edit, data, record } of notifyTargets) {
+  test(`${add} and ${edit} trim the notification chat ID, and blank clears it`, async (t) => {
+    keepQueue(t);
+    for (const [notify, expected] of paddedNotify) {
+      const collections = { Cold: emptyCollection() };
+      await withDb(collections, true, async () => {
+        const call = async (handler, override) => {
+          const result = await handlers()[handler]({
+            data: { collectionName: "Cold", ...data, ...override },
+            io: socketIO.io,
+          });
+          assert.equal(result.success, true, result.error);
+          return record(collections.Cold).notify;
+        };
+        assert.deepEqual(await call(add, { notify }), expected);
+        record(collections.Cold).notify = { chatId: "9" };
+        assert.deepEqual(await call(edit, { notify }), expected);
+      });
+    }
+  });
+}
+
+// editAddress is not listed: it always replaces the override
+for (const { add, edit, data, record } of notifyTargets.slice(1)) {
+  test(`${edit} without notify keeps the existing override`, async (t) => {
+    keepQueue(t);
+    const collections = { Cold: emptyCollection() };
+    await withDb(collections, true, async () => {
+      const call = (handler, override) =>
+        handlers()[handler]({
+          data: { collectionName: "Cold", ...data, ...override },
+          io: socketIO.io,
+        });
+      await call(add, { notify: { chatId: "9" } });
+      assert.equal((await call(edit)).success, true);
+      assert.deepEqual(record(collections.Cold).notify, { chatId: "9" });
+    });
+  });
+}
+
+test("editCollection trims the notification chat ID, and blank clears it", async () => {
+  for (const [notify, expected] of paddedNotify) {
+    const collections = { Cold: { ...emptyCollection(), notify: { chatId: "9" } } };
+    await withDb(collections, true, async () => {
+      const edit = (data) =>
+        handlers().editCollection({ data: { oldName: "Cold", ...data }, io: socketIO.io });
+      assert.equal((await edit({})).success, true);
+      assert.deepEqual(collections.Cold.notify, { chatId: "9" });
+      assert.equal((await edit({ notify })).success, true);
+      assert.deepEqual(collections.Cold.notify, expected);
+      assert.equal("notify" in collections.Cold, expected !== undefined);
+    });
+  }
+});

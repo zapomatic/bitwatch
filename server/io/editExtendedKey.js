@@ -1,4 +1,4 @@
-import memory from "../lib/memory.js";
+import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import {
   deriveExtendedKeyAddresses,
@@ -84,6 +84,8 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const updatedKey = {
     ...existingKey,
     ...data,
+    // Without notify in the request, the existing override stays
+    ...("notify" in data && { notify: normalizeNotify(data.notify) }),
     monitor: { ...monitor },
     addresses: reconcileDerivedAddresses({
       existing: existingKey,

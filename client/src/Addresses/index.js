@@ -142,8 +142,8 @@ export default function Addresses() {
         setLoading(false);
       }
 
-      // Only requestState sends the endpoint settings; a blank Mempool UI may
-      // be omitted entirely
+      // Sent on request and after a config save. A blank Mempool UI may be
+      // omitted entirely; getExplorerUrl then follows the API endpoint.
       if (updatedState?.api) {
         setExplorerUrl(getExplorerUrl(updatedState, window.location.hostname));
       }

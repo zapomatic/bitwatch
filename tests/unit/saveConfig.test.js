@@ -102,3 +102,103 @@ test("saveConfig accepts only http and https API endpoints", async (t) => {
     assert.equal(memory.db.api, api);
   }
 });
+
+const monitorAll = (value) => ({
+  chain_in: value,
+  chain_out: value,
+  mempool_in: value,
+  mempool_out: value,
+});
+
+const walletDb = () => ({
+  collections: {
+    wallet: { addresses: [{ address: "a", monitor: monitorAll("alert") }] },
+  },
+});
+
+const saveWithBroadcasts = async (t, { saveDb = true, data = {} } = {}) => {
+  t.mock.method(memory, "saveDb", () => saveDb);
+  t.mock.method(mempool, "reconnect", () => {});
+  const io = new EventEmitter();
+  const emit = t.mock.method(io, "emit", () => true);
+  const result = await saveConfig({
+    io,
+    data: { api: "https://mempool.space", apiDelay: 100, apiParallelLimit: 1, ...data },
+  });
+  return { result, emitted: emit.mock.calls.map((call) => call.arguments) };
+};
+
+test("saving config broadcasts the endpoint and monitor settings to other windows", async (t) => {
+  const monitor = monitorAll("auto-accept");
+  memory.db = walletDb();
+
+  const { result, emitted } = await saveWithBroadcasts(t, {
+    data: { mempoolUI: "https://explorer.example", monitor },
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.deepEqual(emitted, [
+    [
+      "updateState",
+      {
+        api: "https://mempool.space",
+        mempoolUI: "https://explorer.example",
+        monitor,
+      },
+    ],
+  ]);
+  assert.deepEqual(memory.db.collections, walletDb().collections);
+});
+
+test("saving config with updateAllAddresses also broadcasts the updated collections", async (t) => {
+  const monitor = monitorAll("auto-accept");
+  memory.db = walletDb();
+
+  const { result, emitted } = await saveWithBroadcasts(t, {
+    data: { mempoolUI: "https://explorer.example", monitor, updateAllAddresses: true },
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.deepEqual(emitted, [
+    [
+      "updateState",
+      {
+        api: "https://mempool.space",
+        mempoolUI: "https://explorer.example",
+        monitor,
+        collections: {
+          wallet: { addresses: [{ address: "a", monitor }] },
+        },
+      },
+    ],
+  ]);
+});
+
+test("saving config with a cleared Mempool UI broadcasts an empty string", async (t) => {
+  memory.db = { collections: {} };
+
+  const { result, emitted } = await saveWithBroadcasts(t, {
+    data: { mempoolUI: "", monitor: monitorAll("alert") },
+  });
+
+  assert.deepEqual(result, { success: true });
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0][1].mempoolUI, "");
+});
+
+test("a failed or rejected config save broadcasts nothing", async (t) => {
+  memory.db = { collections: {} };
+
+  const failed = await saveWithBroadcasts(t, {
+    saveDb: false,
+    data: { mempoolUI: "https://explorer.example", monitor: monitorAll("alert") },
+  });
+  assert.deepEqual(failed.result, { error: "Failed to save config" });
+  assert.deepEqual(failed.emitted, []);
+
+  const rejected = await saveWithBroadcasts(t, { data: { api: "ftp://mempool.space" } });
+  assert.deepEqual(rejected.result, {
+    error: "API endpoint must start with http:// or https://",
+  });
+  assert.deepEqual(rejected.emitted, []);
+});
