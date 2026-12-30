@@ -1028,13 +1028,14 @@ export default function Addresses() {
             Import Collections
           </DialogTitle>
           <DialogContent>
-            <DialogContentText sx={{ color: "var(--theme-text)" }}>
-              {importDialog.error ? (
-                <Alert severity="error">{importDialog.error}</Alert>
-              ) : (
-                "This will overwrite all existing collections. Are you sure you want to continue?"
-              )}
-            </DialogContentText>
+            {importDialog.error ? (
+              <Alert severity="error">{importDialog.error}</Alert>
+            ) : (
+              <DialogContentText sx={{ color: "var(--theme-text)" }}>
+                This will overwrite all existing collections. Are you sure you
+                want to continue?
+              </DialogContentText>
+            )}
           </DialogContent>
           <DialogActions>
             <Button
