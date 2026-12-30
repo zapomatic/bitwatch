@@ -193,3 +193,12 @@ test("disconnect settles requests that were never sent as well as those in fligh
   socket.disconnect();
   assert.deepEqual(replies, [{ error: LOST }]);
 });
+
+test("reports whether it is connected, for code that starts listening late", (t) => {
+  const { socket, connections } = start(t);
+  assert.equal(socket.connected, false);
+  connections[0].open();
+  assert.equal(socket.connected, true);
+  connections[0].drop();
+  assert.equal(socket.connected, false);
+});

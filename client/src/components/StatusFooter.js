@@ -1,7 +1,6 @@
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import React, { useEffect, useState } from "react";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { defaultMonitorSettings } from "../config";
 import socketIO from "../io.js";
@@ -30,7 +29,6 @@ function StatusIndicator({ label, state }) {
     <Box
       role="status"
       aria-label={`${label} status: ${state}`}
-      tabIndex={0}
       sx={{
         display: "flex",
         alignItems: "center",
@@ -38,32 +36,30 @@ function StatusIndicator({ label, state }) {
         whiteSpace: "nowrap",
       }}
     >
-      <Tooltip title={state} arrow>
-        <Box
-          aria-hidden="true"
-          sx={{
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            backgroundColor: color,
-            animation: isBackoff ? "pulse 1.5s infinite" : "none",
-            "@media (prefers-reduced-motion: reduce)": {
-              animation: "none",
+      <Box
+        aria-hidden="true"
+        sx={{
+          width: 8,
+          height: 8,
+          borderRadius: "50%",
+          backgroundColor: color,
+          animation: isBackoff ? "pulse 1.5s infinite" : "none",
+          "@media (prefers-reduced-motion: reduce)": {
+            animation: "none",
+          },
+          "@keyframes pulse": {
+            "0%": {
+              boxShadow: `0 0 0 0 ${color}80`,
             },
-            "@keyframes pulse": {
-              "0%": {
-                boxShadow: `0 0 0 0 ${color}80`,
-              },
-              "70%": {
-                boxShadow: `0 0 0 6px ${color}00`,
-              },
-              "100%": {
-                boxShadow: `0 0 0 0 ${color}00`,
-              },
+            "70%": {
+              boxShadow: `0 0 0 6px ${color}00`,
             },
-          }}
-        />
-      </Tooltip>
+            "100%": {
+              boxShadow: `0 0 0 0 ${color}00`,
+            },
+          },
+        }}
+      />
       <Typography
         variant="body2"
         sx={{
@@ -105,6 +101,8 @@ export default function StatusFooter({ onVersion }) {
     socketIO.on("connect", onConnect);
     socketIO.on("disconnect", onDisconnect);
     socketIO.on("updateState", onUpdateState);
+    // The socket can open before this effect runs, and "connect" fires only once
+    if (socketIO.connected) onConnect();
 
     return () => {
       socketIO.off("connect", onConnect);
@@ -148,7 +146,6 @@ export default function StatusFooter({ onVersion }) {
         <Box
           role="status"
           aria-label={`API Status: ${apiState}, Queue (${queueLength})`}
-          tabIndex={0}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -156,36 +153,31 @@ export default function StatusFooter({ onVersion }) {
             whiteSpace: "nowrap",
           }}
         >
-          <Tooltip
-            title={`API Status: ${apiState}, Queue (${queueLength})`}
-            arrow
-          >
-            <Box
-              sx={{
-                width: "8px",
-                height: "8px",
-                borderRadius: "50%",
-                backgroundColor: getStatusColor(apiState),
-                animation:
-                  apiState === "BACKOFF" ? "pulse 1.5s infinite" : "none",
-                "@media (prefers-reduced-motion: reduce)": {
-                  animation: "none",
+          <Box
+            sx={{
+              width: "8px",
+              height: "8px",
+              borderRadius: "50%",
+              backgroundColor: getStatusColor(apiState),
+              animation:
+                apiState === "BACKOFF" ? "pulse 1.5s infinite" : "none",
+              "@media (prefers-reduced-motion: reduce)": {
+                animation: "none",
+              },
+              "@keyframes pulse": {
+                "0%": {
+                  boxShadow: `0 0 0 0 ${getStatusColor(apiState)}80`,
                 },
-                "@keyframes pulse": {
-                  "0%": {
-                    boxShadow: `0 0 0 0 ${getStatusColor(apiState)}80`,
-                  },
-                  "70%": {
-                    boxShadow: `0 0 0 6px ${getStatusColor(apiState)}00`,
-                  },
-                  "100%": {
-                    boxShadow: `0 0 0 0 ${getStatusColor(apiState)}00`,
-                  },
+                "70%": {
+                  boxShadow: `0 0 0 6px ${getStatusColor(apiState)}00`,
                 },
-              }}
-              aria-hidden="true"
-            />
-          </Tooltip>
+                "100%": {
+                  boxShadow: `0 0 0 0 ${getStatusColor(apiState)}00`,
+                },
+              },
+            }}
+            aria-hidden="true"
+          />
           API: {apiState} {queueLength > 0 && `(${queueLength})`}
         </Box>
       </Box>

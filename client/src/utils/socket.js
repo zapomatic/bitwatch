@@ -25,6 +25,7 @@ export const createSocket = (url) => {
   let nextId = 0;
   let delay = INITIAL_DELAY_MS;
 
+  const isOpen = () => ws?.readyState === window.WebSocket.OPEN;
   const fire = (event, data) => {
     for (const fn of listeners.get(event) ?? []) fn(data);
   };
@@ -96,11 +97,14 @@ export const createSocket = (url) => {
   connect();
 
   return {
+    get connected() {
+      return isOpen();
+    },
     emit(event, data, callback) {
       if (closed) return;
       const id = callback ? nextId++ : undefined;
       const entry = { message: JSON.stringify({ event, data, id }), id, callback };
-      if (ws?.readyState === window.WebSocket.OPEN) send(entry);
+      if (isOpen()) send(entry);
       else outbox.push(entry);
     },
     on: (event, fn) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),

@@ -283,7 +283,7 @@ const AddressRow = ({
               tabIndex={0}
               role="img"
               aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
-              sx={{ color: address.trackWebsocket ? "#4CAF50" : "#777" }}
+              sx={{ color: address.trackWebsocket ? "#4CAF50" : "#a5a0c4" }}
             >
               {address.trackWebsocket ? "● On" : "○ Off"}
             </Typography>
