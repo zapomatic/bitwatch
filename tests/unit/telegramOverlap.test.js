@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 // not mocked below, so it still lets pending promises run

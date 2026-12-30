@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import memory from "../../server/lib/memory.js";

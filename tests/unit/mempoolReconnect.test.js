@@ -1,3 +1,4 @@
+import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import net from "node:net";
