@@ -582,6 +582,13 @@ body {
   border-bottom: 1px solid rgba(77, 244, 255, 0.2);
 }
 
+/* MUI removes the browser's focus outline from sort labels */
+.crystal-table-header .MuiTableSortLabel-root:focus-visible {
+  outline: 2px solid var(--theme-secondary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 /* Typography */
 .crystal-text {
   color: var(--theme-text);

@@ -30,6 +30,7 @@ const BalanceCell = ({
   const renderMonitoringIcon = () => {
     // Individual address row - must have monitoring status
     if (monitor) {
+      const typeLabel = type.replace("_", " ");
       if (!monitoringSetting) {
         console.error(
           `Missing monitoring setting for ${type} on address ${dataTestId}`
@@ -38,7 +39,7 @@ const BalanceCell = ({
           <WarningIcon
             className="crystal-text-warning"
             sx={{ fontSize: "1rem" }}
-            aria-label={`Missing monitoring setting for ${type}`}
+            titleAccess={`Missing monitoring setting for ${typeLabel}`}
             data-testid={`${dataTestId}-${type}-alert-icon`}
           />
         );
@@ -48,14 +49,14 @@ const BalanceCell = ({
         <CheckCircleIcon
           className="crystal-text-success"
           sx={{ fontSize: "1rem" }}
-          aria-label={`Auto-accept monitoring for ${type}`}
+          titleAccess={`Auto-accept monitoring for ${typeLabel}`}
           data-testid={`${dataTestId}-auto-accept-icon`}
         />
       ) : (
         <NotificationsActiveIcon
           className="crystal-text-warning"
           sx={{ fontSize: "1rem" }}
-          aria-label={`Alert monitoring for ${type}`}
+          titleAccess={`Alert monitoring for ${typeLabel}`}
           data-testid={`${dataTestId}-alert-icon`}
         />
       );
