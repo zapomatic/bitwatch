@@ -177,3 +177,44 @@ test("delete buttons are red and a configured notification bell is green", async
   await expect(page.getByTestId("Savings-notify-button")).toHaveCSS("color", success);
   await expect(page.getByTestId("Empty-notify-button")).toHaveCSS("color", "rgb(255, 255, 255)");
 });
+
+test("a collapsed extended key or descriptor stays collapsed when its address count changes", async ({
+  page,
+}) => {
+  const derived = (prefix, count) =>
+    Array.from({ length: count }, (_, index) => {
+      const amounts = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
+      return { address: `${prefix}${index}`, name: `${prefix} ${index}`, actual: amounts, expect: amounts };
+    });
+  const withDerived = (count) => ({
+    Savings: {
+      addresses: [],
+      extendedKeys: [
+        { name: "Key", key: "xpubKey", derivationPath: "m/0", addresses: derived("keyAddr", count) },
+      ],
+      descriptors: [
+        { name: "Desc", descriptor: "pkh(xpubDesc/0/*)", addresses: derived("descAddr", count) },
+      ],
+    },
+  });
+  await openApp(page, { collections: withDerived(1) });
+  await expect(page.getByTestId("xpubKey-expanded")).toBeVisible();
+  await expect(page.getByTestId("pkh(xpubDesc/0/*)-expanded")).toBeVisible();
+
+  for (const id of ["xpubKey", "pkh(xpubDesc/0/*)"]) {
+    await page.getByTestId(`${id}-expand-button`).click();
+    await expect(page.getByTestId(`${id}-expand-button`)).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId(`${id}-expanded`)).toBeHidden();
+  }
+
+  // Background polling derives a second address for each set
+  socket.send(JSON.stringify({ event: "updateState", data: { collections: withDerived(2) } }));
+  // The header's address count shows the new total, and its rows are not rendered while collapsed
+  await expect(page.getByTestId("xpubKey-row").getByText("2", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("pkh(xpubDesc/0/*)-row").getByText("2", { exact: true })).toBeVisible();
+
+  for (const id of ["xpubKey", "pkh(xpubDesc/0/*)"]) {
+    await expect(page.getByTestId(`${id}-expand-button`)).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId(`${id}-expanded`)).toBeHidden();
+  }
+});
