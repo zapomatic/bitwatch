@@ -1,4 +1,7 @@
 :root {
+  /* Native controls such as the select popup follow the dark theme */
+  color-scheme: dark;
+
   /* Primary Colors */
   --theme-primary: #ff61d8;
   --theme-secondary: #4df4ff;
@@ -303,8 +306,10 @@ body {
   transition: all 0.3s ease;
 }
 
-.crystal-input:focus {
-  outline: none;
+.crystal-input:focus,
+.data-item .crystal-input:focus {
+  outline: 2px solid var(--theme-secondary);
+  outline-offset: 1px;
   border-color: var(--theme-secondary);
   box-shadow: 0 0 10px var(--theme-glow-secondary);
 }
@@ -352,6 +357,16 @@ body {
   padding: 12px;
   font-size: 1rem;
   letter-spacing: 0.05em;
+}
+
+.crystal-input::placeholder {
+  color: rgba(182, 247, 255, 0.72);
+  opacity: 1;
+}
+
+.crystal-input option {
+  background-color: var(--theme-surface);
+  color: var(--theme-text);
 }
 
 .data-item select.crystal-input {
@@ -621,6 +636,36 @@ body {
   border-radius: 4px;
 }
 
+/* Keyboard focus ring. MUI removes the browser's own from its buttons. */
+.MuiButton-root:focus-visible,
+.MuiIconButton-root:focus-visible,
+.crystal-toggle-button:focus-visible,
+.crystal-link:focus-visible,
+header a:focus-visible,
+footer a:focus-visible {
+  outline: 2px solid var(--theme-secondary);
+  outline-offset: 2px;
+  /* Keeps the next button of a group from painting over the ring */
+  z-index: 1;
+}
+
+/* The title clips its overflow, so leave room inside it for the brand link's ring */
+header h1.MuiTypography-root {
+  margin: -4px;
+  padding: 4px;
+}
+
+/* A switch is focused through its hidden input, and clips anything outside it */
+.MuiSwitch-switchBase.Mui-focusVisible {
+  outline: 2px solid var(--theme-secondary);
+  outline-offset: -2px;
+}
+
+/* Dialog fields and selects already thicken their border to 2px on focus */
+.MuiOutlinedInput-root.Mui-focused:not(.Mui-error) .MuiOutlinedInput-notchedOutline {
+  border-color: var(--theme-secondary);
+}
+
 /* Typography */
 .crystal-text {
   color: var(--theme-text);
@@ -799,6 +844,11 @@ body {
   .crystal-panel::after,
   .crystal-button-primary::after,
   .crystal-toggle-button.active::after {
+    animation: none;
+  }
+
+  /* Three classes, to outrank MUI's own focus ripple animation */
+  .MuiTouchRipple-root .MuiTouchRipple-ripple .MuiTouchRipple-childPulsate {
     animation: none;
   }
 }

@@ -49,8 +49,23 @@ const Configs = {
   },
 };
 
+// @mui/utils is not a declared client dependency, so write the usual clip styles
+const visuallyHidden = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
+};
+
 function Config() {
   const [loaded, setLoaded] = useState(false);
+  // count changes on every preset click so the same message is announced again
+  const [presetStatus, setPresetStatus] = useState({ message: "", count: 0 });
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [saving, setSaving] = useState(false);
   const [updateAllAddresses, setUpdateAllAddresses] = useState(false);
@@ -76,6 +91,14 @@ function Config() {
       setNotification((previous) => ({ ...previous, open: false }));
     });
   }, []);
+
+  const applyPreset = (preset, message) => {
+    setConfig((previous) => ({ ...previous, ...preset }));
+    setPresetStatus((previous) => ({
+      message,
+      count: previous.count + 1,
+    }));
+  };
 
   const handleCloseNotification = () => {
     setNotification((prev) => ({ ...prev, open: false }));
@@ -135,7 +158,7 @@ function Config() {
                   setConfig({ ...config, [key]: e.target.checked })
                 }
                 inputProps={{
-                  "aria-label": Configs[key].label,
+                  "aria-describedby": `${key}-help`,
                   "data-testid": `config-${key}`,
                 }}
               />
@@ -144,6 +167,7 @@ function Config() {
           />
           {Configs[key].help && (
             <Typography
+              id={`${key}-help`}
               variant="caption"
               sx={{
                 color: "var(--theme-accent)",
@@ -173,6 +197,7 @@ function Config() {
           <Box
             role="group"
             aria-labelledby="default-monitor-heading"
+            aria-describedby={`${key}-help`}
             sx={{ mt: 2 }}
           >
             <MonitorSettings
@@ -193,7 +218,6 @@ function Config() {
                   checked={updateAllAddresses}
                   onChange={(e) => setUpdateAllAddresses(e.target.checked)}
                   inputProps={{
-                    "aria-label": "Update all saved addresses",
                     "data-testid": "config-update-all-addresses",
                   }}
                 />
@@ -203,6 +227,7 @@ function Config() {
           </Box>
           {Configs[key].help && (
             <Typography
+              id={`${key}-help`}
               variant="caption"
               sx={{
                 color: "var(--theme-accent)",
@@ -230,10 +255,12 @@ function Config() {
           onChange={(e) => setConfig({ ...config, [key]: e.target.value })}
           style={{ width: "100%" }}
           aria-label={Configs[key].label}
+          aria-describedby={`${key}-help`}
           data-testid={`config-${key}`}
         />
         {Configs[key].help && (
           <Typography
+            id={`${key}-help`}
             variant="caption"
             sx={{
               color: "var(--theme-accent)",
@@ -269,7 +296,10 @@ function Config() {
             <Button
               className="crystal-button"
               onClick={() =>
-                setConfig((previous) => ({ ...previous, ...PRIVATE_CONFIG }))
+                applyPreset(
+                  PRIVATE_CONFIG,
+                  "Local node preset loaded. Save Configuration to apply."
+                )
               }
               sx={{
                 background: "var(--theme-surface)",
@@ -287,7 +317,10 @@ function Config() {
             <Button
               className="crystal-button"
               onClick={() =>
-                setConfig((previous) => ({ ...previous, ...DEFAULT_CONFIG }))
+                applyPreset(
+                  DEFAULT_CONFIG,
+                  "Public API preset loaded. Save Configuration to apply."
+                )
               }
               sx={{
                 background: "var(--theme-surface)",
@@ -331,6 +364,15 @@ function Config() {
             </Button>
           </Box>
         </div>
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="config-preset-status"
+        style={visuallyHidden}
+      >
+        <span key={presetStatus.count}>{presetStatus.message}</span>
       </div>
 
       <CrystalNotification

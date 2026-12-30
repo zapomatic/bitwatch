@@ -102,7 +102,8 @@ test.describe("header and toolbar at desktop size", () => {
   test("the header logo has at least 8px before the Bitwatch title", async ({ page }) => {
     await openApp(page, { collections: populated });
     const logo = await page.locator("header img").boundingBox();
-    const title = await page.locator("h1").boundingBox();
+    // The h1 box is wider than its text, to leave room for the link's focus ring
+    const title = await page.locator("h1 a").boundingBox();
     expect(title.x - (logo.x + logo.width)).toBeGreaterThanOrEqual(8);
   });
 
@@ -153,14 +154,22 @@ test.describe("header and toolbar at desktop size", () => {
     }
   });
 
-  test("the main padding clears the footer at every width", async ({ page }) => {
+  test("page content ends above the footer at every width", async ({ page }) => {
     await openApp(page, { collections: populated, websocketState: "DISCONNECTED", apiState: "BACKOFF", queueLength: 12 });
     await expect(page.getByText("API: BACKOFF (12)")).toBeVisible();
     for (const width of [900, 920, 950, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      const footer = await page.locator("footer").boundingBox();
-      const pb = await page.locator("main").evaluate((el) => parseFloat(window.getComputedStyle(el).paddingBottom));
-      expect(pb).toBeGreaterThanOrEqual(footer.height);
+      const { main, content, footer } = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        main.scrollTop = main.scrollHeight;
+        return {
+          main: main.getBoundingClientRect().bottom,
+          content: main.firstElementChild.getBoundingClientRect().bottom,
+          footer: document.querySelector("footer").getBoundingClientRect().top,
+        };
+      });
+      expect(main).toBeLessThanOrEqual(footer);
+      expect(content).toBeLessThanOrEqual(footer);
     }
   });
 
@@ -246,7 +255,7 @@ test("Show link previews is disabled for plain text links and its saved value is
 
 test("the Clear buttons use the standard crystal button style", async ({ page }) => {
   await openIntegrations(page, { chatId: "123" });
-  const clear = page.getByRole("button", { name: "Clear", exact: true });
+  const clear = page.getByRole("button", { name: /^Clear / });
   await expect(clear).toHaveCount(2);
   for (const button of await clear.all()) {
     await expect(button).toHaveClass(/crystal-button/);

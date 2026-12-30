@@ -121,10 +121,7 @@ export default function StatusFooter({ onVersion }) {
     <Box
       component="footer"
       sx={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
+        flexShrink: 0,
         backgroundColor: "var(--theme-surface)",
         borderTop: "1px solid rgba(77, 244, 255, 0.3)",
         backdropFilter: "blur(5px)",
