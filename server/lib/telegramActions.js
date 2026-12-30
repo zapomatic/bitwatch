@@ -1,5 +1,6 @@
 import memory from "./memory.js";
 import logger from "./logger.js";
+import normalizeUrl from "./normalizeUrl.js";
 import enqueue from "./queue/enqueue.js";
 import emitState from "./emitState.js";
 import listAddresses from "./listAddresses.js";
@@ -36,7 +37,9 @@ export const formatAddressLink = (address) => {
   const target = memory.db.telegram?.linkTarget || "api";
   if (target === "none") return escapeHtml(address);
   const base =
-    target === "public" ? PUBLIC_MEMPOOL : memory.db.api || PUBLIC_MEMPOOL;
+    target === "public"
+      ? PUBLIC_MEMPOOL
+      : normalizeUrl(memory.db.api) || PUBLIC_MEMPOOL;
   return `<a href="${escapeHtml(base)}/address/${escapeHtml(
     address
   )}">${escapeHtml(address)}</a>`;
