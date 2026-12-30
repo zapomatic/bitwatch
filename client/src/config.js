@@ -59,22 +59,3 @@ export const DEFAULT_ADDRESS_FORM = {
   expect: DEFAULT_EXPECTED_BALANCES,
   monitor: defaultMonitorSettings,
 };
-
-export const DEFAULT_EXTENDED_KEY_FORM = {
-  name: "",
-  key: "",
-  gapLimit: DEFAULT_GAP_LIMIT,
-  initialAddresses: DEFAULT_INITIAL_ADDRESSES,
-  derivationPath: "",
-  skip: DEFAULT_SKIP_ADDRESSES,
-  monitor: defaultMonitorSettings,
-};
-
-export const DEFAULT_DESCRIPTOR_FORM = {
-  name: "",
-  descriptor: "",
-  gapLimit: DEFAULT_GAP_LIMIT,
-  initialAddresses: DEFAULT_INITIAL_ADDRESSES,
-  skip: DEFAULT_SKIP_ADDRESSES,
-  monitor: defaultMonitorSettings,
-};
