@@ -1,6 +1,7 @@
 import createWsServer from "../lib/wsServer.js";
 import memory from "../lib/memory.js";
 import logger from "../lib/logger.js";
+import fullState from "../lib/fullState.js";
 import isAllowedOrigin, { isAllowedHost } from "../lib/isAllowedOrigin.js";
 import handlers from "./handlers.js";
 
@@ -46,10 +47,7 @@ function onConnection(socket) {
   const ip = socket.address.replace("::ffff:", "");
   logger.websocket(`Socket connected from ${ip} (ID: ${socketID})`);
 
-  socket.emit("updateState", {
-    collections: memory.db.collections,
-    monitor: memory.db.monitor,
-  });
+  socket.emit("updateState", fullState());
 
   for (const [event, handler] of Object.entries(handlers())) {
     socket.on(event, async (data = {}, reply) => {

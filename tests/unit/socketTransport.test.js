@@ -45,17 +45,19 @@ test("a malformed extended key returns an ack with an error and the server keeps
 test("requestState replies only to the requesting client", async (t) => {
   const first = await connect(t, url);
   const second = await connect(t, url);
-  // Initial updates omit the API endpoint. Request-state updates include it.
+  // Takes the state sent on connect first, so later updates are request replies
+  await emitWithAck(second, 0, "getConfig");
   const isRequestedState = ({ event, data }) => event === "updateState" && "api" in data;
   const extraUpdates = [];
   second.on("message", (raw) => {
     const message = JSON.parse(raw);
     if (isRequestedState(message)) extraUpdates.push(message);
   });
+  await emitWithAck(first, 1, "getConfig");
   const update = waitForMessage(first, isRequestedState);
   assert.deepEqual(await emitWithAck(first, 0, "requestState"), { success: true });
   assert.ok((await update).data.collections);
-  await emitWithAck(second, 0, "getConfig");
+  await emitWithAck(second, 1, "getConfig");
   assert.deepEqual(extraUpdates, []);
 });
 
