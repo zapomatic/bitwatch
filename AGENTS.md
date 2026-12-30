@@ -4,7 +4,7 @@
 
 Run `npm run check` (lint and unit tests, a few seconds). Use the Node version in `.nvmrc`, and run `npm ci` first if `node_modules` is missing or `package-lock.json` has changed.
 
-Leave the browser suite (`npm run test:e2e`) to CI unless the change touches `tests/e2e` or you are debugging a browser failure. It takes several minutes and uses fixed ports, so only one checkout can run it at a time.
+Leave the browser suite (`npm run test:e2e`) to CI unless the change touches `tests/e2e` or you are debugging a browser failure. It takes a few minutes. To run it while another checkout is running it too, give this one its own ports with `E2E_PORT_OFFSET`, such as `CI=1 E2E_PORT_OFFSET=100 npm run test:e2e`.
 
 ## Changelog
 

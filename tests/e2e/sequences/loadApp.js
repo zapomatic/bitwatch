@@ -9,9 +9,6 @@ export default async (page) => {
   await page.waitForSelector("text=bitwatch");
   console.log("Page loaded");
 
-  // Small delay to ensure page is fully loaded
-  await page.waitForTimeout(1000);
-
   // Wait for status indicators to be present
   console.log("Waiting for status indicators...");
   await page.waitForSelector('[data-testid="bitwatch-socket-status"]');

@@ -1,14 +1,7 @@
 import { expect } from "@playwright/test";
 
 export default async (page, testId, options = {}) => {
-  const {
-    timeout = 10000,
-    exact = false,
-    allowOverlay = false,
-    force = false,
-  } = options;
-
-  // console.log(`Waiting for element with testId: ${testId}`);
+  const { timeout = 10000, allowOverlay = false } = options;
 
   // Get the element using data-testid
   const element = page.getByTestId(testId);
@@ -26,39 +19,7 @@ export default async (page, testId, options = {}) => {
     ).toHaveCount(0, { timeout });
   }
 
-  // Wait for the element to be stable with retries
-  let retries = 3;
-  while (retries > 0) {
-    try {
-      await page.waitForFunction(
-        (id) => {
-          const element = document.querySelector(`[data-testid="${id}"]`);
-          if (!element) return false;
-          const rect = element.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0;
-        },
-        testId,
-        { timeout: timeout / 3 }
-      );
-      break;
-    } catch (error) {
-      retries--;
-      if (retries === 0) throw error;
-      console.log(`Element not stable, retrying... (${retries} attempts left)`);
-      await page.waitForTimeout(1000);
-    }
-  }
-
-  // Scroll element into view if needed
-  await element.scrollIntoViewIfNeeded();
-
-  // Click with stability checks
-  if (exact) {
-    console.log(`Clicking exact element with testId: ${testId}`);
-    await element.first().click({ timeout, force });
-  } else {
-    console.log(`Clicking element with testId: ${testId}`);
-    await element.click({ timeout, force });
-  }
-  await page.waitForTimeout(350);
+  // click() itself waits until the element is stable and nothing covers it
+  console.log(`Clicking element with testId: ${testId}`);
+  await element.click({ timeout });
 };

@@ -85,9 +85,17 @@ export default async (page, address, expectedBalances, parentKey = null) => {
   }
 
   // Click the refresh button and wait for loading state
-  await findAndClick(page, `${address}-refresh-button`, {
-    force: true,
-  });
+  await findAndClick(page, `${address}-refresh-button`);
+
+  // The button is disabled until the server has queued the refresh, and the row
+  // shows a spinner until it finishes. The balance text alone is not enough: it
+  // may already match while the request is still waiting to run.
+  await expect(refreshButton).toBeEnabled();
+  await page
+    .getByTestId(`${address}-row`)
+    .getByLabel("Balance update queued")
+    .first()
+    .waitFor({ state: "hidden" });
 
   console.log("Refreshed balance for", address);
 

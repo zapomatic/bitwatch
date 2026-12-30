@@ -12,7 +12,7 @@
   },
   "scripts": {
     "start": "node build.mjs --serve 3118",
-    "start:e2e": "node build.mjs --serve 3120 --no-reload",
+    "start:e2e": "node build.mjs --serve ${PORT:-3120} --no-reload",
     "build": "node build.mjs"
   },
   "devDependencies": {

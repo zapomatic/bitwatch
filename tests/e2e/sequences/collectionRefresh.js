@@ -1,13 +1,14 @@
 import { expect } from "@playwright/test";
 import testData from "../../../test-data/keys.json" with { type: "json" };
 import findAndClick from "../lib/findAndClick.js";
+import { mockApi } from "../lib/ports.js";
 
 export default async (page) => {
   const address = testData.plain.zapomatic;
   const balance = page.getByTestId(`${address}-chain-in`);
   await expect(balance).toHaveText("0.00010000 ₿");
 
-  const mockEndpoint = `http://localhost:3006/api/address/${address}`;
+  const mockEndpoint = `${mockApi}/api/address/${address}`;
   const initialResponse = await page.request.get(mockEndpoint);
   expect(initialResponse.ok()).toBe(true);
   const initialBalance = await initialResponse.json();

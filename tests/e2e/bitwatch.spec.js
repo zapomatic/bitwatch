@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import testData from "../../test-data/keys.json" with { type: 'json' };
 import findAndClick from "./lib/findAndClick.js";
+import { mockApi } from "./lib/ports.js";
+import setMonitoring from "./lib/setMonitoring.js";
 import loadApp from "./sequences/loadApp.js";
 import toolbarLayout from "./sequences/toolbarLayout.js";
 import configurationPage from "./sequences/configurationPage.js";
@@ -76,32 +78,16 @@ test.describe("Bitwatch", () => {
     await findAndClick(page, "settings-button");
     console.log("Settings opened");
 
-    // Wait for configuration page to be fully loaded
-    await page.waitForSelector('[data-testid="config-update-all-addresses"]', { state: 'visible' });
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500); // Small delay to ensure UI is stable
+    // The form shows the public API until the saved configuration arrives
+    await expect(page.getByTestId("config-api")).toHaveValue(mockApi);
 
-    // Set all monitor settings to alert
-    await page.click('[data-testid="address-monitor-chain-in"]');
-    await page.waitForSelector('[data-testid="address-monitor-chain-in-auto-accept"]', { state: 'visible' });
-    await page.click('[data-testid="address-monitor-chain-in-auto-accept"]');
-    await page.waitForTimeout(100); // Small delay to let animations complete
+    await setMonitoring(page, {
+      chain_in: "auto-accept",
+      chain_out: "auto-accept",
+      mempool_in: "auto-accept",
+      mempool_out: "alert",
+    });
 
-    await page.click('[data-testid="address-monitor-chain-out"]');
-    await page.waitForSelector('[data-testid="address-monitor-chain-out-auto-accept"]', { state: 'visible' });
-    await page.click('[data-testid="address-monitor-chain-out-auto-accept"]');
-    await page.waitForTimeout(100);
-
-    await page.click('[data-testid="address-monitor-mempool-in"]');
-    await page.waitForSelector('[data-testid="address-monitor-mempool-in-auto-accept"]', { state: 'visible' });
-    await page.click('[data-testid="address-monitor-mempool-in-auto-accept"]');
-    await page.waitForTimeout(100);
-
-    await page.click('[data-testid="address-monitor-mempool-out"]');
-    await page.waitForSelector('[data-testid="address-monitor-mempool-out-alert"]', { state: 'visible' });
-    await page.click('[data-testid="address-monitor-mempool-out-alert"]');
-    await page.waitForTimeout(100);
-    
     // Enable update all addresses
     await page.waitForSelector('[data-testid="config-update-all-addresses"]', { state: 'visible' });
     // A forced click can miss on a busy machine, so retry until it is checked

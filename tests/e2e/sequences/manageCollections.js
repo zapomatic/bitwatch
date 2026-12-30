@@ -62,8 +62,7 @@ export default async (page) => {
   console.log("Clicked sort by name first time (descending)");
 
   // Verify descending sort order first
-  const namesDesc = await getCollectionNames(page);
-  expect(namesDesc).toEqual(["Test 42", "Test 2", "Donations Collection"]);
+  await expect.poll(() => getCollectionNames(page)).toEqual(["Test 42", "Test 2", "Donations Collection"]);
   console.log("Verified descending sort order");
 
   // Click again for ascending
@@ -71,8 +70,7 @@ export default async (page) => {
   console.log("Clicked sort by name second time (ascending)");
 
   // Verify ascending sort order
-  const namesAsc = await getCollectionNames(page);
-  expect(namesAsc).toEqual(["Donations Collection", "Test 2", "Test 42"]);
+  await expect.poll(() => getCollectionNames(page)).toEqual(["Donations Collection", "Test 2", "Test 42"]);
   console.log("Verified ascending sort order");
 
   // Test sorting by name back to descending
@@ -80,8 +78,7 @@ export default async (page) => {
   console.log("Clicked sort by name third time (back to descending)");
 
   // Verify back to descending sort order
-  const namesDescAgain = await getCollectionNames(page);
-  expect(namesDescAgain).toEqual(["Test 42", "Test 2", "Donations Collection"]);
+  await expect.poll(() => getCollectionNames(page)).toEqual(["Test 42", "Test 2", "Donations Collection"]);
   console.log("Verified back to descending sort order");
 
   await saveCollapsedState(page, "Test 42");

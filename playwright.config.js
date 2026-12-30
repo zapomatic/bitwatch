@@ -1,17 +1,18 @@
 // @ts-check
 import { defineConfig } from "@playwright/test";
+import { apiPort, clientPort, mockApi, serverPort } from "./tests/e2e/lib/ports.js";
 
 export default defineConfig({
   testDir: "./tests/e2e",
   use: {
-    baseURL: "http://localhost:3120",
+    baseURL: `http://localhost:${clientPort}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   webServer: [
     {
       command: "node tests/e2e/api.mock.js",
-      port: 3006,
+      port: apiPort,
       timeout: 60000,
       reuseExistingServer: !process.env.CI,
       stdout: "pipe",
@@ -19,8 +20,12 @@ export default defineConfig({
     },
     {
       command: "node tests/e2e/start-server.js",
-      env: { NODE_ENV: "test", PORT: "3119" },
-      port: 3119,
+      env: {
+        NODE_ENV: "test",
+        PORT: String(serverPort),
+        MEMPOOL_API: mockApi,
+      },
+      port: serverPort,
       timeout: 60000,
       reuseExistingServer: false,
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
@@ -29,7 +34,8 @@ export default defineConfig({
     },
     {
       command: "cd client && npm run start:e2e",
-      port: 3120,
+      env: { PORT: String(clientPort) },
+      port: clientPort,
       timeout: 60000,
       reuseExistingServer: !process.env.CI,
     },
