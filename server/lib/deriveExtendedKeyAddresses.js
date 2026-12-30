@@ -1,16 +1,11 @@
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
-import logger from "./logger.js";
 import {
-  getKeyNetwork,
-  getAddressType,
-  singleKeyError,
-} from "./extendedKeyUtils.js";
+  deriveChild,
+  MAX_CHILD_INDEX,
+  parseExtendedPublicKey,
+} from "./bitcoin.js";
+import logger from "./logger.js";
+import { getAddressType, singleKeyError } from "./extendedKeyUtils.js";
 import { scriptAddress } from "./scriptAddress.js";
-
-const bip32 = BIP32Factory(ecc);
-
-const MAX_DERIVATION_INDEX = 0x7fffffff;
 
 const parseDerivationPath = (derivationPath) => {
   const path = (derivationPath || "m/0").trim();
@@ -25,7 +20,7 @@ const parseDerivationPath = (derivationPath) => {
     if (!match) return null;
 
     const index = Number(match[1]);
-    if (!Number.isSafeInteger(index) || index > MAX_DERIVATION_INDEX) {
+    if (!Number.isSafeInteger(index) || index > MAX_CHILD_INDEX) {
       return null;
     }
 
@@ -46,8 +41,8 @@ const deriveBaseNode = (node, pathParts) => {
   // the key already represents that path, so only derive the suffix after the
   // key's encoded depth. This keeps hardened origin metadata usable without
   // pretending that an xpub can derive private-only branches.
-  if (node.isNeutered() && pathParts.some(({ hardened }) => hardened)) {
-    const keyDepth = Number(node.depth);
+  if (pathParts.some(({ hardened }) => hardened)) {
+    const keyDepth = node.depth;
     const suffix = pathParts.slice(keyDepth);
 
     if (
@@ -64,18 +59,10 @@ const deriveBaseNode = (node, pathParts) => {
     pathToDerive = suffix;
   }
 
-  let baseNode = node;
-  for (const { index, hardened } of pathToDerive) {
-    baseNode = hardened
-      ? baseNode.deriveHardened(index)
-      : baseNode.derive(index);
-    if (!baseNode) {
-      logger.error("Failed to derive path");
-      return null;
-    }
-  }
-
-  return baseNode;
+  return pathToDerive.reduce(
+    (parent, { index }) => deriveChild(parent, index),
+    node
+  );
 };
 
 const DERIVE_ERROR =
@@ -103,21 +90,8 @@ export const deriveExtendedKeyAddresses = ({
     return null;
   }
 
-  // Get network for the key
-  const network = getKeyNetwork(key);
-  if (!network) {
-    logger.error("Invalid key format");
-    return null;
-  }
-
-  // Decode the extended key
-  let node;
-  // fromBase58 will throw if invalid, we'll let it return undefined
-  node = bip32.fromBase58(key, network);
-  if (!node) {
-    logger.error("Failed to decode extended key");
-    return null;
-  }
+  // Throws if the key is not valid
+  const node = parseExtendedPublicKey(key);
 
   // Parse derivation path and get the base node
   const pathParts = parseDerivationPath(derivationPath);
@@ -138,21 +112,11 @@ export const deriveExtendedKeyAddresses = ({
   for (let i = 0; i < count; i++) {
     // For the initial set, use actualStartIndex, then continue sequentially
     const derivationIndex = i === 0 ? actualStartIndex : actualStartIndex + i;
-    const child = baseNode.derive(derivationIndex);
-    if (!child) {
-      logger.error(`Failed to derive child at index ${derivationIndex}`);
-      return null;
-    }
-
+    const { publicKey } = deriveChild(baseNode, derivationIndex);
     const address = scriptAddress({
       type: addressType,
-      pubkeys: [child.publicKey],
+      pubkeys: [publicKey],
     });
-
-    if (!address) {
-      logger.error(`Failed to generate address at index ${derivationIndex}`);
-      return null;
-    }
 
     addresses.push({
       address,

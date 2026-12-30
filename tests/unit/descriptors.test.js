@@ -173,7 +173,7 @@ test("a batch reports the first index it could not derive", () => {
   assert.deepEqual(deriveAddresses(`wpkh(${A}/0/*)`, 0x7fffffff, 2), {
     success: false,
     error:
-      "Failed to derive address at index 2147483648: Missing private key for hardened child key",
+      "Failed to derive address at index 2147483648: An address index must be a whole number from 0 to 2147483647",
   });
   assert.deepEqual(deriveAddresses("wpkh(nonsense)", 2, 1, 3), {
     success: false,

@@ -8,6 +8,7 @@ import getAddressObj from "../getAddressObj.js";
 import listAddresses from "../listAddresses.js";
 import handleBalanceUpdate from "../handleBalanceUpdate.js";
 import savedKeyError from "../savedKeyError.js";
+import { PRIVATE_KEY_ERROR } from "../extendedKeyUtils.js";
 const testMode = process.env.NODE_ENV === "test";
 const emitQueueState = () =>
   emitState({
@@ -60,9 +61,10 @@ const runQueue = async () => {
     const original = target?.address;
     if (!original) continue;
 
-    // A balance would always be zero, so show why instead of asking for one
+    // A balance would always be zero, so show why instead of asking for one. The
+    // addresses of a saved private key are real, so those are still checked.
     const keyError = savedKeyError(target.parentItem);
-    if (keyError) {
+    if (keyError && keyError !== PRIVATE_KEY_ERROR) {
       tasks.push(async () => {
         original.queued = false;
         original.error = true;

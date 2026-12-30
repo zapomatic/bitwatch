@@ -152,7 +152,7 @@ test("add and edit reject a descriptor that cannot be derived, whatever the batc
     [xpub, "Invalid descriptor: Unsupported descriptor type: "],
     [
       `wsh(multi(3,${xpub}/0/*,${xpub}/1/*))`,
-      "Invalid descriptor: Pubkey count cannot be less than m",
+      "Invalid descriptor: A multisig needs 1 to 16 keys and a threshold from 1 to the number of keys",
     ],
   ];
   // a failing index, and a count that derives nothing at all

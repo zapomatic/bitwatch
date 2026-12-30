@@ -1,14 +1,11 @@
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
-import logger from "./logger.js";
 import {
-  getKeyNetwork,
-  singleKeyError,
-  testnetKeyError,
-} from "./extendedKeyUtils.js";
+  deriveChild,
+  MAX_MULTISIG_KEYS,
+  parseExtendedPublicKey,
+} from "./bitcoin.js";
+import logger from "./logger.js";
+import { singleKeyError, unsupportedKeyError } from "./extendedKeyUtils.js";
 import { scriptAddress } from "./scriptAddress.js";
-
-const bip32 = BIP32Factory(ecc);
 
 // Derive addresses from a descriptor
 export const deriveAddresses = (descriptor, startIndex, count, skip = 0) => {
@@ -70,8 +67,8 @@ const compileKey = (key) => {
   const segments = path ? path.split("/") : ["*"];
 
   const step = (node, seg, index) => {
-    if (seg === "*") return node.derive(index);
-    if (/^\d+$/.test(seg)) return node.derive(parseInt(seg, 10));
+    if (seg === "*") return deriveChild(node, index);
+    if (/^\d+$/.test(seg)) return deriveChild(node, parseInt(seg, 10));
     // An xpub cannot derive hardened children, and parseInt would silently
     // turn "0'" or "0h" into "0", watching the wrong branch.
     throw new Error(
@@ -83,7 +80,7 @@ const compileKey = (key) => {
   const fixed = wildcard === -1 ? segments.length : wildcard;
   const base = segments
     .slice(0, fixed)
-    .reduce(step, bip32.fromBase58(xpub, getKeyNetwork(xpub)));
+    .reduce(step, parseExtendedPublicKey(xpub));
   const rest = segments.slice(fixed);
 
   return (index) =>
@@ -114,10 +111,15 @@ const parseDescriptor = (descriptor) => {
   return { wrappers, chain, isMulti, isSorted, threshold, keys };
 };
 
-// Why the keys give addresses that no wallet uses, or null
+// Why the keys cannot be used, or would give addresses that no wallet uses, or null
 const keysError = ({ chain, isMulti, keys }) => {
   const xpubs = keys.map((key) => splitKey(key).xpub);
-  if (isMulti) return xpubs.map(testnetKeyError).find(Boolean) ?? null;
+  if (isMulti) {
+    if (keys.length > MAX_MULTISIG_KEYS) {
+      return `Bitwatch supports at most ${MAX_MULTISIG_KEYS} keys in a multisig descriptor.`;
+    }
+    return xpubs.map(unsupportedKeyError).find(Boolean) ?? null;
+  }
   return (
     singleKeyError(xpubs[0]) ??
     (chain === "wsh" || chain === "sh,wsh"
@@ -164,10 +166,6 @@ export const compileDescriptor = (descriptor) => {
       pubkeys: isSorted ? pubs.sort(Buffer.compare) : pubs,
       threshold,
     });
-
-    if (!address) {
-      throw new Error("Failed to generate address");
-    }
 
     return {
       address,
