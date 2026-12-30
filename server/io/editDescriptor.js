@@ -6,6 +6,7 @@ import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
 import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
+import getDerivationCount from "../lib/getDerivationCount.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
 
@@ -60,9 +61,12 @@ export default async ({ data: { originalName, ...request }, io }) => {
   const invalidCounts = countsError(counts);
   const { skip, initialAddresses: count } = counts;
   const previousCount = existingDescriptor.initialAddresses || 5;
-  const sameDerivation =
-    data.descriptor === trim(existingDescriptor.descriptor) &&
-    skip === (existingDescriptor.skip || 0);
+  const sameSource = data.descriptor === trim(existingDescriptor.descriptor);
+  const sameDerivation = sameSource && skip === (existingDescriptor.skip || 0);
+  // Growing the range keeps every address beyond it. Any other change of the
+  // counts keeps those the wallet's activity still needs.
+  const grown = sameDerivation && count > previousCount;
+  const keepUsed = sameSource && !grown;
 
   let derived;
   // Earlier versions could save a descriptor without any addresses; those are
@@ -75,7 +79,19 @@ export default async ({ data: { originalName, ...request }, io }) => {
   ) {
     const result = invalidCounts
       ? { success: false, error: invalidCounts }
-      : deriveAddresses(data.descriptor, 0, count, skip);
+      : deriveAddresses(
+          data.descriptor,
+          0,
+          keepUsed
+            ? getDerivationCount({
+                addresses: existingDescriptor.addresses,
+                count,
+                skip,
+                gapLimit: counts.gapLimit,
+              })
+            : count,
+          skip
+        );
     if (!result.success) {
       // A fault in the descriptor itself is reported ahead of one in the counts
       const error = descriptorError(data.descriptor) ?? result.error;
@@ -100,7 +116,8 @@ export default async ({ data: { originalName, ...request }, io }) => {
       previousMonitor,
       monitor,
       derived,
-      keepTrailing: sameDerivation && count > previousCount,
+      keepTrailing: grown,
+      keepUnindexed: keepUsed,
     }),
   };
 
