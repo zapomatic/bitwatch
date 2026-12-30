@@ -23,6 +23,9 @@ export const createSocket = (url) => {
   let retryTimer;
   let staleTimer;
   let closed = false;
+  // Only the first connection attempt buffers requests. Later ones would replay
+  // changes the user was told nothing about, or had cancelled.
+  let initialConnecting = true;
   let nextId = 0;
   let delay = INITIAL_DELAY_MS;
 
@@ -43,16 +46,18 @@ export const createSocket = (url) => {
     const finish = () => {
       if (ws !== socket) return;
       ws = undefined;
+      initialConnecting = false;
       clearTimeout(staleTimer);
       // Sent requests may have already changed server state, so they are not
-      // replayed. Their callbacks get an error instead of never running.
-      const lost = [...acks.values()];
+      // replayed. Their callbacks, and those of requests never sent, get an
+      // error instead of never running.
+      const lost = [...acks.values(), ...outbox.splice(0).map((entry) => entry.callback)].filter(Boolean);
       acks.clear();
       if (!closed) {
         retryTimer = setTimeout(connect, delay);
         delay = Math.min(delay * 2, MAX_DELAY_MS);
       }
-      // After ws is cleared, so a callback that emits again goes to the outbox.
+      // Last, so that a callback that emits again fails at once
       settle(lost);
       if (opened) fire("disconnect");
     };
@@ -70,6 +75,7 @@ export const createSocket = (url) => {
     socket.onopen = () => {
       if (ws !== socket || closed) return;
       opened = true;
+      initialConnecting = false;
       delay = INITIAL_DELAY_MS;
       touch();
       for (const entry of outbox.splice(0)) send(entry);
@@ -104,7 +110,10 @@ export const createSocket = (url) => {
       return isOpen();
     },
     emit(event, data, callback) {
-      if (closed) return;
+      if (!initialConnecting && !isOpen()) {
+        if (callback) settle([callback]);
+        return;
+      }
       const id = callback ? nextId++ : undefined;
       const entry = { message: JSON.stringify({ event, data, id }), id, callback };
       if (isOpen()) send(entry);
@@ -124,13 +133,9 @@ export const createSocket = (url) => {
       closed = true;
       clearTimeout(retryTimer);
       clearTimeout(staleTimer);
-      // Nothing will reply after close, so settle what is pending rather than
-      // leave callers (and their disabled buttons) waiting forever.
-      const pending = [...acks.values(), ...outbox.map((entry) => entry.callback)];
-      outbox.length = 0;
-      acks.clear();
+      // Also settles what is pending: nothing will reply after close, and callers
+      // (and their disabled buttons) would wait forever.
       drop();
-      settle(pending.filter(Boolean));
     },
   };
 };
