@@ -68,3 +68,39 @@ test("the address count includes extended key and descriptor addresses", () => {
   assert.equal(addressCount, 4);
   assert.equal(calculateCollectionTotals({}).addressCount, 0);
 });
+
+test("errorMessage is the first errored single address's message", () => {
+  const totals = calculateCollectionTotals({
+    addresses: [
+      address({ chain_in: 5 }),
+      { ...address(), error: true, errorMessage: "Rate limited" },
+    ],
+  });
+  assert.equal(totals.hasError, true);
+  assert.equal(totals.errorMessage, "Rate limited");
+});
+
+test("errorMessage comes from an errored derived address", () => {
+  const totals = calculateCollectionTotals({
+    addresses: [address({ chain_in: 5 })],
+    extendedKeys: [
+      {
+        addresses: [
+          address({ chain_in: 1 }),
+          { ...address(), error: true, errorMessage: "Fulcrum timed out" },
+        ],
+      },
+    ],
+  });
+  assert.equal(totals.hasError, true);
+  assert.equal(totals.errorMessage, "Fulcrum timed out");
+});
+
+test("errorMessage is null when no address errored", () => {
+  const totals = calculateCollectionTotals({
+    addresses: [address({ chain_in: 5 })],
+    descriptors: [{ addresses: [address({ chain_in: 1 })] }],
+  });
+  assert.equal(totals.hasError, false);
+  assert.equal(totals.errorMessage, null);
+});

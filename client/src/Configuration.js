@@ -115,6 +115,21 @@ function Config() {
     );
   };
 
+  const renderHelp = (help) =>
+    help && (
+      <Typography
+        variant="caption"
+        sx={{
+          color: "var(--theme-accent)",
+          marginTop: "0.25rem",
+          display: "block",
+          fontSize: "0.75rem",
+        }}
+      >
+        {help}
+      </Typography>
+    );
+
   const renderConfigField = (key) => {
     if (key === "debugLogging") {
       return (
@@ -141,21 +156,7 @@ function Config() {
             }
             label={Configs[key].label}
           />
-          {Configs[key].help && (
-            <Typography
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {typeof Configs[key].help === "function"
-                ? Configs[key].help(config[key] ?? Configs[key].default)
-                : Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(Configs[key].help)}
         </div>
       );
     } else if (key === "monitor") {
@@ -200,19 +201,7 @@ function Config() {
               label="Update all saved addresses with these monitor settings"
             />
           </Box>
-          {Configs[key].help && (
-            <Typography
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(Configs[key].help)}
         </div>
       );
     }
@@ -231,21 +220,7 @@ function Config() {
           aria-label={Configs[key].label}
           data-testid={`config-${key}`}
         />
-        {Configs[key].help && (
-          <Typography
-            variant="caption"
-            sx={{
-              color: "var(--theme-accent)",
-              marginTop: "0.25rem",
-              display: "block",
-              fontSize: "0.75rem",
-            }}
-          >
-            {typeof Configs[key].help === "function"
-              ? Configs[key].help(config[key] ?? Configs[key].default)
-              : Configs[key].help}
-          </Typography>
-        )}
+        {renderHelp(Configs[key].help)}
       </div>
     );
   };

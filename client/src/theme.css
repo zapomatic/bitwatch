@@ -56,27 +56,9 @@ body {
   display: flex;
 }
 
-.crystal-flex-center {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.crystal-flex-between {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
 .crystal-flex-start {
   display: flex;
   justify-content: flex-start;
-  align-items: center;
-}
-
-.crystal-flex-end {
-  display: flex;
-  justify-content: flex-end;
   align-items: center;
 }
 
@@ -88,10 +70,6 @@ body {
 
 .crystal-gap-1 {
   gap: 4px;
-}
-
-.crystal-gap-2 {
-  gap: 8px;
 }
 
 /* Header Navigation Icons */
@@ -198,13 +176,6 @@ body {
   border-color: rgba(255, 97, 216, 0.2);
 }
 
-.crystal-table .address-subtable .crystal-table-header {
-  color: var(--theme-accent);
-  font-size: 0.9em;
-  border-bottom: 1px solid rgba(255, 97, 216, 0.15);
-  background: rgba(20, 20, 30, 0.8);
-}
-
 /* Collection Row Styling */
 .crystal-table .collection-row td {
   background: rgba(42, 27, 80, 0.8);
@@ -262,22 +233,6 @@ body {
   transform: none;
   box-shadow: none;
   cursor: not-allowed;
-}
-
-.crystal-button.success {
-  background: linear-gradient(135deg, var(--theme-success), var(--theme-secondary));
-  color: var(--theme-background);
-}
-
-/* Status Indicators */
-.status-check {
-  color: var(--theme-success);
-  text-shadow: 0 0 5px var(--theme-success);
-}
-
-.status-x {
-  color: var(--theme-danger);
-  text-shadow: 0 0 5px var(--theme-danger);
 }
 
 /* Animations */
@@ -491,55 +446,6 @@ body {
   animation: crystalShine 3s linear infinite;
 }
 
-.crystal-button-danger {
-  background: linear-gradient(135deg, var(--theme-danger), var(--theme-warning));
-  color: #000000;
-  text-shadow: 0 0 3px rgba(255, 87, 87, 0.3);
-}
-
-.crystal-button-danger:hover {
-  background: linear-gradient(135deg, var(--theme-warning), var(--theme-danger));
-  box-shadow: 0 0 12px var(--theme-glow-primary);
-}
-
-.crystal-button-surface {
-  background: var(--theme-surface);
-  color: var(--theme-text);
-}
-
-.crystal-button-surface:hover {
-  background: rgba(77, 244, 255, 0.1);
-  box-shadow: 0 0 10px var(--theme-glow-secondary);
-}
-
-/* Status Indicators */
-.crystal-status {
-  margin-bottom: 2rem;
-  text-align: right;
-}
-
-.crystal-status-success {
-  color: var(--theme-success);
-}
-
-.crystal-status-error {
-  color: var(--theme-danger);
-}
-
-.crystal-status-warning {
-  color: var(--theme-warning);
-}
-
-/* Crystal List Styling */
-.crystal-list {
-  margin: 0;
-  padding-left: 1.5rem;
-}
-
-.crystal-list li {
-  margin-bottom: 0.5rem;
-}
-
 /* Icon Button Variants */
 .crystal-icon-button {
   color: var(--theme-accent);
@@ -549,24 +455,6 @@ body {
 .crystal-icon-button:hover {
   color: var(--theme-secondary);
   text-shadow: 0 0 8px var(--theme-glow-secondary);
-}
-
-.crystal-icon-button-success {
-  color: var(--theme-success);
-}
-
-.crystal-icon-button-success:hover {
-  color: var(--theme-secondary);
-  text-shadow: 0 0 8px var(--theme-glow-success);
-}
-
-.crystal-icon-button-danger {
-  color: var(--theme-danger);
-}
-
-.crystal-icon-button-danger:hover {
-  color: var(--theme-warning);
-  text-shadow: 0 0 8px var(--theme-glow-primary);
 }
 
 /* Table Cell Variants */
@@ -600,10 +488,6 @@ body {
   color: var(--theme-secondary);
 }
 
-.crystal-text-accent {
-  color: var(--theme-accent);
-}
-
 .crystal-text-success {
   color: var(--theme-success);
 }
@@ -617,36 +501,6 @@ body {
 }
 
 /* Action Button Styling */
-.crystal-action-button {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
-  background: rgba(42, 27, 80, 0.5);
-  border: 1px solid rgba(77, 244, 255, 0.2);
-}
-
-.crystal-action-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: var(--crystal-gradient);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.crystal-action-button:hover::before {
-  opacity: 0.1;
-}
-
 .crystal-action-button-success {
   color: var(--theme-success);
   border-color: rgba(123, 255, 160, 0.3);
@@ -669,16 +523,6 @@ body {
   border-color: rgba(191, 123, 233, 0.5);
 }
 
-.crystal-action-button svg {
-  width: 18px;
-  height: 18px;
-  transition: transform 0.3s ease;
-}
-
-.crystal-action-button:hover svg {
-  transform: scale(1.1);
-}
-
 /* Crystal Toggle Group Styling */
 .crystal-toggle-group {
   display: flex;
@@ -693,81 +537,9 @@ body {
   justify-content: center;
 }
 
-.crystal-toggle-button {
-  color: var(--theme-text);
-  border: 1px solid rgba(77, 244, 255, 0.2);
-  padding: 4px 8px;
-  cursor: pointer;
-  font-size: 12px;
-  font-family: "Roboto Mono", monospace;
-  transition: all 0.3s ease;
-  background: var(--theme-surface);
-  position: relative;
-  overflow: hidden;
-  min-width: 40px;
-  flex: 0 1 auto;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  box-shadow: 0 0 5px rgba(77, 244, 255, 0.1);
-}
-
-.crystal-toggle-button:hover {
-  background: rgba(77, 244, 255, 0.1);
-  border-color: rgba(77, 244, 255, 0.4);
-  box-shadow: 0 0 10px rgba(77, 244, 255, 0.2);
-}
-
-.crystal-toggle-button.active {
-  background: linear-gradient(135deg, var(--theme-secondary), var(--theme-primary));
-  color: #000000;
-  text-shadow: 0 0 3px rgba(77, 244, 255, 0.3);
-  border-color: rgba(77, 244, 255, 0.5);
-  box-shadow: 
-    inset 0 0 10px rgba(255, 255, 255, 0.2),
-    0 0 10px var(--theme-glow-secondary);
-}
-
-.crystal-toggle-button:first-child {
-  border-radius: 3px 0 0 3px;
-}
-
-.crystal-toggle-button:last-child {
-  border-radius: 0 3px 3px 0;
-}
-
-.crystal-toggle-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--crystal-gradient);
-  opacity: 0.1;
-  pointer-events: none;
-}
-
-.crystal-toggle-button.active::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    45deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.1) 50%,
-    transparent 100%
-  );
-  transform: rotate(45deg);
-  animation: crystalShine 3s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .crystal-panel::after,
-  .crystal-button-primary::after,
-  .crystal-toggle-button.active::after {
+  .crystal-button-primary::after {
     animation: none;
   }
 }
