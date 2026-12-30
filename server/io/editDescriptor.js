@@ -1,6 +1,7 @@
 import memory, { normalizeNotify } from "../lib/memory.js";
 import logger, { getMonitorLog } from "../lib/logger.js";
 import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
+import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
@@ -54,27 +55,31 @@ export default async ({ data: { originalName, ...data }, io }) => {
     return { error: "Another descriptor with this descriptor string already exists" };
   }
 
-  const skip = (data.skip ?? existingDescriptor.skip) || 0;
-  const count = (data.initialAddresses ?? existingDescriptor.initialAddresses) || 5;
+  const counts = resolveCounts(data, existingDescriptor);
+  const invalidCounts = countsError(counts);
+  const { skip, initialAddresses: count } = counts;
   const previousCount = existingDescriptor.initialAddresses || 5;
   const sameDerivation =
     data.descriptor === existingDescriptor.descriptor &&
     skip === (existingDescriptor.skip || 0);
 
   let derived;
-  if (!sameDerivation || count !== previousCount) {
-    const result = deriveAddresses(data.descriptor, 0, count, skip);
-    // An empty batch (a count below one) has not shown the descriptor to be valid
-    const invalid =
-      (!result.success || !result.data.length) &&
-      descriptorError(data.descriptor);
-    if (invalid) {
-      logger.error(invalid);
-      return { error: invalid };
-    }
+  // Earlier versions could save a descriptor without any addresses; those are
+  // derived here
+  if (
+    invalidCounts ||
+    !sameDerivation ||
+    count !== previousCount ||
+    !existingDescriptor.addresses.length
+  ) {
+    const result = invalidCounts
+      ? { success: false, error: invalidCounts }
+      : deriveAddresses(data.descriptor, 0, count, skip);
     if (!result.success) {
-      logger.error(`Failed to derive addresses: ${result.error}`);
-      return { error: result.error || "Failed to derive addresses" };
+      // A fault in the descriptor itself is reported ahead of one in the counts
+      const error = descriptorError(data.descriptor) ?? result.error;
+      logger.error(error);
+      return { error };
     }
     derived = result.data;
   }
@@ -84,6 +89,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const updatedDescriptor = {
     ...existingDescriptor,
     ...data,
+    ...counts,
     // Without notify in the request, the existing override stays
     ...("notify" in data && { notify: normalizeNotify(data.notify) }),
     monitor: { ...monitor },

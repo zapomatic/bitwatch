@@ -274,3 +274,111 @@ test("editCollection trims the notification chat ID, and blank clears it", async
     });
   }
 });
+
+// The two kinds of entry that derive their addresses
+const derivedTargets = notifyTargets.slice(1).map((target) => ({
+  ...target,
+  data: { ...target.data, skip: 0, gapLimit: 2 },
+}));
+
+const invalidCounts = [
+  ...[0, -1, 1.5, "3"].map((value) => ["initialAddresses", value, "Initial Addresses must be a whole number of 1 or more"]),
+  ...[-1, 0.5, "1"].map((value) => ["skip", value, "Skip must be a whole number of 0 or more"]),
+  ...[-1, 0.5, "1"].map((value) => ["gapLimit", value, "Gap Limit must be a whole number of 0 or more"]),
+];
+
+for (const { add, edit, data, record } of derivedTargets) {
+  test(`${add} and ${edit} refuse counts that are out of range and change nothing`, async (t) => {
+    keepQueue(t);
+    const collections = { Cold: emptyCollection() };
+    await withDb(collections, true, async () => {
+      const call = (handler, override) =>
+        handlers()[handler]({
+          data: { collectionName: "Cold", ...data, ...override },
+          io: socketIO.io,
+        });
+      for (const [field, value, error] of invalidCounts) {
+        assert.deepEqual(await call(add, { [field]: value }), { error });
+        assert.deepEqual(collections, { Cold: emptyCollection() });
+      }
+
+      assert.deepEqual(await call(add), { success: true });
+      const saved = globalThis.structuredClone(collections);
+      for (const [field, value, error] of invalidCounts) {
+        assert.deepEqual(await call(edit, { [field]: value }), { error });
+        assert.deepEqual(collections, saved);
+      }
+    });
+  });
+
+  test(`${add} fills in omitted settings, and ${edit} keeps the saved ones`, async (t) => {
+    keepQueue(t);
+    const collections = { Cold: emptyCollection() };
+    const { initialAddresses, skip, gapLimit, monitor, ...required } = data;
+    const settings = () => {
+      const { initialAddresses, skip, gapLimit, monitor, addresses } = record(collections.Cold);
+      return { initialAddresses, skip, gapLimit, monitor, count: addresses.length };
+    };
+    await withDb(collections, true, async () => {
+      const call = (handler, override) =>
+        handlers()[handler]({
+          data: { collectionName: "Cold", ...required, ...override },
+          io: socketIO.io,
+        });
+      assert.deepEqual(await call(add), { success: true });
+      assert.deepEqual(settings(), {
+        initialAddresses: 5,
+        skip: 0,
+        gapLimit: 2,
+        monitor: { chain_in: "alert" },
+        count: 5,
+      });
+
+      const chosen = { initialAddresses: 3, skip: 1, gapLimit: 0 };
+      assert.deepEqual(await call(edit, chosen), { success: true });
+      assert.deepEqual(await call(edit), { success: true });
+      assert.deepEqual(settings(), {
+        ...chosen,
+        monitor: { chain_in: "alert" },
+        count: 3,
+      });
+    });
+  });
+
+  test(`${add} keeps a gap limit of 0`, async (t) => {
+    keepQueue(t);
+    const collections = { Cold: emptyCollection() };
+    await withDb(collections, true, async () => {
+      await handlers()[add]({
+        data: { collectionName: "Cold", ...data, gapLimit: 0 },
+        io: socketIO.io,
+      });
+      assert.equal(record(collections.Cold).gapLimit, 0);
+    });
+  });
+
+  // Earlier versions saved these when the count was below one or missing
+  test(`${edit} derives addresses for an entry saved without any`, async (t) => {
+    keepQueue(t);
+    for (const stored of [0, -1, undefined]) {
+      for (const change of [{ initialAddresses: 5 }, { initialAddresses: undefined }]) {
+        const existing = { ...data, initialAddresses: stored, addresses: [] };
+        const collections = {
+          Cold: {
+            ...emptyCollection(),
+            [add === "addExtendedKey" ? "extendedKeys" : "descriptors"]: [existing],
+          },
+        };
+        await withDb(collections, true, async () => {
+          const result = await handlers()[edit]({
+            data: { collectionName: "Cold", ...data, ...change },
+            io: socketIO.io,
+          });
+          assert.deepEqual(result, { success: true });
+          assert.equal(record(collections.Cold).initialAddresses, 5);
+          assert.equal(record(collections.Cold).addresses.length, 5);
+        });
+      }
+    }
+  });
+}

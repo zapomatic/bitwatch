@@ -4,6 +4,7 @@ import {
   deriveExtendedKeyAddresses,
   deriveError,
 } from "../lib/deriveExtendedKeyAddresses.js";
+import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import enqueue from "../lib/queue/enqueue.js";
 import remove from "../lib/queue/remove.js";
 import mempool from "../lib/mempool.js";
@@ -56,8 +57,14 @@ export default async ({ data: { originalName, ...data }, io }) => {
     return { error: conflict };
   }
 
-  const skip = (data.skip ?? existingKey.skip) || 0;
-  const count = (data.initialAddresses ?? existingKey.initialAddresses) || 5;
+  const counts = resolveCounts(data, existingKey);
+  const invalid = countsError(counts);
+  if (invalid) {
+    logger.error(invalid);
+    return { error: invalid };
+  }
+
+  const { skip, initialAddresses: count } = counts;
   const previousCount = existingKey.initialAddresses || 5;
   const sameDerivation =
     data.key === existingKey.key &&
@@ -65,7 +72,12 @@ export default async ({ data: { originalName, ...data }, io }) => {
     skip === (existingKey.skip || 0);
 
   let derived;
-  if (!sameDerivation || count !== previousCount) {
+  // Earlier versions could save a key without any addresses; those are derived here
+  if (
+    !sameDerivation ||
+    count !== previousCount ||
+    !existingKey.addresses.length
+  ) {
     derived = deriveExtendedKeyAddresses({
       key: data.key,
       skip,
@@ -84,6 +96,7 @@ export default async ({ data: { originalName, ...data }, io }) => {
   const updatedKey = {
     ...existingKey,
     ...data,
+    ...counts,
     // Without notify in the request, the existing override stays
     ...("notify" in data && { notify: normalizeNotify(data.notify) }),
     monitor: { ...monitor },

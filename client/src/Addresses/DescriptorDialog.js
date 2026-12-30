@@ -141,6 +141,7 @@ const DescriptorDialog = ({
                 helperText="Number of unused addresses before stopping derivation"
                 fullWidth
                 inputProps={{
+                  min: 0,
                   "data-testid": "descriptor-gap-input",
                   "aria-label": "Gap limit",
                 }}
@@ -158,6 +159,7 @@ const DescriptorDialog = ({
                 helperText="Number of addresses to derive initially"
                 fullWidth
                 inputProps={{
+                  min: 1,
                   "data-testid": "descriptor-initial-input",
                   "aria-label": "Initial addresses",
                 }}
@@ -173,6 +175,7 @@ const DescriptorDialog = ({
                 helperText="Number of addresses to skip before starting derivation"
                 fullWidth
                 inputProps={{
+                  min: 0,
                   "data-testid": "descriptor-skip-input",
                   "aria-label": "Skip addresses",
                 }}
