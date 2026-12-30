@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -147,4 +148,25 @@ test("an address saved in uppercase Bech32 is tracked and re-checked", async (t)
 
   await server.send(transactions(lower));
   assert.deepEqual(queued(), [upper, "waiting"]);
+});
+
+test("a fresh install's sample collections do not take the one live slot", async (t) => {
+  const server = await startMempool(t, 1);
+  const sample = JSON.parse(
+    readFileSync(new URL("../../server/db.sample.json", import.meta.url), "utf8")
+  );
+  const userAddress = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+  memory.db = {
+    api: server.api,
+    collections: {
+      ...sample.collections,
+      mine: { addresses: [{ address: userAddress, trackWebsocket: true }], extendedKeys: [] },
+    },
+  };
+  t.mock.method(memory, "saveDb", () => true);
+  const io = new EventEmitter();
+  socketIO.io = io;
+  mempool.reconnect(io); // closes the previous test's connection
+
+  assert.deepEqual((await server.waitForLists(1))[0], [userAddress]);
 });
