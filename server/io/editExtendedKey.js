@@ -91,15 +91,14 @@ export default async ({ data: { originalName, ...request }, io }) => {
       key: data.key,
       skip,
       startIndex: 0,
-      count:
-        keepUsed
-          ? getDerivationCount({
-              addresses: existingKey.addresses,
-              count,
-              skip,
-              gapLimit: counts.gapLimit,
-            })
-          : count,
+      count: keepUsed
+        ? getDerivationCount({
+            addresses: existingKey.addresses,
+            count,
+            skip,
+            gapLimit: counts.gapLimit,
+          })
+        : count,
       derivationPath,
     });
     if (!derived) {
