@@ -87,7 +87,7 @@
         {
           "address": "19vkiEajfhuZ8bs8Zu2jgmC6oqZbWqhxhG",
           "name": "69",
-          "trackWebsocket": true,
+          "trackWebsocket": false,
           "expect": {
             "chain_in": 690013661,
             "chain_out": 0,
