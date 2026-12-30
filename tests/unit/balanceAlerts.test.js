@@ -130,6 +130,73 @@ test("does not repeat an alert for a check that lands during its send", async ()
   assert.equal(alerts.length, 1);
 });
 
+// Keeps each send open until the returned function is called
+const holdSends = () => {
+  const delivered = send;
+  const held = [];
+  send = (...args) =>
+    new Promise((resolve) => held.push(() => resolve(delivered(...args))));
+  return () => held.splice(0).forEach((finish) => finish());
+};
+
+const live = () => memory.db.collections.Cold.addresses[0];
+const noneAlerted = {
+  chain_in: false,
+  chain_out: false,
+  mempool_in: false,
+  mempool_out: false,
+};
+
+test("does not mark a balance accepted during its alert as alerted", async () => {
+  const finish = holdSends();
+  const checking = check({ mempool_in: 500 });
+  await accept({ mempool_in: 500 });
+  finish();
+  await checking;
+
+  assert.deepEqual(live().alerted, noneAlerted);
+  assert.deepEqual(memory.loadDb().collections.Cold.addresses[0].alerted, noneAlerted);
+});
+
+test("forgets an alerted value when a newer balance was accepted during the send", async () => {
+  const finish = holdSends();
+  const checking = check({ mempool_in: 500 });
+  await check({ mempool_in: 700 });
+  await accept({ mempool_in: 700 });
+  finish();
+  await checking;
+
+  assert.deepEqual(live().alerted, noneAlerted);
+});
+
+test("remembers an alert on a record replaced during the send", async () => {
+  const finish = holdSends();
+  const checking = check({ chain_in: 1000 });
+  memory.commit(() => {
+    memory.db.collections.Cold.addresses = [{ address, name: "Vault" }];
+  });
+  const replacement = live();
+  finish();
+
+  assert.deepEqual(await checking, { success: true });
+  assert.equal(live(), replacement);
+  assert.deepEqual(live().alerted, { chain_in: 1000 });
+  assert.deepEqual(memory.loadDb().collections.Cold.addresses[0].alerted, {
+    chain_in: 1000,
+  });
+});
+
+test("leaves a record deleted during the send alone", async () => {
+  const record = live();
+  const finish = holdSends();
+  const checking = check({ chain_in: 1000 });
+  memory.commit(() => memory.db.collections.Cold.addresses.splice(0));
+  finish();
+
+  assert.deepEqual(await checking, { success: true });
+  assert.deepEqual(record.alerted, noneAlerted);
+});
+
 test("tracks delivery on the record being updated", async () => {
   memory.db.collections.Cold.descriptors = [
     { name: "Savings", addresses: [{ ...record(), index: 0 }], gapLimit: 0 },

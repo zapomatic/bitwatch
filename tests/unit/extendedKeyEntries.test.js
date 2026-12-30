@@ -97,3 +97,54 @@ test("editing one of two entries leaves the other alone", async (context) => {
   assert.deepEqual(entries()[0], receive);
   assert.notDeepEqual(addressesOf(entries()[1]), changeAddresses);
 });
+
+test("whitespace around an entry is trimmed and does not hide a duplicate", async (context) => {
+  const { input, send, entries } = await setup(context);
+  const padded = {
+    ...input(" Padded\n", "\tm/2 "),
+    key: `  ${otherKey}\n`,
+  };
+  assert.deepEqual(await send(addExtendedKey, padded), { success: true });
+  const added = entries()[2];
+  assert.deepEqual(
+    [added.name, added.key, added.derivationPath, added.addresses[0].name],
+    ["Padded", otherKey, "m/2", "Padded 0"]
+  );
+  assert.equal(queue.items.filter((i) => i.extendedKeyName === "Padded").length, 3);
+
+  const edited = {
+    ...input(" Moved ", " m/3\n"),
+    key: `\n${otherKey} `,
+    originalName: "Padded",
+  };
+  assert.deepEqual(await send(editExtendedKey, edited), { success: true });
+  const moved = entries()[2];
+  assert.deepEqual(
+    [moved.name, moved.key, moved.derivationPath],
+    ["Moved", otherKey, "m/3"]
+  );
+
+  const before = globalThis.structuredClone(entries());
+  for (const data of [
+    input(" Receive ", "m/4"),
+    { ...input("Again", "m/0"), key: ` ${key}\n` },
+  ]) {
+    assert.match((await send(addExtendedKey, data)).error, /already/);
+    assert.match(
+      (await send(editExtendedKey, { ...data, originalName: "Moved" })).error,
+      /already/
+    );
+  }
+  for (const field of ["name", "key", "derivationPath"]) {
+    const blank = { ...input("Blank", "m/5"), [field]: " \n " };
+    assert.match((await send(addExtendedKey, blank)).error, /Missing required/);
+  }
+  assert.deepEqual(entries(), before);
+
+  // Records saved untrimmed by earlier versions still count as duplicates
+  entries()[0].name = "Receive ";
+  entries()[0].key = `${key}\n`;
+  for (const data of [input("Receive", "m/4"), input("Again", "m/0")]) {
+    assert.match((await send(addExtendedKey, data)).error, /already/);
+  }
+});

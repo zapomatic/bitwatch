@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { after, test } from "node:test";
+import { after, mock, test } from "node:test";
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 
@@ -27,6 +27,15 @@ const { default: detectBalanceChanges } = await import(
 );
 const { deriveAddresses } = await import("../../server/lib/descriptors.js");
 const { default: queue } = await import("../../server/lib/queue/index.js");
+const { default: telegram } = await import("../../server/lib/telegram.js");
+const { default: editExtendedKey } = await import(
+  "../../server/io/editExtendedKey.js"
+);
+const { default: editDescriptor } = await import(
+  "../../server/io/editDescriptor.js"
+);
+const { default: deleteHandler } = await import("../../server/io/delete.js");
+const { default: socketIO } = await import("../../server/io/index.js");
 
 const bip32 = BIP32Factory(ecc);
 const xpub = bip32.fromSeed(Buffer.alloc(32, 7)).neutered().toBase58();
@@ -221,4 +230,105 @@ for (const kind of ["descriptor", "extended key"]) {
     );
     queue.items = [];
   });
+}
+
+// One used address under a parent with a gap limit, checked with an alert whose
+// send stays open while `change` runs
+const changeDuringAlert = async (kind, change) => {
+  const isDescriptor = kind === "descriptor";
+  const first = deriveAddresses(descriptor, 0, 1).data[0];
+  const parent = {
+    name: "Savings",
+    ...(isDescriptor ? { descriptor } : { key: xpub, derivationPath: "m/0" }),
+    gapLimit: 2,
+    initialAddresses: 1,
+    skip: 0,
+    monitor: {},
+    addresses: [
+      { address: first.address, name: "Savings 0", index: 0, expect: { ...zero }, actual: null, monitor: {} },
+    ],
+  };
+  memory.db = {
+    telegram: {},
+    monitor: {},
+    collections: {
+      Cold: {
+        addresses: [],
+        extendedKeys: isDescriptor ? [] : [parent],
+        descriptors: isDescriptor ? [parent] : [],
+      },
+    },
+  };
+  // The edit and delete handlers broadcast through the socket server
+  socketIO.io = { emit() {} };
+  let finish;
+  mock.method(
+    telegram,
+    "notifyBalanceChange",
+    () => new Promise((resolve) => (finish = resolve))
+  );
+  const checking = handleBalanceUpdate({
+    address: first.address,
+    balance: { actual: { ...spentOnChain, chain_in: 1000 } },
+    collectionName: "Cold",
+    [isDescriptor ? "descriptorName" : "extendedKeyName"]: "Savings",
+  });
+  await change({ parent, address: first.address });
+  queue.items = [];
+  finish(true);
+  const result = await checking;
+  mock.restoreAll();
+  socketIO.io = null;
+  return { parent, result };
+};
+
+for (const kind of ["descriptor", "extended key"]) {
+  const isDescriptor = kind === "descriptor";
+  const list = isDescriptor ? "descriptors" : "extendedKeys";
+  const nameField = isDescriptor ? "descriptorName" : "extendedKeyName";
+  const io = { emit() {} };
+
+  test(`gap expansion follows an edit made during an alert: ${kind}`, async () => {
+    const { parent } = await changeDuringAlert(kind, async ({ parent }) => {
+      const { addresses, ...fields } = parent;
+      const edit = isDescriptor ? editDescriptor : editExtendedKey;
+      const result = await edit({
+        data: { ...fields, collectionName: "Cold", gapLimit: 3 },
+        io,
+      });
+      assert.deepEqual(result, { success: true });
+    });
+
+    const live = memory.db.collections.Cold[list][0];
+    assert.notEqual(live, parent);
+    assert.equal(parent.addresses.length, 1);
+    assert.deepEqual(live.addresses.map((a) => a.index), [0, 1, 2, 3]);
+    assert.equal(live.addresses[0].alerted.chain_in, 1000);
+    assert.equal(queue.items.length, 3);
+    assert.equal(memory.loadDb().collections.Cold[list][0].addresses.length, 4);
+    queue.items = [];
+  });
+
+  for (const target of ["address", "parent", "collection"]) {
+    test(`deleting the ${target} during an alert derives nothing: ${kind}`, async () => {
+      const { parent, result } = await changeDuringAlert(
+        kind,
+        async ({ address }) => {
+          await deleteHandler({
+            data: {
+              collectionName: "Cold",
+              ...(target !== "collection" && { [nameField]: "Savings" }),
+              ...(target === "address" && { address }),
+            },
+            io,
+          });
+        }
+      );
+
+      assert.deepEqual(result, { success: true });
+      assert.equal(queue.items.length, 0);
+      assert.equal(parent.addresses.length, target === "address" ? 0 : 1);
+      assert.notEqual(parent.addresses[0]?.alerted.chain_in, 1000);
+    });
+  }
 }

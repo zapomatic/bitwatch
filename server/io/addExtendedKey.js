@@ -8,8 +8,10 @@ import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
+import { trimFields } from "../lib/trimFields.js";
 
-export default async ({ data, io }) => {
+export default async ({ data: request, io }) => {
+  const data = trimFields(request, ["name", "key", "derivationPath"]);
   // Refuse before anything is logged, stored or sent to other clients
   if (hasPrivateKey(data.key)) {
     logger.error("addExtendedKey: refused a private key");

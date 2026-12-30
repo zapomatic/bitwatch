@@ -4,8 +4,10 @@ import { deriveAddresses, descriptorError } from "../lib/descriptors.js";
 import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
+import { trim, trimFields } from "../lib/trimFields.js";
 
-export default async ({ data, io }) => {
+export default async ({ data: request, io }) => {
+  const data = trimFields(request, ["name", "descriptor"]);
   if (hasPrivateKey(data.descriptor)) {
     logger.error("addDescriptor: refused a private key");
     return { error: PRIVATE_KEY_ERROR };
@@ -28,7 +30,8 @@ export default async ({ data, io }) => {
   // Check if descriptor already exists
   if (
     memory.db.collections[data.collectionName]?.descriptors?.some(
-      (d) => d.name === data.name || d.descriptor === data.descriptor
+      (d) =>
+        trim(d.name) === data.name || trim(d.descriptor) === data.descriptor
     )
   ) {
     logger.error("Descriptor with this name or key already exists");

@@ -86,8 +86,15 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
 
   const handleSubmit = async () => {
     if (saving) return;
+    // Pasted values often carry spaces or newlines
+    const values = {
+      ...formData,
+      name: formData.name?.trim(),
+      key: formData.key?.trim(),
+      derivationPath: formData.derivationPath?.trim(),
+    };
     // Ensure all required fields are present
-    if (!formData.name || !formData.key || !formData.derivationPath) {
+    if (!values.name || !values.key || !values.derivationPath) {
       setError("Name, key, and derivation path are required");
       return;
     }
@@ -95,7 +102,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     setSaving(true);
     const result = await onSave(
       collectionName,
-      extendedKey ? { ...formData, originalName: extendedKey.name } : formData
+      extendedKey ? { ...values, originalName: extendedKey.name } : values
     );
     setSaving(false);
     if (result?.error) {

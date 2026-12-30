@@ -42,7 +42,7 @@ test("saving without a token keeps it and does not store hasToken", async () => 
     hasToken: true,
   });
 
-  assert.deepEqual(result, { success: true });
+  assert.deepEqual(result, { success: true, hasToken: true });
   assert.deepEqual(stored(), {
     chatId: "2",
     linkTarget: "none",
@@ -57,6 +57,7 @@ test("a new token replaces the saved one and an empty one removes it", async () 
   const cleared = await save({ token: "", chatId: "1", hasToken: true });
 
   assert.match(cleared.warning, /Telegram stays off/);
+  assert.equal(cleared.hasToken, false);
   assert.equal(stored().token, "");
   assert.equal((await getIntegrations()).telegram.hasToken, false);
 });
@@ -67,5 +68,46 @@ test("saving trims the token and chat ID, and blank counts as empty", async () =
 
   const cleared = await save({ token: "  ", chatId: " 2 " });
   assert.match(cleared.warning, /Telegram stays off/);
+  assert.equal(cleared.hasToken, false);
   assert.deepEqual(stored(), { token: "", chatId: "2" });
+});
+
+test("a failed save reports the token that was kept, not the submitted one", async (t) => {
+  t.mock.method(memory, "saveDb", () => false);
+  t.mock.method(telegram, "init", async () => ({ success: true }));
+
+  for (const token of ["", "456:new"]) {
+    const result = await save({ token, chatId: "1" });
+    assert.ok(result.error);
+    assert.equal(result.hasToken, true);
+  }
+
+  memory.db.telegram = undefined;
+  const result = await save({ token: "456:new", chatId: "1" });
+  assert.ok(result.error);
+  assert.equal(result.hasToken, false);
+});
+
+test("a token stays saved when Telegram fails to start", async (t) => {
+  t.mock.method(telegram, "init", async () => ({
+    success: false,
+    error: "refused",
+  }));
+
+  assert.deepEqual(await save({ token: "456:new", chatId: "1" }), {
+    error: "refused",
+    hasToken: true,
+  });
+});
+
+test("the reply reflects a clear that landed while Telegram was starting", async (t) => {
+  t.mock.method(telegram, "init", async () => {
+    await save({ token: "", chatId: "1" });
+    return { success: true };
+  });
+
+  assert.deepEqual(await save({ token: "456:new", chatId: "1" }), {
+    success: true,
+    hasToken: false,
+  });
 });

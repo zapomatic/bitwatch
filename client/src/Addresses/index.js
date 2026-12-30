@@ -39,15 +39,10 @@ import {
   removeStoredExpandedState,
   pruneStoredExpandedState,
 } from "../utils/expandedState";
-
-const STORAGE_KEY = "bitwatch_display_unit";
-
-const getStoredDisplayUnit = () => {
-  if (typeof window === "undefined") return true;
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  console.log("Getting stored display unit:", stored);
-  return stored ? JSON.parse(stored) : true;
-};
+import {
+  getStoredDisplayUnit,
+  setStoredDisplayUnit,
+} from "../utils/storage";
 
 export default function Addresses() {
   const importInputRef = useRef(null);
@@ -602,12 +597,7 @@ export default function Addresses() {
     const newDisplayBtc = !displayBtc;
     console.log("Setting display unit to:", newDisplayBtc);
     setDisplayBtc(newDisplayBtc);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(newDisplayBtc));
-      console.log("Successfully saved to localStorage");
-    } catch (error) {
-      console.error("Failed to save to localStorage:", error);
-    }
+    setStoredDisplayUnit(newDisplayBtc);
   };
 
   // Add loading state to the UI
