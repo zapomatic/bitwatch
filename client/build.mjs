@@ -56,7 +56,7 @@ const ctx = await context({
   metafile: true,
   target: "es2020",
   jsx: "automatic",
-  loader: { ".js": "jsx", ".woff": "file", ".woff2": "file" },
+  loader: { ".js": "jsx", ".woff2": "file" },
   define: {
     "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
   },
