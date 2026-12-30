@@ -77,7 +77,7 @@ function Config() {
   }, []);
 
   const handleCloseNotification = () => {
-    setNotification({ ...notification, open: false });
+    setNotification((prev) => ({ ...prev, open: false }));
   };
 
   const handleSave = () => {

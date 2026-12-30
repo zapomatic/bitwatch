@@ -22,10 +22,13 @@ const CrystalNotification = ({
       padding: "16px",
     }}
   >
+    {/* A new message remounts, so it gets the full timeout */}
     <Snackbar
+      key={`${severity}:${message}`}
       open={open}
       autoHideDuration={6000}
-      onClose={onClose}
+      // Any click elsewhere on the page reports "clickaway"
+      onClose={(event, reason) => reason !== "clickaway" && onClose(event, reason)}
       style={{
         position: "static",
         pointerEvents: "auto",
