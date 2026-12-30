@@ -184,7 +184,7 @@ const connect = async (sendTestMessage) => {
 
   currentBot.onText(/^\/start(?:@\w+)?$/, async (msg) => {
     const chatId = msg.chat.id;
-    const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it in the Bitwatch Telegram configuration (globally, or on a specific collection/address)\n3. Click Save to test the connection\n\nCurrent status: ${
+    const message = `👋 Welcome to Bitwatch!\n\nYour chat ID is: <code>${chatId}</code>\n\nTo receive notifications:\n1. Copy this chat ID\n2. Paste it on the Integrations page for the global chat ID, or on the Watch List for an override on a collection, extended key, descriptor, or address\n3. Click Save. The Integrations page sends a test message; a Watch List override does not\n\nCurrent status: ${
       getConfiguredChatIds().has(String(chatId))
         ? "✅ Configured"
         : "❌ Not configured"
@@ -362,7 +362,8 @@ const notifyBalanceChange = async (
   changes,
   collection,
   name,
-  chatId
+  chatId,
+  parentName
 ) => {
   const targetChatId = chatId || getGlobalChatId();
   if (!bot || !isConnected || !targetChatId) {
@@ -380,14 +381,16 @@ const notifyBalanceChange = async (
   const msg = changedTypes
     .map(([type, label]) => `${label}: ${formatSats(changes[type])}`)
     .join("\n");
-  const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(collection)}/${escapeHtml(name)} (${formatAddressLink(
+  // Same path bot commands use: collection/extendedKeyOrDescriptor/name
+  const itemPath = [collection, parentName, name].filter(Boolean).join("/");
+  const message = `\n🔔 <b>Balance Change Detected</b>\n${escapeHtml(itemPath)} (${formatAddressLink(
     address
   )})\n${msg}\n`;
 
   logger.telegram(
     `Telegram alert ${changedTypes.map(([type]) => type).join(", ")} for ${shortAddress(address)} to ${describeChat(targetChatId)}`
   );
-  logger.debug(`Telegram alert for ${collection}/${name} (${address}): ${msg}`);
+  logger.debug(`Telegram alert for ${itemPath} (${address}): ${msg}`);
   return await sendMessage(message, targetChatId);
 };
 
