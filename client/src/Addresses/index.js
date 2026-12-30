@@ -105,14 +105,17 @@ export default function Addresses() {
             comparison = nameA.localeCompare(nameB);
             break;
           case "addresses":
-            comparison =
-              collectionA.addresses.length - collectionB.addresses.length;
+            comparison = totalsA.addressCount - totalsB.addressCount;
             break;
           case "chain_in":
-            comparison = (totalsA.chain_in || 0) - (totalsB.chain_in || 0);
+            comparison =
+              (totalsA.chain_in - totalsA.chain_out) -
+              (totalsB.chain_in - totalsB.chain_out);
             break;
           case "mempool_in":
-            comparison = (totalsA.mempool_in || 0) - (totalsB.mempool_in || 0);
+            comparison =
+              (totalsA.mempool_in - totalsA.mempool_out) -
+              (totalsB.mempool_in - totalsB.mempool_out);
             break;
           default:
             comparison = 0;
