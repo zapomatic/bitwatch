@@ -99,6 +99,18 @@ const CollectionRow = ({
     setNotifyChatId(collection.notify?.chatId || "");
   }, [collection.notify?.chatId]);
 
+  // Reset each draft when its editor opens, so a cancelled or rejected value
+  // is not offered again
+  const openNotifyDialog = () => {
+    setNotifyChatId(collection.notify?.chatId || "");
+    setNotifyDialogOpen(true);
+  };
+
+  const startRename = () => {
+    setNewName(collection.name);
+    setIsEditing(true);
+  };
+
   const handleSaveNotify = () => {
     onSetCollectionNotify(collection.name, notifyChatId.trim());
     setNotifyDialogOpen(false);
@@ -193,7 +205,6 @@ const CollectionRow = ({
                     if (e.key === "Enter") {
                       handleRenameCollection();
                     } else if (e.key === "Escape") {
-                      setNewName(collection.name);
                       setIsEditing(false);
                     }
                   }}
@@ -230,7 +241,7 @@ const CollectionRow = ({
                 </Typography>
                 <IconButtonStyled
                   icon={<EditIcon />}
-                  onClick={() => setIsEditing(true)}
+                  onClick={startRename}
                   title="Rename collection"
                   data-testid={`${collection.name}-edit`}
                 />
@@ -292,7 +303,7 @@ const CollectionRow = ({
               aria-label="Add descriptor to collection"
             />
             <IconButtonStyled
-              onClick={() => setNotifyDialogOpen(true)}
+              onClick={openNotifyDialog}
               icon={<NotificationsIcon />}
               size="small"
               title={

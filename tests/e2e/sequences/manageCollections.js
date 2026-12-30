@@ -202,9 +202,40 @@ export default async (page) => {
   await expect(
     page.getByTestId("Donations-notify-chatid-input")
   ).toHaveValue("collection-chat-1");
+
+  // A cancelled draft is discarded, whether by Cancel or Escape (issue #217)
+  const chatIdInput = page.getByTestId("Donations-notify-chatid-input");
+  await chatIdInput.fill("99999");
+  await findAndClick(page, "Donations-notify-cancel", { allowOverlay: true });
+  await findAndClick(page, "Donations-notify-button");
+  await expect(chatIdInput).toHaveValue("collection-chat-1");
+  await chatIdInput.fill("99999");
+  await chatIdInput.press("Escape");
+  await findAndClick(page, "Donations-notify-button");
+  await expect(chatIdInput).toHaveValue("collection-chat-1");
+
   // Clear it again to leave the collection on the global default
   await page.getByTestId("Donations-notify-chatid-input").fill("");
   await findAndClick(page, "Donations-notify-save", { allowOverlay: true });
   await expect(page.getByTestId("notification")).toBeVisible();
   console.log("Verified collection notification chat ID round-trip and clear");
+
+  // A rename the server rejects is not offered again (issue #217)
+  await addCollection(page, "Test 217");
+  await findAndClick(page, "Test 217-edit");
+  const rejectedInput = page.getByTestId("Test 217-edit-input");
+  await rejectedInput.fill("Donations");
+  await rejectedInput.press("Enter");
+  await expect(page.getByTestId("notification")).toHaveClass(
+    /MuiAlert-standardError/
+  );
+  await findAndClick(page, "Test 217-edit");
+  await expect(rejectedInput).toHaveValue("Test 217");
+  await rejectedInput.press("Escape");
+  await findAndClick(page, "Test 217-delete-button");
+  await findAndClick(page, "delete-confirmation-confirm", {
+    allowOverlay: true,
+  });
+  await expect(page.getByTestId("Test 217-name")).not.toBeVisible();
+  console.log("Verified a rejected rename is discarded");
 };
