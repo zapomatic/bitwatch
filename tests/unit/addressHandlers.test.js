@@ -383,3 +383,50 @@ for (const { add, edit, data, record } of derivedTargets) {
     }
   });
 }
+
+test("refreshBalance naming nothing queues every collection and broadcasts once", async (t) => {
+  keepQueue(t);
+  const collections = {
+    Cold: {
+      addresses: [{ address }],
+      extendedKeys: [{ name: "Key", addresses: [{ address }] }],
+      descriptors: [{ name: "Desc", addresses: [{ address }] }],
+    },
+    Backup: { addresses: [{ address }] },
+  };
+  await withDb(collections, true, async () => {
+    const sent = [];
+    socketIO.io = { emit: (...event) => sent.push(event) };
+    const refresh = (data) => handlers().refreshBalance({ data });
+
+    assert.deepEqual(await refresh({}), { success: true });
+    assert.deepEqual(
+      queue.items.map(({ collectionName, extendedKeyName, descriptorName }) => [
+        collectionName,
+        extendedKeyName ?? null,
+        descriptorName ?? null,
+      ]),
+      [
+        ["Cold", null, null],
+        ["Cold", "Key", null],
+        ["Cold", null, "Desc"],
+        ["Backup", null, null],
+      ]
+    );
+    assert.deepEqual(sent, [["updateState", { collections, queueLength: 4 }]]);
+
+    // A request that names anything is scoped, even with an empty collection name
+    queue.items = [];
+    for (const scoped of [
+      { collectionName: "" },
+      { extendedKeyName: "Key" },
+      { descriptorName: "Desc" },
+    ]) {
+      assert.deepEqual(await refresh(scoped), { success: true });
+    }
+    assert.deepEqual(queue.items, []);
+    assert.deepEqual(await refresh({ collectionName: "Gone" }), {
+      error: "Collection not found: Gone",
+    });
+  });
+});
