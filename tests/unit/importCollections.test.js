@@ -10,6 +10,7 @@ const { default: memory } = await import("../../server/lib/memory.js");
 const { default: importCollections } = await import(
   "../../server/io/importCollections.js"
 );
+const { stripEphemeral } = await import("../../client/src/utils/collection.js");
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
 const monitor = (chain_in) => ({
@@ -100,4 +101,73 @@ test("a rejected import leaves the saved watch list unchanged", async () => {
   assert.match(result.error, /Broken/);
   assert.equal(fs.readFileSync(memory.dbFile, "utf8"), saved);
   assert.deepEqual(memory.db.collections, exported);
+});
+
+const live = {
+  actual: { chain_in: 9, chain_out: 0, mempool_in: 0, mempool_out: 0 },
+  queued: true,
+  error: true,
+  errorMessage: "boom",
+};
+// Root and derived addresses, each with the running server's fields and no monitor
+const liveList = () => {
+  const list = JSON.parse(JSON.stringify(exported));
+  for (const { addresses, extendedKeys, descriptors } of Object.values(list)) {
+    for (const set of [{ addresses }, ...extendedKeys, ...descriptors]) {
+      set.addresses.forEach((addr) => {
+        Object.assign(addr, live);
+        delete addr.monitor;
+      });
+    }
+  }
+  return list;
+};
+const allSets = (list) =>
+  Object.values(list).flatMap((c) => [c, ...c.extendedKeys, ...c.descriptors]);
+
+test("an import drops live balance state and fills in missing monitors", async () => {
+  let sent;
+  const result = await importCollections({
+    data: { collections: liveList() },
+    io: { emit: (event, state) => (sent = state) },
+  });
+  assert.deepEqual(result, { success: true });
+  assert.equal(sent.collections, memory.db.collections);
+
+  for (const set of allSets(memory.db.collections)) {
+    // A root address falls back to the default, a derived one to its parent
+    const fallback = set.monitor ?? memory.db.monitor;
+    for (const addr of set.addresses) {
+      assert.equal(addr.actual, null);
+      assert.equal(addr.error, false);
+      assert.equal(addr.errorMessage, null);
+      assert.ok(!("queued" in addr));
+      assert.deepEqual(addr.monitor, fallback);
+    }
+  }
+});
+
+test("an export carries no live balance state", () => {
+  for (const set of allSets(stripEphemeral(liveList()))) {
+    for (const addr of set.addresses) {
+      for (const field of Object.keys(live)) assert.ok(!(field in addr), field);
+      assert.ok(addr.address);
+    }
+  }
+});
+
+test("null records are rejected instead of throwing", async () => {
+  for (const bad of [
+    null,
+    { addresses: [null] },
+    { addresses: [], extendedKeys: [null] },
+    { addresses: [], descriptors: {} },
+    {
+      addresses: [],
+      extendedKeys: [{ ...extendedKey("k"), addresses: [null] }],
+    },
+  ]) {
+    const result = await importData({ Bad: bad });
+    assert.match(result.error, /^Invalid .*\bBad$/);
+  }
 });

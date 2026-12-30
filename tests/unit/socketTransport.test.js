@@ -76,7 +76,13 @@ test("imports a multi-megabyte JSON backup, saves it, and broadcasts it to both 
   ]);
   assert.deepEqual(await emitWithAck(first, 0, "importCollections", backup), { success: true });
   for (const update of await broadcasts) {
-    assert.deepEqual(update.data.collections, backup.collections);
+    // Imported addresses arrive unchecked, with the default monitoring filled in
+    const imported = update.data.collections.Imported.addresses;
+    assert.equal(imported.length, addresses.length);
+    const { actual, error, errorMessage, monitor, ...first } = imported[0];
+    assert.deepEqual(first, addresses[0]);
+    assert.deepEqual({ actual, error, errorMessage }, { actual: null, error: false, errorMessage: null });
+    assert.ok(monitor);
   }
   const saved = JSON.parse(readFileSync(path.join(dataDir, "db.json"), "utf8"));
   const savedAddresses = saved.collections.Imported.addresses;

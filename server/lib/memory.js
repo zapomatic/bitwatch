@@ -110,60 +110,68 @@ const serializeAddress = (addr, fallbackMonitor, index) => ({
   monitor: addr.monitor ? pickMonitor(addr.monitor) : fallbackMonitor,
 });
 
+// The collections as db.json stores them: no ephemeral address fields, and a
+// monitor filled in from the parent or the default where one is missing
+export const toPersistedCollections = (collections, defaultMonitor) =>
+  Object.fromEntries(
+    Object.entries(collections).map(([name, collection]) => [
+      name,
+      {
+        ...collection,
+        notify: normalizeNotify(collection.notify),
+        addresses: collection.addresses.map((addr) =>
+          serializeAddress(addr, defaultMonitor)
+        ),
+        extendedKeys: collection.extendedKeys?.map((extKey) => {
+          const fallbackMonitor = extKey.monitor
+            ? pickMonitor(extKey.monitor)
+            : defaultMonitor;
+          return {
+            key: extKey.key,
+            name: extKey.name,
+            derivationPath: extKey.derivationPath,
+            gapLimit: extKey.gapLimit,
+            skip: extKey.skip,
+            initialAddresses: extKey.initialAddresses,
+            notify: normalizeNotify(extKey.notify),
+            monitor: fallbackMonitor,
+            addresses: extKey.addresses.map((addr) =>
+              serializeAddress(addr, fallbackMonitor, addr.index)
+            ),
+          };
+        }),
+        descriptors: collection.descriptors?.map((desc) => {
+          const fallbackMonitor = desc.monitor
+            ? pickMonitor(desc.monitor)
+            : defaultMonitor;
+          return {
+            descriptor: desc.descriptor,
+            name: desc.name,
+            gapLimit: desc.gapLimit,
+            skip: desc.skip,
+            initialAddresses: desc.initialAddresses,
+            type: desc.type,
+            scriptType: desc.scriptType,
+            requiredSignatures: desc.requiredSignatures,
+            totalSignatures: desc.totalSignatures,
+            notify: normalizeNotify(desc.notify),
+            monitor: fallbackMonitor,
+            addresses: desc.addresses.map((addr) =>
+              serializeAddress(addr, fallbackMonitor, addr.index)
+            ),
+          };
+        }),
+      },
+    ])
+  );
+
 const saveDb = () => {
   // Create a clean copy of the database without ephemeral data
   const cleanDb = {
     ...memory.db,
-    collections: Object.fromEntries(
-      Object.entries(memory.db.collections).map(([name, collection]) => [
-        name,
-        {
-          ...collection,
-          notify: normalizeNotify(collection.notify),
-          addresses: collection.addresses.map((addr) =>
-            serializeAddress(addr, memory.db.monitor)
-          ),
-          extendedKeys: collection.extendedKeys?.map((extKey) => {
-            const fallbackMonitor = extKey.monitor
-              ? pickMonitor(extKey.monitor)
-              : memory.db.monitor;
-            return {
-              key: extKey.key,
-              name: extKey.name,
-              derivationPath: extKey.derivationPath,
-              gapLimit: extKey.gapLimit,
-              skip: extKey.skip,
-              initialAddresses: extKey.initialAddresses,
-              notify: normalizeNotify(extKey.notify),
-              monitor: fallbackMonitor,
-              addresses: extKey.addresses.map((addr) =>
-                serializeAddress(addr, fallbackMonitor, addr.index)
-              ),
-            };
-          }),
-          descriptors: collection.descriptors?.map((desc) => {
-            const fallbackMonitor = desc.monitor
-              ? pickMonitor(desc.monitor)
-              : memory.db.monitor;
-            return {
-              descriptor: desc.descriptor,
-              name: desc.name,
-              gapLimit: desc.gapLimit,
-              skip: desc.skip,
-              initialAddresses: desc.initialAddresses,
-              type: desc.type,
-              scriptType: desc.scriptType,
-              requiredSignatures: desc.requiredSignatures,
-              totalSignatures: desc.totalSignatures,
-              notify: normalizeNotify(desc.notify),
-              monitor: fallbackMonitor,
-              addresses: desc.addresses.map((addr) =>
-                serializeAddress(addr, fallbackMonitor, addr.index)
-              ),
-            };
-          }),
-        },
-      ])
+    collections: toPersistedCollections(
+      memory.db.collections,
+      memory.db.monitor
     ),
   };
   const json = JSON.stringify(cleanDb, null, 2);
