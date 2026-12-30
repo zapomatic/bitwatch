@@ -1,7 +1,11 @@
 import { BIP32Factory } from "bip32";
 import * as ecc from "tiny-secp256k1";
 import logger from "./logger.js";
-import { getKeyNetwork } from "./extendedKeyUtils.js";
+import {
+  getKeyNetwork,
+  singleKeyError,
+  testnetKeyError,
+} from "./extendedKeyUtils.js";
 import { scriptAddress } from "./scriptAddress.js";
 
 const bip32 = BIP32Factory(ecc);
@@ -48,18 +52,21 @@ const SINGLE_KEY_TYPES = {
   pkh: "p2pkh",
   wpkh: "p2wpkh",
   "sh,wpkh": "p2sh-p2wpkh",
-  wsh: "p2wsh",
-  "sh,wsh": "p2sh-p2wsh",
   tr: "p2tr",
 };
 const MULTISIG_TYPES = { sh: "p2sh", wsh: "p2wsh", "sh,wsh": "p2sh-p2wsh" };
 
+// [origin]xpub/path without its origin
+const splitKey = (key) => {
+  const [, , xpub = key, path = ""] =
+    key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/) ?? [];
+  return { xpub, path: path.replace(/^\//, "") };
+};
+
 // One key of a descriptor, decoded and derived up to its first "*". Returns the
 // public key at an index.
 const compileKey = (key) => {
-  const keyMatch = key.match(/^(\[.*\])?([A-Za-z0-9]+)(\/.*)?$/);
-  const xpub = keyMatch ? keyMatch[2] : key;
-  const path = keyMatch && keyMatch[3] ? keyMatch[3].replace(/^\//, "") : "";
+  const { xpub, path } = splitKey(key);
   const segments = path ? path.split("/") : ["*"];
 
   const step = (node, seg, index) => {
@@ -83,8 +90,7 @@ const compileKey = (key) => {
     rest.reduce((node, seg) => step(node, seg, index), base).publicKey;
 };
 
-// Parse a descriptor once and return the function that derives it at an index
-export const compileDescriptor = (descriptor) => {
+const parseDescriptor = (descriptor) => {
   // Wallet exports end in a checksum, which is dropped without being verified
   const text = descriptor.trim().replace(/#.{8}$/, "");
   if (text.includes("<") && text.includes(";")) {
@@ -104,8 +110,38 @@ export const compileDescriptor = (descriptor) => {
     threshold = parseInt(multiMatch[1], 10);
     keys = multiMatch[2].split(",").map((k) => k.trim());
   }
-  const chain = isMulti ? wrappers.slice(0, -1) : wrappers;
-  const type = (isMulti ? MULTISIG_TYPES : SINGLE_KEY_TYPES)[chain.join()];
+  const chain = (isMulti ? wrappers.slice(0, -1) : wrappers).join();
+  return { wrappers, chain, isMulti, isSorted, threshold, keys };
+};
+
+// Why the keys give addresses that no wallet uses, or null
+const keysError = ({ chain, isMulti, keys }) => {
+  const xpubs = keys.map((key) => splitKey(key).xpub);
+  if (isMulti) return xpubs.map(testnetKeyError).find(Boolean) ?? null;
+  return (
+    singleKeyError(xpubs[0]) ??
+    (chain === "wsh" || chain === "sh,wsh"
+      ? "wsh() needs a multisig script such as sortedmulti(...), not a single key."
+      : null)
+  );
+};
+
+// The same for a saved descriptor. Other faults are not reported here.
+export const descriptorKeysError = (descriptor) => {
+  try {
+    return keysError(parseDescriptor(descriptor));
+  } catch {
+    return null;
+  }
+};
+
+// Parse a descriptor once and return the function that derives it at an index
+export const compileDescriptor = (descriptor) => {
+  const parsed = parseDescriptor(descriptor);
+  const unsupported = keysError(parsed);
+  if (unsupported) throw new Error(unsupported);
+  const { wrappers, chain, isMulti, isSorted, threshold, keys } = parsed;
+  const type = (isMulti ? MULTISIG_TYPES : SINGLE_KEY_TYPES)[chain];
 
   // Keys are compiled on first use, so that of several faults the same one is
   // reported as when each key was decoded and derived in turn

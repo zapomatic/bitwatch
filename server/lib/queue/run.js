@@ -7,6 +7,7 @@ import getAddressBalance from "../getAddressBalance.js";
 import getAddressObj from "../getAddressObj.js";
 import listAddresses from "../listAddresses.js";
 import handleBalanceUpdate from "../handleBalanceUpdate.js";
+import savedKeyError from "../savedKeyError.js";
 const testMode = process.env.NODE_ENV === "test";
 const emitQueueState = () =>
   emitState({
@@ -55,8 +56,21 @@ const runQueue = async () => {
 
   for (let i = 0; i < limit; i++) {
     const addrObj = queue.items.shift();
-    const original = getAddressObj(addrObj)?.address;
+    const target = getAddressObj(addrObj);
+    const original = target?.address;
     if (!original) continue;
+
+    // A balance would always be zero, so show why instead of asking for one
+    const keyError = savedKeyError(target.parentItem);
+    if (keyError) {
+      tasks.push(async () => {
+        original.queued = false;
+        original.error = true;
+        original.errorMessage = keyError;
+        original.actual = null;
+      });
+      continue;
+    }
 
     activeItems.add(addrObj);
     const checkAddress = async () => {
