@@ -1,7 +1,8 @@
 import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
-import { extname, join, sep } from "node:path";
+import { dirname, extname, join, sep } from "node:path";
 import { pipeline } from "node:stream";
+import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import { isAllowedHost } from "./isAllowedOrigin.js";
 
 // Serves the built client. Unknown paths get index.html, for client-side routes.
@@ -20,6 +21,24 @@ const TYPES = {
   ".xml": "application/xml",
 };
 
+const COMPRESSIBLE = new Set([".css", ".html", ".js", ".json", ".map", ".svg", ".txt", ".xml"]);
+
+// In order of preference. Brotli's default quality is too slow to run per
+// request on a Raspberry Pi.
+const ENCODERS = {
+  br: (size) =>
+    createBrotliCompress({
+      params: {
+        [constants.BROTLI_PARAM_QUALITY]: 4,
+        [constants.BROTLI_PARAM_SIZE_HINT]: size,
+      },
+    }),
+  gzip: () => createGzip(),
+};
+
+// The name esbuild gives a build file: <name>.<8 base32 characters>.<ext>
+const HASHED = /\.[A-Z2-7]{8}\.[a-z0-9]+(\.map)?$/;
+
 // Bitwatch has no login, so a page framed by another site could be clickjacked
 const NO_FRAMING = {
   "X-Frame-Options": "DENY",
@@ -35,9 +54,9 @@ ALLOWED_HOSTS=bitwatch.example.com
 
 // A regular file inside root, or null. Comparing real paths means a symlink
 // cannot lead out of the folder.
-const findFile = async (root, name) => {
+const findFile = async (realRoot, name) => {
   try {
-    const [base, path] = await Promise.all([realpath(root), realpath(name)]);
+    const [base, path] = await Promise.all([realRoot(), realpath(name)]);
     if (!path.startsWith(base + sep)) return null;
     const info = await stat(path);
     return info.isFile() ? { name, path, info } : null;
@@ -52,7 +71,18 @@ const isCached = (header = "", etag) =>
     .split(",")
     .some((tag) => [etag, etag.slice(2), "*"].includes(tag.trim()));
 
-export default (root) => async (req, res) => {
+// The first of ENCODERS that an Accept-Encoding header allows, if any
+const pickEncoding = (header = "") => {
+  const weights = {};
+  for (const item of header.toLowerCase().split(",")) {
+    const [coding, ...params] = item.split(";").map((part) => part.trim());
+    const q = params.find((param) => param.startsWith("q="));
+    weights[coding] = q ? Number(q.slice(2)) : 1;
+  }
+  return Object.keys(ENCODERS).find((name) => (weights[name] ?? weights["*"]) > 0);
+};
+
+const handle = async (root, realRoot, req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     return res.writeHead(405, { Allow: "GET, HEAD" }).end();
   }
@@ -75,16 +105,23 @@ export default (root) => async (req, res) => {
   // A leading dot is a hidden file or a ".." step: neither is looked up
   const hidden = url.split(/[/\\]/).some((part) => part.startsWith("."));
   const file =
-    (hidden ? null : await findFile(root, join(root, url))) ??
-    (await findFile(root, join(root, "index.html")));
+    (hidden ? null : await findFile(realRoot, join(root, url))) ??
+    (await findFile(realRoot, join(root, "index.html")));
   if (!file) return res.writeHead(404).end();
 
   const { size, mtime } = file.info;
-  const etag = `W/"${size.toString(16)}-${mtime.getTime().toString(16)}"`;
+  const extension = extname(file.name);
+  const compressible = COMPRESSIBLE.has(extension) && size >= 1024;
+  const encoding = compressible ? pickEncoding(req.headers["accept-encoding"]) : undefined;
+  const suffix = encoding ? `-${encoding}` : "";
+  const etag = `W/"${size.toString(16)}-${mtime.getTime().toString(16)}${suffix}"`;
+  // From the file being served: a missing hashed file gets index.html
+  const immutable = dirname(file.name) === join(root, "static") && HASHED.test(file.name);
   const headers = {
     ETag: etag,
     "Last-Modified": mtime.toUTCString(),
-    "Cache-Control": "public, max-age=0",
+    "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "public, max-age=0",
+    ...(compressible && { Vary: "Accept-Encoding" }),
     ...NO_FRAMING,
   };
   if (isCached(req.headers["if-none-match"], etag)) {
@@ -92,10 +129,18 @@ export default (root) => async (req, res) => {
   }
   res.writeHead(200, {
     ...headers,
-    "Content-Type": TYPES[extname(file.name)] || "application/octet-stream",
-    "Content-Length": size,
+    "Content-Type": TYPES[extension] || "application/octet-stream",
+    ...(encoding ? { "Content-Encoding": encoding } : { "Content-Length": size }),
   });
   if (req.method === "HEAD") return res.end();
   // pipeline also closes the file when the browser goes away mid-download
-  pipeline(createReadStream(file.path), res, () => {});
+  const compressor = encoding ? [ENCODERS[encoding](size)] : [];
+  pipeline(createReadStream(file.path), ...compressor, res, () => {});
+};
+
+export default (root) => {
+  // Kept once it resolves; a failure is retried, as the client may be built later
+  let base;
+  const realRoot = async () => (base ??= await realpath(root));
+  return (req, res) => handle(root, realRoot, req, res);
 };

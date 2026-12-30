@@ -13,6 +13,7 @@ import {
   Alert,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
 import useDialogSubmit from "./useDialogSubmit";
 import { DEFAULT_ADDRESS_FORM } from "../config";
@@ -68,7 +69,7 @@ const AddressForm = ({ onClose, address, onSave }) => {
     : "collection or global";
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSave}>
       <DialogTitle>{address ? "Edit Address" : "Add Address"}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
@@ -159,7 +160,7 @@ const AddressForm = ({ onClose, address, onSave }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSave}
+          type="submit"
           variant="contained"
           disabled={saving}
           aria-label="Save address"
@@ -168,7 +169,7 @@ const AddressForm = ({ onClose, address, onSave }) => {
           Save
         </Button>
       </DialogActions>
-    </>
+    </SubmitForm>
   );
 };
 

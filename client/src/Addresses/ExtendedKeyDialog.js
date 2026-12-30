@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
 import useDialogSubmit from "./useDialogSubmit";
 import { DEFAULT_EXTENDED_KEY_FORM } from "../config";
@@ -67,6 +68,7 @@ const initialForm = (extendedKey) =>
 const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
   const [formData, setFormData] = useState(() => initialForm(extendedKey));
   const { saving, error, setError, submit } = useDialogSubmit(onClose);
+  const [pathsOpen, setPathsOpen] = useState(false);
 
   const handleChange = (field, value) => {
     setFormData((prev) => {
@@ -120,7 +122,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     !BIP_PURPOSE_PATH.test(path);
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSubmit}>
       <DialogTitle id="extended-key-dialog-title">
         {extendedKey ? "Edit Extended Key" : "Add Extended Key"}
       </DialogTitle>
@@ -184,6 +186,21 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                   // "input" (typing) and "clear" (X button) still update it.
                   if (reason === "reset") return;
                   handleChange("derivationPath", newInputValue);
+                }}
+                open={pathsOpen}
+                onOpen={() => setPathsOpen(true)}
+                onClose={() => setPathsOpen(false)}
+                onKeyDown={(e) => {
+                  // While the list shows, Enter settles the path instead of
+                  // saving. MUI does that only for a highlighted option. The
+                  // attribute is false when no option matches what was typed.
+                  if (
+                    e.key === "Enter" &&
+                    e.target.getAttribute("aria-expanded") === "true"
+                  ) {
+                    e.preventDefault();
+                    setPathsOpen(false);
+                  }
                 }}
                 freeSolo
                 forcePopupIcon
@@ -326,7 +343,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSubmit}
+          type="submit"
           variant="contained"
           disabled={saving}
           data-testid="extended-key-submit-button"
@@ -335,7 +352,7 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
           {extendedKey ? "Save" : "Add"}
         </Button>
       </DialogActions>
-    </>
+    </SubmitForm>
   );
 };
 

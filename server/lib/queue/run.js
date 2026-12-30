@@ -30,10 +30,11 @@ const runQueue = async () => {
       isIdle = true;
       emitQueueState();
     }
-    // No need to look again as often as the API may be called
+    // No need to look again as often as the API may be called. Test mode
+    // polls at the test delay so that a new address is not held up.
     setTimeout(() => {
       runQueue();
-    }, Math.max(delay, 1000));
+    }, testMode ? delay : Math.max(delay, 1000));
     return;
   }
   isIdle = false;

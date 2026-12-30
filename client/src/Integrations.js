@@ -5,6 +5,7 @@ import Title from "./Title";
 import socketIO from "./io";
 import { loadSettings } from "./utils/loadSettings.js";
 import CrystalNotification from "./components/CrystalNotification";
+import SubmitForm from "./components/SubmitForm";
 import "./theme.css";
 import Box from "@mui/material/Box";
 import { FormControlLabel, Switch } from "@mui/material";
@@ -93,7 +94,7 @@ function Integrations() {
   };
 
   return (
-    <>
+    <SubmitForm onSubmit={saveConfig}>
       <div className="crystal-panel">
         <Title>Integrations</Title>
 
@@ -259,7 +260,7 @@ function Integrations() {
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
               className="crystal-button crystal-button-primary"
-              onClick={saveConfig}
+              type="submit"
               disabled={!loaded || saving}
               data-testid="save-integrations"
               aria-label="Save Integrations"
@@ -283,7 +284,7 @@ function Integrations() {
           zIndex: 9999,
         }}
       />
-    </>
+    </SubmitForm>
   );
 }
 
