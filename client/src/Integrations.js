@@ -156,6 +156,7 @@ function Integrations() {
                     onClick={() => handleChange("telegram", "token", "")}
                     disabled={!token && !showSavedToken}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>
@@ -195,6 +196,7 @@ function Integrations() {
                     onClick={() => handleChange("telegram", "chatId", "")}
                     disabled={!config.telegram?.chatId}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>

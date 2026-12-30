@@ -44,15 +44,12 @@ const populated = {
   },
 };
 
-let socket;
-
 const openApp = async (
   page,
   { collections = {}, websocketState = "CONNECTED", apiState = "GOOD", queueLength = 0 } = {}
 ) => {
   const status = { websocketState, apiState, queueLength };
   await page.routeWebSocket("**/ws", (ws) => {
-    socket = ws;
     ws.onMessage((message) => {
       const { event, id } = JSON.parse(message);
       if (event === "client") ws.send(JSON.stringify({ ack: id, data: status }));
@@ -169,17 +166,13 @@ test.describe("header and toolbar at desktop size", () => {
 
   test("the nested subtable margin is reduced on small screens", async ({ page }) => {
     await openApp(page, { collections: populated });
-    // Nearest wrapper of the nested table that has a margin (set in DerivedSetRow)
-    const margin = await page
+    const wrapper = page
       .getByTestId("xpubKey-expanded")
       .locator(".address-subtable")
-      .first()
-      .evaluate((table) => {
-        let el = table;
-        while (el && window.getComputedStyle(el).marginLeft === "0px") el = el.parentElement;
-        return parseFloat(window.getComputedStyle(el).marginLeft);
-      });
-    expect(margin).toBe(8);
+      .locator("..");
+    await expect(wrapper).toHaveCSS("margin-left", "8px");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(wrapper).toHaveCSS("margin-left", "4px");
   });
 
   test("no scroll cue when the table does not overflow", async ({ page }) => {
@@ -259,4 +252,6 @@ test("the Clear buttons use the standard crystal button style", async ({ page })
     await expect(button).toHaveClass(/crystal-button/);
     await expect(button).not.toHaveClass(/MuiButton-outlined/);
   }
+  // The token is not set, so only the chat ID's button is enabled
+  await expect(clear.last()).toHaveCSS("color", "rgb(255, 255, 255)");
 });

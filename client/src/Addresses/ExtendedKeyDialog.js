@@ -36,8 +36,9 @@ const DERIVATION_PATH_OPTIONS = [
   { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
 
-// BIP44/49/84/86 paths, which give the address type the key is meant for
-const LEGACY_SAFE_PATH = /^m\/(44|49|84|86)(?:['h])?(?:\/|$)/i;
+// Paths that set the address type of a plain xpub. Matches getAddressType on the
+// server, which falls back to legacy addresses for any other path.
+const BIP_PURPOSE_PATH = /^m\/(44|49|84|86)(?:['h])?(?:\/|$)/i;
 
 const initialForm = (extendedKey) =>
   extendedKey
@@ -117,6 +118,12 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
     }
     onClose();
   };
+
+  const path = formData.derivationPath?.trim();
+  const givesLegacyAddresses =
+    path &&
+    formData.key?.trim().startsWith("xpub") &&
+    !BIP_PURPOSE_PATH.test(path);
 
   return (
     <>
@@ -210,16 +217,13 @@ const ExtendedKeyForm = ({ onClose, onSave, collectionName, extendedKey }) => {
                         m/84'/0'/0'/0 for native SegWit. Then check that the
                         first address matches your wallet's first address on
                         that path.
-                        {formData.key.trim().startsWith("xpub") &&
-                          formData.derivationPath.trim() !== "" &&
-                          !LEGACY_SAFE_PATH.test(
-                            formData.derivationPath.trim()
-                          ) && (
-                            <>
-                              {" "}A plain xpub with a path other than m/44,
-                              m/49, m/84, or m/86 gives legacy 1… addresses.
-                            </>
-                          )}
+                        {givesLegacyAddresses && (
+                          <>
+                            {" "}
+                            A plain xpub with a path other than m/44, m/49,
+                            m/84, or m/86 gives legacy 1… addresses.
+                          </>
+                        )}
                       </>
                     }
                     fullWidth

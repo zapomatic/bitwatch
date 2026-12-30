@@ -21,7 +21,6 @@ const dialogs = [
       "address-name-input": "Named",
       "address-input": "bc1qexample",
     },
-    event: "addAddress",
   },
   {
     name: "Extended key",
@@ -33,7 +32,6 @@ const dialogs = [
       "extended-key-key-input": "xpubexample",
       "extended-key-path-input": "m/84'/0'/0'",
     },
-    event: "addExtendedKey",
   },
   {
     name: "Descriptor",
@@ -44,7 +42,6 @@ const dialogs = [
       "descriptor-name-input": "Desc",
       "descriptor-input": "wpkh(xpubexample/0/*)",
     },
-    event: "addDescriptor",
   },
 ];
 
