@@ -1,16 +1,24 @@
+import { readStoredJson, writeStoredJson } from "./storage.js";
+
 // Saved expanded/collapsed state of each collection, keyed by collection name
 const STORAGE_KEY = "bitwatch_expanded_collections";
 
 const readStored = () => {
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored ? JSON.parse(stored) : {};
+  const stored = readStoredJson(STORAGE_KEY);
+  return stored && typeof stored === "object" && !Array.isArray(stored)
+    ? stored
+    : {};
 };
 
 const writeStored = (expandedCollections) =>
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(expandedCollections));
+  writeStoredJson(STORAGE_KEY, expandedCollections);
 
-export const getStoredExpandedState = (collectionName) =>
-  readStored()[collectionName];
+// undefined means no saved preference. The type check also covers names such as
+// "constructor", which would otherwise find an inherited property.
+export const getStoredExpandedState = (collectionName) => {
+  const isExpanded = readStored()[collectionName];
+  return typeof isExpanded === "boolean" ? isExpanded : undefined;
+};
 
 export const setStoredExpandedState = (collectionName, isExpanded) =>
   writeStored({ ...readStored(), [collectionName]: isExpanded });
