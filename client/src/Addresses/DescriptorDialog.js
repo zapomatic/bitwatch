@@ -13,20 +13,20 @@ import {
 import MonitorSettings from "../components/MonitorSettings";
 import useOpeningKey from "./useOpeningKey";
 import { DEFAULT_DESCRIPTOR_FORM } from "../config";
+import { countFields, parseCounts } from "./countFields";
 
 const initialForm = (descriptor) =>
   descriptor
     ? {
         name: descriptor.name,
         descriptor: descriptor.descriptor,
-        gapLimit: descriptor.gapLimit,
-        initialAddresses: descriptor.initialAddresses,
-        skip: descriptor.skip,
+        ...countFields(descriptor),
         monitor: descriptor.monitor || { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: descriptor.notify || { chatId: "" },
       }
     : {
         ...DEFAULT_DESCRIPTOR_FORM,
+        ...countFields(),
         monitor: { ...DEFAULT_DESCRIPTOR_FORM.monitor },
         notify: { chatId: "" },
       };
@@ -39,11 +39,7 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
   const [saving, setSaving] = useState(false);
 
   const handleChange = (field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]:
-        field === "name" || field === "descriptor" ? value : Number(value),
-    }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
     setError("");
   };
 
@@ -59,9 +55,14 @@ const DescriptorForm = ({ onClose, onSave, collectionName, descriptor }) => {
       setError("Name and descriptor are required");
       return;
     }
+    const { counts, error: countError } = parseCounts(values);
+    if (countError) {
+      setError(countError);
+      return;
+    }
     const payload = descriptor
-      ? { ...values, originalName: descriptor.name }
-      : values;
+      ? { ...values, ...counts, originalName: descriptor.name }
+      : { ...values, ...counts };
     setSaving(true);
     const result = await onSave(collectionName, payload);
     setSaving(false);
