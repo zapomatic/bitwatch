@@ -61,7 +61,7 @@ test("erasing typed text keeps the saved token and Clear removes it", async ({
     "Saved. Telegram stays off until you enter both a bot token and a chat ID.";
   cleared.reply({ success: true, warning, hasToken: false });
   await expect(alert).toContainText(warning);
-  await expect(alert).toHaveClass(/MuiAlert-standardWarning/);
+  await expect(alert).toHaveAttribute("data-severity", "warning");
   await expect(token).toHaveAttribute("placeholder", emptyHint);
   await expect(clearButton(page, "telegram-token")).toBeDisabled();
 
@@ -85,7 +85,7 @@ test("a failed save keeps the typed token and learns that it was stored", async 
   expect(request.data.telegram.token).toBe("typed");
   request.reply({ error: "refused", hasToken: true });
   await expect(alert).toContainText("refused");
-  await expect(alert).toHaveClass(/MuiAlert-standardError/);
+  await expect(alert).toHaveAttribute("data-severity", "error");
   await expect(token).toHaveValue("typed");
 
   await token.fill("");

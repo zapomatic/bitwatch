@@ -60,6 +60,8 @@ export default [
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
       "react/jsx-uses-vars": "error",
+      // Without a type, a button submits the form around it
+      "react/button-has-type": "error",
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
 

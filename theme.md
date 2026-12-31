@@ -24,6 +24,7 @@
 
 ```css
 --theme-text: #ffffff; /* White - Primary text color */
+--theme-text-muted: rgba(255, 255, 255, 0.7); /* Help below fields and other small print */
 ```
 
 ### Glow Effects
@@ -60,6 +61,16 @@ font-family: "Roboto Mono", monospace; /* Primary font for the entire applicatio
 - Large: 1.1rem
 - Extra Large: 1.2rem
 - Header: 1.5rem
+
+## Controls
+
+There is no component library. Use native elements with the classes in `client/src/theme.css`:
+
+- `<button type="button" className="crystal-button">`, with `crystal-button-primary`, `crystal-button-danger` or `crystal-button-small` added where needed. Lint requires the `type`.
+- `IconButtonStyled` for a round button around an icon from `client/src/components/icons.js`.
+- `<table className="crystal-table">`, and a `crystal-sort-button` in a `<th aria-sort>` for a column that sorts.
+
+`client/src/components/ui/` holds the controls that need more than an element and a class: `Alert`, `Combobox`, `Dialog`, `Select`, `Switch`, `TextField` and `Tooltip`. Use them instead of a new copy, so that keyboard and screen reader support stays the same everywhere.
 
 ## Component Styling
 
@@ -252,32 +263,27 @@ font-family: "Roboto Mono", monospace; /* Primary font for the entire applicatio
 - Large: 15px
 - Extra Large: 20px
 
-### Z-Index Scale
+### Layers
 
-1. Base content: 1
-2. Overlays: 10
-3. Dropdowns: 100
-4. Tooltips: 1000
-5. Modals: 10000
+Dialogs, lists, tooltips and notifications open in the browser's top layer (`<dialog>` and the `popover` attribute), so they need no `z-index`. The one opened last is in front.
 
 ## Responsive Design
 
 ### Breakpoints
 
+Styles start from a phone and add to it at these widths:
+
 ```css
-/* Mobile */
-@media (max-width: 480px) {
-  /* Mobile-specific styles */
+@media (min-width: 600px) {
+  /* Tablet */
 }
 
-/* Tablet */
-@media (max-width: 768px) {
-  /* Tablet-specific styles */
+@media (min-width: 900px) {
+  /* Two columns */
 }
 
-/* Desktop */
-@media (min-width: 769px) {
-  /* Desktop-specific styles */
+@media (min-width: 1200px) {
+  /* Desktop */
 }
 ```
 

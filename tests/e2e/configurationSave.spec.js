@@ -69,7 +69,7 @@ test("a rejected save shows the error and keeps update-all checked", async ({ pa
 
   const notification = page.getByTestId("config-notification");
   await expect(notification).toContainText(message);
-  await expect(notification).toHaveClass(/MuiAlert-standardError/);
+  await expect(notification).toHaveAttribute("data-severity", "error");
   await expect(updateAll).toBeChecked();
 });
 

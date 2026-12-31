@@ -137,7 +137,7 @@ test("notify dialog fits a phone screen", async ({ page }) => {
   const dialog = page.getByTestId("Savings-notify-dialog");
   await expect(dialog).toBeVisible();
   const overflow = await dialog
-    .locator(".MuiDialogContent-root")
+    .locator(".crystal-dialog-content")
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
@@ -331,10 +331,7 @@ test("an error notification stays on outside clicks and closes on Close or Escap
   ]) {
     await save.click();
     await expect(notification).toContainText("Invalid API URL");
-    // MUI starts listening for outside clicks on a timer
-    await page.clock.runFor(1000);
     await page.getByTestId("config-api").click();
-    // Long enough for a closing transition to finish
     await page.clock.runFor(1000);
     await expect(notification).toBeVisible();
 

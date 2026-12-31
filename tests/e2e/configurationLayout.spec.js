@@ -19,7 +19,7 @@ for (const [width, height] of [
     const heading = await box(
       page.getByRole("heading", { name: "Default Monitor Settings" })
     );
-    const label = await box(group.locator("label", { hasText: "Chain In" }));
+    const label = await box(group.getByText("Chain In", { exact: true }));
     expect(label.y).toBeGreaterThanOrEqual(heading.y + heading.height);
 
     const title = await box(

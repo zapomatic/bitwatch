@@ -14,9 +14,7 @@ export default async (page, testId, options = {}) => {
   // Only check for overlays if we're not trying to click something in a dialog
   if (!allowOverlay) {
     // Wait for any overlays/dialogs to be gone
-    await expect(
-      page.locator(".MuiDialog-root:visible, .MuiModal-root:visible")
-    ).toHaveCount(0, { timeout });
+    await expect(page.locator("dialog[open]")).toHaveCount(0, { timeout });
   }
 
   // click() itself waits until the element is stable and nothing covers it

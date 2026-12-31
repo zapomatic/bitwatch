@@ -201,10 +201,10 @@ test.describe("Bitwatch", () => {
     await expect(page.locator('[data-testid="address-input"]')).toBeEnabled();
     
     // Check monitor settings in dialog
-    await expect(page.locator('[data-testid="address-monitor-chain-in"] .MuiSelect-select')).toHaveText('Auto Accept');
-    await expect(page.locator('[data-testid="address-monitor-chain-out"] .MuiSelect-select')).toHaveText('Auto Accept');
-    await expect(page.locator('[data-testid="address-monitor-mempool-in"] .MuiSelect-select')).toHaveText('Auto Accept');
-    await expect(page.locator('[data-testid="address-monitor-mempool-out"] .MuiSelect-select')).toHaveText('Alert');
+    await expect(page.locator('[data-testid="address-monitor-chain-in"] [role="combobox"]')).toHaveText('Auto Accept');
+    await expect(page.locator('[data-testid="address-monitor-chain-out"] [role="combobox"]')).toHaveText('Auto Accept');
+    await expect(page.locator('[data-testid="address-monitor-mempool-in"] [role="combobox"]')).toHaveText('Auto Accept');
+    await expect(page.locator('[data-testid="address-monitor-mempool-out"] [role="combobox"]')).toHaveText('Alert');
     
     // Close dialog
     await findAndClick(page, "address-dialog-cancel", { allowOverlay: true });

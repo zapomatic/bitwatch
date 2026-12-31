@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
+import Tooltip from "../components/ui/Tooltip.js";
 import { ContentCopy as ContentCopyIcon } from "../components/icons.js";
 import copyWithFallback from "../utils/copyToClipboard";
 import { ADDRESS_COPY_TIMEOUT } from "../config";
@@ -27,9 +27,8 @@ const CopyButton = ({ value, setNotification, tooltip, label, testId }) => {
   return (
     <Tooltip title={copied ? "Copied!" : tooltip}>
       <IconButtonStyled
-        size="small"
         onClick={handleCopy}
-        icon={<ContentCopyIcon fontSize="small" />}
+        icon={<ContentCopyIcon />}
         data-testid={testId}
         aria-label={label}
       />

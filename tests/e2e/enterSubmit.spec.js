@@ -165,7 +165,7 @@ test("Enter on a highlighted derivation path picks it, and the next Enter saves"
   await path.press("ArrowUp");
   await expect(page.getByRole("listbox")).toBeVisible();
   const last = page.getByRole("option").last();
-  await expect(last).toHaveClass(/Mui-focused/);
+  await expect(last).toHaveAttribute("aria-selected", "true");
   await path.press("Enter");
   await expect(path).toHaveValue("m/86'/0'/0'/1");
   await expect(page.getByRole("listbox")).toBeHidden();

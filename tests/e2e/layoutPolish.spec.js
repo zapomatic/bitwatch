@@ -259,7 +259,6 @@ test("the Clear buttons use the standard crystal button style", async ({ page })
   await expect(clear).toHaveCount(2);
   for (const button of await clear.all()) {
     await expect(button).toHaveClass(/crystal-button/);
-    await expect(button).not.toHaveClass(/MuiButton-outlined/);
   }
   // The token is not set, so only the chat ID's button is enabled
   await expect(clear.last()).toHaveCSS("color", "rgb(255, 255, 255)");

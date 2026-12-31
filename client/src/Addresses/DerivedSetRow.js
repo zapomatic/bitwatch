@@ -1,13 +1,5 @@
 import React, { memo, useState } from "react";
 import {
-  TableRow,
-  TableCell,
-  Box,
-  IconButton,
-  Typography,
-  Collapse,
-} from "@mui/material";
-import {
   ExpandLess,
   ExpandMore,
   Edit as EditIcon,
@@ -124,18 +116,17 @@ const DerivedSetRow = ({
 
   return (
     <>
-      <TableRow
+      <tr
         className={`crystal-table-row ${rowClass}`}
-        sx={{ "& > *": { borderBottom: "unset" } }}
         data-testid={`${id}-row`}
         aria-label={`${title} ${item.name}`}
       >
-        <TableCell>
-          <Box sx={{ display: "flex", alignItems: "center" }}>
-            <IconButton
-              size="small"
+        <td>
+          <div className="crystal-flex-start">
+            <button
+              type="button"
+              className="crystal-round-button expand-button"
               onClick={handleExpandClick}
-              sx={{ mr: 1 }}
               data-testid={`${id}-expand-button`}
               aria-expanded={isExpanded}
               aria-label={
@@ -145,17 +136,13 @@ const DerivedSetRow = ({
               }
             >
               {isExpanded ? <ExpandLess /> : <ExpandMore />}
-            </IconButton>
-            <Typography variant="body2" data-testid={`${id}-name`}>
-              {item.name}
-            </Typography>
-          </Box>
-        </TableCell>
-        <TableCell>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <Typography variant="body2">
-              {id.slice(0, ADDRESS_DISPLAY_LENGTH)}...
-            </Typography>
+            </button>
+            <span data-testid={`${id}-name`}>{item.name}</span>
+          </div>
+        </td>
+        <td>
+          <div className="crystal-flex-start crystal-gap-2">
+            <span>{id.slice(0, ADDRESS_DISPLAY_LENGTH)}...</span>
             <CopyButton
               value={id}
               setNotification={setNotification}
@@ -163,15 +150,11 @@ const DerivedSetRow = ({
               label={copyLabel}
               testId={`${id}-copy-button`}
             />
-          </Box>
-        </TableCell>
-        <TableCell>
-          <Typography variant="body2">
-            {(item.addresses || []).length}
-          </Typography>
-        </TableCell>
-        <TableCell className="crystal-table-cell">
-          <Box className="crystal-flex crystal-flex-start">
+          </div>
+        </td>
+        <td>{(item.addresses || []).length}</td>
+        <td className="crystal-table-cell">
+          <div className="crystal-flex-start">
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
@@ -181,10 +164,10 @@ const DerivedSetRow = ({
               errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
-          </Box>
-        </TableCell>
-        <TableCell className="crystal-table-cell">
-          <Box className="crystal-flex crystal-flex-start">
+          </div>
+        </td>
+        <td className="crystal-table-cell">
+          <div className="crystal-flex-start">
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
@@ -194,14 +177,13 @@ const DerivedSetRow = ({
               errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
-          </Box>
-        </TableCell>
-        <TableCell>
-          <Box className="crystal-flex crystal-flex-right crystal-gap-1">
+          </div>
+        </td>
+        <td>
+          <div className="crystal-flex-right crystal-gap-1">
             <IconButtonStyled
               onClick={handleRefreshAll}
-              size="small"
-              icon={<RefreshIcon fontSize="small" />}
+              icon={<RefreshIcon />}
               data-testid={`${id}-refresh-all-button`}
               aria-label="Refresh all addresses"
               title="Refresh all addresses"
@@ -209,33 +191,26 @@ const DerivedSetRow = ({
             />
             <IconButtonStyled
               onClick={handleEditClick}
-              size="small"
-              icon={<EditIcon fontSize="small" />}
+              icon={<EditIcon />}
               data-testid={`${id}-edit-button`}
               aria-label={`Edit ${noun}`}
               title={`Edit ${noun}`}
             />
             <IconButtonStyled
               onClick={handleDeleteClick}
-              size="small"
-              icon={<DeleteIcon fontSize="small" />}
+              icon={<DeleteIcon />}
               variant="danger"
               data-testid={`${id}-delete-button`}
               aria-label={`Delete ${noun}`}
               title={`Delete ${noun}`}
             />
-          </Box>
-        </TableCell>
-      </TableRow>
-      <TableRow>
-        <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={6}>
-          <Collapse
-            in={isExpanded}
-            timeout="auto"
-            unmountOnExit
-            data-testid={`${id}-expanded`}
-          >
-            <Box sx={{ margin: { xs: 0.5, sm: 1 } }}>
+          </div>
+        </td>
+      </tr>
+      <tr className="details-row">
+        <td colSpan={6}>
+          {isExpanded && (
+            <div className="derived-addresses" data-testid={`${id}-expanded`}>
               <AddressTable
                 addresses={item.addresses || NO_ADDRESSES}
                 collectionName={collectionName}
@@ -247,10 +222,10 @@ const DerivedSetRow = ({
                 dataTestId={`${id}-address-list`}
                 apiEndpoint={apiEndpoint}
               />
-            </Box>
-          </Collapse>
-        </TableCell>
-      </TableRow>
+            </div>
+          )}
+        </td>
+      </tr>
     </>
   );
 };

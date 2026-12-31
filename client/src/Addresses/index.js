@@ -6,27 +6,18 @@ import React, {
   useRef,
   useState,
 } from "react";
+import Alert from "../components/ui/Alert.js";
 import {
-  Button,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableSortLabel,
-  TableRow,
-  Toolbar,
-  Box,
   Dialog,
   DialogActions,
   DialogContent,
-  DialogContentText,
   DialogTitle,
-  Alert,
-} from "@mui/material";
+} from "../components/ui/Dialog.js";
 import Title from "../Title.js";
 import socketIO from "../io";
 import {
   Add as AddIcon,
+  ArrowDownward as ArrowDownwardIcon,
   Refresh as RefreshIcon,
   FileDownload as FileDownloadIcon,
   FileUpload as FileUploadIcon,
@@ -65,6 +56,13 @@ const cachedTotals = (collection) => {
   }
   return totals;
 };
+
+const COLUMNS = [
+  { field: "name", label: "Collection", testId: "sort-by-name" },
+  { field: "addresses", label: "Addresses", testId: "sort-by-addresses" },
+  { field: "chain_in", label: "On-Chain", testId: "sort-by-chain" },
+  { field: "mempool_in", label: "Mempool", testId: "sort-by-mempool" },
+];
 
 // What each sortable column other than the name compares
 const SORT_VALUES = {
@@ -299,8 +297,7 @@ export default function Addresses() {
   );
 
   const confirmDelete = useCallback(() => {
-    // The button stays clickable while the dialog fades out
-    if (deleting || !deleteDialog.open) return;
+    if (deleting) return;
     setDeleting(true);
     const { address, collectionName, extendedKeyName, descriptorName } =
       deleteDialog;
@@ -524,8 +521,12 @@ export default function Addresses() {
     reader.readAsText(file);
   };
 
+  // Keeps its text while it fades out, as closeDeleteDialog does
+  const closeImportDialog = () =>
+    setImportDialog((prev) => ({ ...prev, open: false }));
+
   const confirmImport = () => {
-    if (importing || !importDialog.file) return;
+    if (importing) return;
     setImporting(true);
 
     socketIO.emit("importCollections", importDialog.file, (response) => {
@@ -546,7 +547,7 @@ export default function Addresses() {
       }
       // Close only the dialog that sent this request (see confirmDelete)
       setImportDialog((prev) =>
-        prev === importDialog ? { open: false, file: null, error: null } : prev
+        prev === importDialog ? { ...prev, open: false } : prev
       );
     });
   };
@@ -626,24 +627,17 @@ export default function Addresses() {
     setStoredDisplayUnit(newDisplayBtc);
   };
 
+  const displayUnitLabel = `Switch display unit to ${
+    displayBtc ? "satoshis" : "BTC"
+  }`;
+
   // Add loading state to the UI
   if (loading) {
     return (
       <div className="crystal-panel">
-        <Toolbar
-            sx={{
-              flexDirection: "row",
-              gap: 2,
-              alignItems: "center",
-              maxWidth: "1200px",
-              margin: "0 auto",
-              width: "100%",
-            }}
-          >
-            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
-              Loading...
-            </Title>
-        </Toolbar>
+        <div className="watch-toolbar">
+          <Title>Loading...</Title>
+        </div>
       </div>
     );
   }
@@ -651,144 +645,66 @@ export default function Addresses() {
   return (
     <>
       <div className="crystal-panel">
-        <Toolbar
-            sx={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: 2,
-              rowGap: 1,
-              alignItems: "center",
-              maxWidth: "1200px",
-              margin: "0 auto",
-              width: "100%",
-            }}
-          >
-            <Title sx={{ flexGrow: 1, mb: 0 }} noWrap>
-              Watch List
-            </Title>
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 2,
-                rowGap: 1,
-                alignItems: "center",
-              }}
+        <div className="watch-toolbar">
+          <Title>Watch List</Title>
+          <div className="watch-actions">
+            <button
+              type="button"
+              className="crystal-button"
+              onClick={handleExport}
             >
-              <Button
-                className="crystal-button"
-                onClick={handleExport}
-                startIcon={<FileDownloadIcon />}
-                sx={{
-                  background: "var(--theme-surface)",
-                  color: "var(--theme-text)",
-                  "&:hover": {
-                    background: "rgba(77, 244, 255, 0.1)",
-                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                  },
-                }}
-              >
-                Export
-              </Button>
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".json"
-                style={{ display: "none" }}
-                id="import-file"
-                onChange={handleImport}
-              />
-              <Button
-                type="button"
-                className="crystal-button"
-                onClick={() => importInputRef.current?.click()}
-                startIcon={<FileUploadIcon />}
-                sx={{
-                  background: "var(--theme-surface)",
-                  color: "var(--theme-text)",
-                  "&:hover": {
-                    background: "rgba(77, 244, 255, 0.1)",
-                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                  },
-                }}
-              >
-                Import
-              </Button>
-              <Button
-                className="crystal-button"
-                data-testid="refresh-all-balances"
-                onClick={handleRefresh}
-                startIcon={
-                  <RefreshIcon />
-                }
-                sx={{
-                  background: "var(--theme-surface)",
-                  color: "var(--theme-text)",
-                  "&:hover": {
-                    background: "rgba(77, 244, 255, 0.1)",
-                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                  },
-                }}
-              >
-                Refresh
-              </Button>
-              <Button
-                className="crystal-button"
-                onClick={handleToggleDisplayUnit}
-                aria-label={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
-                title={displayBtc ? "Switch display unit to satoshis" : "Switch display unit to BTC"}
-                sx={{
-                  background: "var(--theme-surface)",
-                  color: "var(--theme-text)",
-                  "&:hover": {
-                    background: "rgba(77, 244, 255, 0.1)",
-                    boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                  },
-                  "& .unit-icon": {
-                    fontFamily: "monospace",
-                    fontWeight: "bold",
-                    fontSize: "1.1em",
-                    lineHeight: 1,
-                  },
-                  // The label alone is shorter than the icon buttons; match their height
-                  minHeight: 36,
-                }}
-                data-testid="display-unit-toggle"
-              >
-                {displayBtc ? (
-                  <>
-                    <span className="unit-icon">sat</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="unit-icon">₿</span>
-                  </>
-                )}
-              </Button>
-              <Button
-                className="crystal-button crystal-button-primary"
-                onClick={() => setNewCollection({ name: "" })}
-                startIcon={<AddIcon />}
-                data-testid="new-collection-button"
-                aria-label="New Collection"
-              >
-                Collection
-              </Button>
-            </Box>
-          </Toolbar>
+              <FileDownloadIcon />
+              Export
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json"
+              style={{ display: "none" }}
+              id="import-file"
+              onChange={handleImport}
+            />
+            <button
+              type="button"
+              className="crystal-button"
+              onClick={() => importInputRef.current?.click()}
+            >
+              <FileUploadIcon />
+              Import
+            </button>
+            <button
+              type="button"
+              className="crystal-button"
+              data-testid="refresh-all-balances"
+              onClick={handleRefresh}
+            >
+              <RefreshIcon />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className="crystal-button"
+              onClick={handleToggleDisplayUnit}
+              aria-label={displayUnitLabel}
+              title={displayUnitLabel}
+              data-testid="display-unit-toggle"
+            >
+              <span className="unit-icon">{displayBtc ? "sat" : "₿"}</span>
+            </button>
+            <button
+              type="button"
+              className="crystal-button crystal-button-primary"
+              onClick={() => setNewCollection({ name: "" })}
+              data-testid="new-collection-button"
+              aria-label="New Collection"
+            >
+              <AddIcon />
+              Collection
+            </button>
+          </div>
+        </div>
         {newCollection && (
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 1,
-              maxWidth: "1200px",
-              margin: "0 auto",
-              width: "100%",
-              px: { xs: 2, sm: 3 },
-              pb: 1,
-            }}
-          >
+          <div className="watch-new-collection">
             <input
               type="text"
               className="crystal-input"
@@ -801,7 +717,6 @@ export default function Addresses() {
               }
               aria-label="Collection Name"
               placeholder="Collection Name"
-              style={{ flex: "1 1 200px", minWidth: 0 }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newCollection.name.trim()) {
                   handleAddCollection();
@@ -811,134 +726,56 @@ export default function Addresses() {
               }}
               autoFocus
             />
-            <Box sx={{ display: "flex", gap: 1 }}>
-              <Button
+            <div className="crystal-flex crystal-gap-2">
+              <button
+                type="button"
                 className="crystal-button crystal-button-primary"
                 aria-label="Add Collection"
                 onClick={handleAddCollection}
                 disabled={adding || !newCollection.name.trim()}
               >
                 Add
-              </Button>
-              <Button
-                className="crystal-button"
+              </button>
+              <button
+                type="button"
+                className="crystal-button crystal-button-danger"
                 aria-label="Cancel Collection"
                 onClick={() => setNewCollection(null)}
-                sx={{
-                  background:
-                    "linear-gradient(135deg, var(--theme-danger), var(--theme-warning))",
-                  color: "var(--theme-background)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg, var(--theme-warning), var(--theme-danger))",
-                    boxShadow: "0 0 15px var(--theme-glow-primary)",
-                  },
-                }}
               >
                 Cancel
-              </Button>
-            </Box>
-          </Box>
+              </button>
+            </div>
+          </div>
         )}
-        <Box
-          className="scrollable-container"
-          sx={{
-            overflowX: "auto",
-            maxWidth: "1200px",
-            margin: "0 auto",
-            width: "100%",
-            "&:hover": {
-              "&::-webkit-scrollbar-thumb": {
-                boxShadow: "0 0 15px var(--theme-glow-secondary)",
-              },
-            },
-          }}
-        >
-          <Table size="small" className="crystal-table">
-            <TableHead>
-              <TableRow>
-                <TableCell
-                  className="crystal-table-header"
-                  sortDirection={
-                    sortConfig.field === "name" ? sortConfig.direction : false
-                  }
-                >
-                  <TableSortLabel
-                    data-testid="sort-by-name"
-                    active={sortConfig.field === "name"}
-                    direction={
-                      sortConfig.field === "name" ? sortConfig.direction : "asc"
+        <div className="scrollable-container">
+          <table className="crystal-table">
+            <thead>
+              <tr>
+                {COLUMNS.map(({ field, label, testId }) => (
+                  <th
+                    key={field}
+                    className="crystal-table-header"
+                    aria-sort={
+                      sortConfig.field === field
+                        ? `${sortConfig.direction}ending`
+                        : undefined
                     }
-                    onClick={() => handleSort("name")}
                   >
-                    Collection
-                  </TableSortLabel>
-                </TableCell>
-                <TableCell
-                  className="crystal-table-header"
-                  sortDirection={
-                    sortConfig.field === "addresses"
-                      ? sortConfig.direction
-                      : false
-                  }
-                >
-                  <TableSortLabel
-                    data-testid="sort-by-addresses"
-                    active={sortConfig.field === "addresses"}
-                    direction={
-                      sortConfig.field === "addresses"
-                        ? sortConfig.direction
-                        : "asc"
-                    }
-                    onClick={() => handleSort("addresses")}
-                  >
-                    Addresses
-                  </TableSortLabel>
-                </TableCell>
-                <TableCell
-                  className="crystal-table-header"
-                  sortDirection={
-                    sortConfig.field === "chain_in" ? sortConfig.direction : false
-                  }
-                >
-                  <TableSortLabel
-                    data-testid="sort-by-chain"
-                    active={sortConfig.field === "chain_in"}
-                    direction={
-                      sortConfig.field === "chain_in"
-                        ? sortConfig.direction
-                        : "asc"
-                    }
-                    onClick={() => handleSort("chain_in")}
-                  >
-                    On-Chain
-                  </TableSortLabel>
-                </TableCell>
-                <TableCell
-                  className="crystal-table-header"
-                  sortDirection={
-                    sortConfig.field === "mempool_in"
-                      ? sortConfig.direction
-                      : false
-                  }
-                >
-                  <TableSortLabel
-                    data-testid="sort-by-mempool"
-                    active={sortConfig.field === "mempool_in"}
-                    direction={
-                      sortConfig.field === "mempool_in"
-                        ? sortConfig.direction
-                        : "asc"
-                    }
-                    onClick={() => handleSort("mempool_in")}
-                  >
-                    Mempool
-                  </TableSortLabel>
-                </TableCell>
-                <TableCell className="crystal-table-header" aria-label="Actions" />
-              </TableRow>
-            </TableHead>
-            <TableBody>
+                    <button
+                      type="button"
+                      className="crystal-sort-button"
+                      data-testid={testId}
+                      onClick={() => handleSort(field)}
+                    >
+                      {label}
+                      <ArrowDownwardIcon />
+                    </button>
+                  </th>
+                ))}
+                <th className="crystal-table-header" aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
               {sortedCollections.map(({ name, collection, totals }) => (
                 <CollectionRow
                   key={name}
@@ -962,164 +799,121 @@ export default function Addresses() {
               ))}
               {/* Rendered only after the first state arrives (see the loading gate) */}
               {Object.keys(collections).length === 0 && !newCollection && (
-                <TableRow>
-                  <TableCell colSpan={5} sx={{ py: 3 }}>
-                    <Box
-                      sx={{
-                        color: "var(--theme-accent)",
-                        maxWidth: "calc(100vw - 100px)",
-                      }}
+                <tr>
+                  <td colSpan={5}>
+                    <div
+                      className="watch-message"
+                      style={{ color: "var(--theme-accent)" }}
                     >
                       No collections yet. Click + Collection to add one, or use
                       Import to load a saved list.
-                    </Box>
-                  </TableCell>
-                </TableRow>
+                    </div>
+                  </td>
+                </tr>
               )}
-            </TableBody>
-          </Table>
-        </Box>
-
-        {/* Delete confirmation dialog */}
-        <Dialog
-          open={deleteDialog.open}
-          onClose={closeDeleteDialog}
-          PaperProps={{
-            sx: {
-              background: "var(--theme-surface)",
-              border: "1px solid rgba(77, 244, 255, 0.3)",
-            },
-          }}
-          data-testid="delete-confirmation-dialog"
-        >
-          <DialogTitle sx={{ color: "var(--theme-secondary)" }}>
-            Confirm Delete
-          </DialogTitle>
-          <DialogContent>
-            <DialogContentText sx={{ color: "var(--theme-text)" }}>
-              {deleteDialog.message}
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={closeDeleteDialog}
-              className="crystal-button"
-              data-testid="delete-confirmation-cancel"
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={confirmDelete}
-              disabled={deleting}
-              className="crystal-button"
-              data-testid="delete-confirmation-confirm"
-              sx={{
-                background:
-                  "linear-gradient(135deg, var(--theme-danger), var(--theme-warning))",
-                color: "var(--theme-background)",
-                "&:hover": {
-                  background:
-                    "linear-gradient(135deg, var(--theme-warning), var(--theme-danger))",
-                  boxShadow: "0 0 15px var(--theme-glow-primary)",
-                },
-              }}
-            >
-              Delete
-            </Button>
-          </DialogActions>
-        </Dialog>
-
-        {/* Import confirmation dialog */}
-        <Dialog
-          open={importDialog.open}
-          onClose={() =>
-            setImportDialog({ open: false, file: null, error: null })
-          }
-          PaperProps={{
-            sx: {
-              background: "var(--theme-surface)",
-              border: "1px solid rgba(77, 244, 255, 0.3)",
-            },
-          }}
-        >
-          <DialogTitle sx={{ color: "var(--theme-secondary)" }}>
-            Import Collections
-          </DialogTitle>
-          <DialogContent>
-            {importDialog.error ? (
-              <Alert severity="error">{importDialog.error}</Alert>
-            ) : (
-              <DialogContentText sx={{ color: "var(--theme-text)" }}>
-                This will overwrite all existing collections. Are you sure you
-                want to continue?
-              </DialogContentText>
-            )}
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={() =>
-                setImportDialog({ open: false, file: null, error: null })
-              }
-              className="crystal-button"
-            >
-              Cancel
-            </Button>
-            {!importDialog.error && (
-              <Button
-                onClick={confirmImport}
-                disabled={importing}
-                className="crystal-button"
-                sx={{
-                  background:
-                    "linear-gradient(135deg, var(--theme-danger), var(--theme-warning))",
-                  color: "var(--theme-background)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg, var(--theme-warning), var(--theme-danger))",
-                    boxShadow: "0 0 15px var(--theme-glow-primary)",
-                  },
-                }}
-              >
-                Import
-              </Button>
-            )}
-          </DialogActions>
-        </Dialog>
-
-        <AddressDialog
-          open={addressDialog.open}
-          onClose={() => setAddressDialog(closed)}
-          address={addressDialog.entry}
-          onSave={handleSaveAddress}
-        />
-        <DerivedSetDialog
-          kind="extendedKey"
-          open={extendedKeyDialog.open}
-          onClose={() => setExtendedKeyDialog(closed)}
-          onSave={
-            extendedKeyDialog.entry ? saveEditedExtendedKey : addExtendedKey
-          }
-          collectionName={extendedKeyDialog.collectionName}
-          entry={extendedKeyDialog.entry}
-        />
-        <DerivedSetDialog
-          kind="descriptor"
-          open={descriptorDialog.open}
-          onClose={() => setDescriptorDialog(closed)}
-          onSave={
-            descriptorDialog.entry ? saveEditedDescriptor : addDescriptor
-          }
-          collectionName={descriptorDialog.collectionName}
-          entry={descriptorDialog.entry}
-        />
-        <NotifyDialog
-          open={notifyDialog.open}
-          onClose={() => setNotifyDialog(closed)}
-          collectionName={notifyDialog.collectionName}
-          chatId={notifyDialog.chatId}
-          onSave={handleSetCollectionNotify}
-        />
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={deleteDialog.open}
+        onClose={closeDeleteDialog}
+        data-testid="delete-confirmation-dialog"
+      >
+        <DialogTitle>Confirm Delete</DialogTitle>
+        <DialogContent>
+          <p>{deleteDialog.message}</p>
+        </DialogContent>
+        <DialogActions>
+          <button
+            type="button"
+            onClick={closeDeleteDialog}
+            className="crystal-button"
+            data-testid="delete-confirmation-cancel"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={confirmDelete}
+            disabled={deleting}
+            className="crystal-button crystal-button-danger"
+            data-testid="delete-confirmation-confirm"
+          >
+            Delete
+          </button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Import confirmation dialog */}
+      <Dialog open={importDialog.open} onClose={closeImportDialog}>
+        <DialogTitle>Import Collections</DialogTitle>
+        <DialogContent>
+          {importDialog.error ? (
+            <Alert severity="error">{importDialog.error}</Alert>
+          ) : (
+            <p>
+              This will overwrite all existing collections. Are you sure you
+              want to continue?
+            </p>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <button
+            type="button"
+            onClick={closeImportDialog}
+            className="crystal-button"
+          >
+            Cancel
+          </button>
+          {!importDialog.error && (
+            <button
+              type="button"
+              onClick={confirmImport}
+              disabled={importing}
+              className="crystal-button crystal-button-danger"
+            >
+              Import
+            </button>
+          )}
+        </DialogActions>
+      </Dialog>
+
+      <AddressDialog
+        open={addressDialog.open}
+        onClose={() => setAddressDialog(closed)}
+        address={addressDialog.entry}
+        onSave={handleSaveAddress}
+      />
+      <DerivedSetDialog
+        kind="extendedKey"
+        open={extendedKeyDialog.open}
+        onClose={() => setExtendedKeyDialog(closed)}
+        onSave={
+          extendedKeyDialog.entry ? saveEditedExtendedKey : addExtendedKey
+        }
+        collectionName={extendedKeyDialog.collectionName}
+        entry={extendedKeyDialog.entry}
+      />
+      <DerivedSetDialog
+        kind="descriptor"
+        open={descriptorDialog.open}
+        onClose={() => setDescriptorDialog(closed)}
+        onSave={
+          descriptorDialog.entry ? saveEditedDescriptor : addDescriptor
+        }
+        collectionName={descriptorDialog.collectionName}
+        entry={descriptorDialog.entry}
+      />
+      <NotifyDialog
+        open={notifyDialog.open}
+        onClose={() => setNotifyDialog(closed)}
+        collectionName={notifyDialog.collectionName}
+        chatId={notifyDialog.chatId}
+        onSave={handleSetCollectionNotify}
+      />
 
       <CrystalNotification
         open={notification.open}

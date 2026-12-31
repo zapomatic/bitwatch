@@ -143,8 +143,7 @@ for (const [width, height] of [
       await openPage(page, path);
       await ready(page);
 
-      // Only <main> scrolls. Checked before any tooltip opens, because one that
-      // fades out while its anchor scrolls away can briefly widen the document.
+      // Only <main> scrolls
       const documentOverflow = await page.evaluate(() => {
         const root = document.documentElement;
         return [

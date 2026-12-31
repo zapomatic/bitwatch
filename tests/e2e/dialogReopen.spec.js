@@ -171,7 +171,7 @@ for (const { edit, add, cancel, save, name, value, title } of editDialogs) {
         find(cancelId).click();
         await new Promise((resolve) => setTimeout(resolve, 50));
         return {
-          title: globalThis.document.querySelector('[role="dialog"] h2')
+          title: globalThis.document.querySelector("dialog h2")
             ?.textContent,
           save: find(saveId)?.textContent,
           name: find(nameId)?.value,

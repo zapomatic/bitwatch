@@ -1,6 +1,6 @@
 import React, { memo, useState } from "react";
-import { TableRow, TableCell, Box, Typography, Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
+import Tooltip from "../components/ui/Tooltip.js";
 import {
   Edit as EditIcon,
   Delete as DeleteIcon,
@@ -15,12 +15,8 @@ import CopyButton from "./CopyButton";
 
 const AddressCell = ({ address, apiEndpoint, setNotification }) => {
   return (
-    <Box
-      className="crystal-flex crystal-flex-start crystal-gap-1"
-      sx={{ width: "100%" }}
-    >
-      <Box
-        component="a"
+    <div className="crystal-flex-start crystal-gap-1">
+      <a
         href={`${apiEndpoint || 'https://mempool.space'}/address/${address}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -28,14 +24,14 @@ const AddressCell = ({ address, apiEndpoint, setNotification }) => {
         onClick={(e) => e.stopPropagation()}
       >
         {`${address.slice(0, ADDRESS_DISPLAY_LENGTH)}...`}
-      </Box>
+      </a>
       <CopyButton
         value={address}
         setNotification={setNotification}
         tooltip="Copy full address"
         label="Copy full address"
       />
-    </Box>
+    </div>
   );
 };
 
@@ -154,27 +150,28 @@ const AddressRow = ({
   const testId = address.address;
 
   return (
-    <TableRow
+    <tr
       className="crystal-table-row address-row"
       data-testid={`${testId}-row`}
       aria-label={`Address ${address.name}`}
     >
-      <TableCell>
-        <Box className="crystal-flex crystal-flex-start crystal-gap-1">
-          <Typography className="crystal-text" data-testid={`${testId}-name`}>
-            {address.name}
-          </Typography>
-        </Box>
-      </TableCell>
-      <TableCell>
+      <td>
+        <span
+          className="crystal-text address-text"
+          data-testid={`${testId}-name`}
+        >
+          {address.name}
+        </span>
+      </td>
+      <td>
         <AddressCell
           address={address.address}
           apiEndpoint={apiEndpoint}
           setNotification={setNotification}
         />
-      </TableCell>
-      <TableCell className="crystal-table-cell">
-        <Box className="crystal-flex crystal-flex-start">
+      </td>
+      <td className="crystal-table-cell">
+        <div className="crystal-flex-start">
           <BalanceCell
             label="In:"
             value={address.actual?.chain_in}
@@ -188,8 +185,8 @@ const AddressRow = ({
             type="chain_in"
             dataTestId={`${testId}-chain-in`}
           />
-        </Box>
-        <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
+        </div>
+        <div className="crystal-flex-start" style={{ marginTop: 8 }}>
           <BalanceCell
             label="Out:"
             value={address.actual?.chain_out}
@@ -203,10 +200,10 @@ const AddressRow = ({
             type="chain_out"
             dataTestId={`${testId}-chain-out`}
           />
-        </Box>
-      </TableCell>
-      <TableCell className="crystal-table-cell">
-        <Box className="crystal-flex crystal-flex-start">
+        </div>
+      </td>
+      <td className="crystal-table-cell">
+        <div className="crystal-flex-start">
           <BalanceCell
             label="In:"
             value={address.actual?.mempool_in}
@@ -220,8 +217,8 @@ const AddressRow = ({
             type="mempool_in"
             dataTestId={`${testId}-mempool-in`}
           />
-        </Box>
-        <Box className="crystal-flex crystal-flex-start" sx={{ mt: 1 }}>
+        </div>
+        <div className="crystal-flex-start" style={{ marginTop: 8 }}>
           <BalanceCell
             label="Out:"
             value={address.actual?.mempool_out}
@@ -235,37 +232,34 @@ const AddressRow = ({
             type="mempool_out"
             dataTestId={`${testId}-mempool-out`}
           />
-        </Box>
-      </TableCell>
-      <TableCell>
-        <Box className="crystal-flex crystal-flex-start crystal-gap-1">
-          <Tooltip
-            describeChild
-            title={
-              address.trackWebsocket
-                ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
-                : "Live tracking off. This address updates on the regular check."
-            }
-            arrow
+        </div>
+      </td>
+      <td>
+        <Tooltip
+          describeChild
+          title={
+            address.trackWebsocket
+              ? "Live tracking on. If your server's limit is reached, this address updates on the regular check."
+              : "Live tracking off. This address updates on the regular check."
+          }
+        >
+          <span
+            tabIndex={0}
+            role="img"
+            aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
+            style={{
+              color: address.trackWebsocket ? "#4CAF50" : "#a5a0c4",
+              whiteSpace: "nowrap",
+            }}
           >
-            <Typography
-              component="span"
-              variant="body2"
-              tabIndex={0}
-              role="img"
-              aria-label={`WebSocket tracking ${address.trackWebsocket ? "enabled" : "disabled"}`}
-              sx={{ color: address.trackWebsocket ? "#4CAF50" : "#a5a0c4" }}
-            >
-              {address.trackWebsocket ? "● On" : "○ Off"}
-            </Typography>
-          </Tooltip>
-        </Box>
-      </TableCell>
-      <TableCell>
-        <Box className="crystal-flex crystal-flex-right crystal-gap-1">
+            {address.trackWebsocket ? "● On" : "○ Off"}
+          </span>
+        </Tooltip>
+      </td>
+      <td>
+        <div className="crystal-flex-right crystal-gap-1">
           <IconButtonStyled
-            size="small"
-            icon={<RefreshIcon fontSize="small" />}
+            icon={<RefreshIcon />}
             onClick={handleRefresh}
             data-testid={`${testId}-refresh-button`}
             aria-label="Refresh balance"
@@ -273,36 +267,33 @@ const AddressRow = ({
             disabled={isRefreshing}
           />
           <IconButtonStyled
-            size="small"
             onClick={handleEdit}
-            icon={<EditIcon fontSize="small" />}
+            icon={<EditIcon />}
             data-testid={`${testId}-edit-button`}
             aria-label="Edit address"
             title="Edit address"
           />
           {hasBalanceChanges && (
             <IconButtonStyled
-              size="small"
               variant="success"
               onClick={handleSaveExpected}
-              icon={<CheckIcon fontSize="small" />}
+              icon={<CheckIcon />}
               data-testid={`${testId}-accept-button`}
               aria-label="Accept balance changes"
               title="Accept balance changes"
             />
           )}
           <IconButtonStyled
-            size="small"
             onClick={handleDelete}
-            icon={<DeleteIcon fontSize="small" />}
+            icon={<DeleteIcon />}
             variant="danger"
             data-testid={`${testId}-delete-button`}
             aria-label="Delete address"
             title="Delete address"
           />
-        </Box>
-      </TableCell>
-    </TableRow>
+        </div>
+      </td>
+    </tr>
   );
 };
 
