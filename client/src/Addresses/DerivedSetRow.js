@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   TableRow,
   TableCell,
@@ -6,14 +6,12 @@ import {
   IconButton,
   Typography,
   Collapse,
-  Tooltip,
 } from "@mui/material";
 import {
   ExpandLess,
   ExpandMore,
   Edit as EditIcon,
   Delete as DeleteIcon,
-  ContentCopy as ContentCopyIcon,
   Refresh as RefreshIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
@@ -22,7 +20,7 @@ import AddressTable from "./AddressTable";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 import BalanceCell from "./BalanceCell";
 import { calculateCollectionTotals } from "../utils/collection";
-import copyWithFallback from "../utils/copyToClipboard";
+import CopyButton from "./CopyButton";
 
 // Wording and class that differ between the two kinds of derived address set.
 const KINDS = {
@@ -60,14 +58,6 @@ const DerivedSetRow = ({
   // Field naming this set in delete, refresh and address payloads
   const nameProp = { [`${kind}Name`]: item.name };
   const [isExpanded, setIsExpanded] = useState(true);
-
-  useEffect(() => {
-    if (item.addresses?.length > 0) {
-      setIsExpanded(true);
-    }
-  }, [item.addresses?.length]);
-
-  const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleExpandClick = (e) => {
@@ -92,21 +82,6 @@ const DerivedSetRow = ({
     });
   };
 
-  const handleCopy = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const successful = await copyWithFallback(id);
-    if (successful) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-      setNotification({
-        open: true,
-        message: "Copied to clipboard",
-        severity: "success",
-      });
-    }
-  };
-
   const handleRefreshAll = (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -117,19 +92,11 @@ const DerivedSetRow = ({
       severity: "info",
     });
 
-    // Get test response from window context if it exists
-    let testResponse = undefined;
-    if (window.__TEST_RESPONSE__) {
-      testResponse = window.__TEST_RESPONSE__;
-      window.__TEST_RESPONSE_USED__ = true;
-      window.__TEST_RESPONSE__ = undefined;
-    }
     socketIO.emit(
       "refreshBalance",
       {
         collectionName: collection.name,
         ...nameProp,
-        testResponse,
       },
       (response) => {
         setIsRefreshing(false);
@@ -151,7 +118,6 @@ const DerivedSetRow = ({
   };
 
   const totals = calculateCollectionTotals(item);
-  const errorMessage = item.addresses?.find((a) => a.error)?.errorMessage;
 
   return (
     <>
@@ -187,15 +153,13 @@ const DerivedSetRow = ({
             <Typography variant="body2">
               {id.slice(0, ADDRESS_DISPLAY_LENGTH)}...
             </Typography>
-            <Tooltip title={copied ? "Copied!" : copyTooltip}>
-              <IconButtonStyled
-                size="small"
-                onClick={handleCopy}
-                icon={<ContentCopyIcon fontSize="small" />}
-                data-testid={`${id}-copy-button`}
-                aria-label={copyLabel}
-              />
-            </Tooltip>
+            <CopyButton
+              value={id}
+              setNotification={setNotification}
+              tooltip={copyTooltip}
+              label={copyLabel}
+              testId={`${id}-copy-button`}
+            />
           </Box>
         </TableCell>
         <TableCell>
@@ -211,7 +175,7 @@ const DerivedSetRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
-              errorMessage={errorMessage}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -224,7 +188,7 @@ const DerivedSetRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
-              errorMessage={errorMessage}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -268,7 +232,7 @@ const DerivedSetRow = ({
             unmountOnExit
             data-testid={`${id}-expanded`}
           >
-            <Box sx={{ margin: 1 }}>
+            <Box sx={{ margin: { xs: 0.5, sm: 1 } }}>
               <AddressTable
                 addresses={item.addresses || []}
                 collectionName={collection.name}
@@ -277,7 +241,6 @@ const DerivedSetRow = ({
                 setNotification={setNotification}
                 onDelete={onDelete}
                 onEditAddress={onEditAddress}
-                parentKey={id}
                 dataTestId={`${id}-address-list`}
                 apiEndpoint={apiEndpoint}
               />

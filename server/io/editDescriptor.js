@@ -9,6 +9,7 @@ import reconcileDerivedAddresses from "../lib/reconcileDerivedAddresses.js";
 import getDerivationCount from "../lib/getDerivationCount.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
+import queue from "../lib/queue/index.js";
 
 export default async ({ data: { originalName, ...request }, io }) => {
   const data = trimFields(request, ["name", "descriptor"]);
@@ -77,8 +78,10 @@ export default async ({ data: { originalName, ...request }, io }) => {
     count !== previousCount ||
     !existingDescriptor.addresses.length
   ) {
-    const result = invalidCounts
-      ? { success: false, error: invalidCounts }
+    // A fault in the descriptor itself is reported ahead of one in the counts
+    const invalid = descriptorError(data.descriptor) ?? invalidCounts;
+    const result = invalid
+      ? { success: false, error: invalid }
       : deriveAddresses(
           data.descriptor,
           0,
@@ -93,10 +96,8 @@ export default async ({ data: { originalName, ...request }, io }) => {
           skip
         );
     if (!result.success) {
-      // A fault in the descriptor itself is reported ahead of one in the counts
-      const error = descriptorError(data.descriptor) ?? result.error;
-      logger.error(error);
-      return { error };
+      logger.error(result.error);
+      return { error: result.error };
     }
     derived = result.data;
   }
@@ -136,12 +137,18 @@ export default async ({ data: { originalName, ...request }, io }) => {
   })));
 
   // Enqueue addresses for balance checking
-  enqueue({
-    collectionName: data.collectionName,
-    descriptorName: data.name,
-  });
+  enqueue(
+    {
+      collectionName: data.collectionName,
+      descriptorName: data.name,
+    },
+    { emit: false }
+  );
   mempool.updateTrackedAddresses();
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

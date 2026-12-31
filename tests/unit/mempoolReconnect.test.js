@@ -32,7 +32,9 @@ const setup = (t) => {
   const warning = t.mock.method(logger, "warning");
   const states = [];
   const io = new EventEmitter();
-  io.on("updateState", ({ websocketState }) => {
+  io.on("updateState", ({ websocketState, ...rest }) => {
+    // A status change must not resend the database
+    assert.deepEqual(rest, {});
     if (websocketState) states.push(websocketState);
   });
 

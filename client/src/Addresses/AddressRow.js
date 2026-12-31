@@ -5,34 +5,15 @@ import {
   Edit as EditIcon,
   Delete as DeleteIcon,
   Check as CheckIcon,
-  ContentCopy as ContentCopyIcon,
   Refresh as RefreshIcon,
 } from "../components/icons.js";
 import BalanceCell from "./BalanceCell";
 import { hasUnacceptedChange } from "../utils/collection";
 import socketIO from "../io";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
-import copyWithFallback from "../utils/copyToClipboard";
+import CopyButton from "./CopyButton";
 
 const AddressCell = ({ address, apiEndpoint, setNotification }) => {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const successful = await copyWithFallback(address);
-    if (successful) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-      setNotification({
-        open: true,
-        message: "Copied to clipboard",
-        severity: "success",
-      });
-    }
-  };
-
   return (
     <Box
       className="crystal-flex crystal-flex-start crystal-gap-1"
@@ -48,14 +29,12 @@ const AddressCell = ({ address, apiEndpoint, setNotification }) => {
       >
         {`${address.slice(0, ADDRESS_DISPLAY_LENGTH)}...`}
       </Box>
-      <Tooltip title={copied ? "Copied!" : "Copy full address"}>
-        <IconButtonStyled
-          size="small"
-          onClick={handleCopy}
-          icon={<ContentCopyIcon fontSize="small" />}
-          aria-label="Copy full address"
-        />
-      </Tooltip>
+      <CopyButton
+        value={address}
+        setNotification={setNotification}
+        tooltip="Copy full address"
+        label="Copy full address"
+      />
     </Box>
   );
 };
@@ -82,13 +61,6 @@ const AddressRow = ({
       message: `Refreshing balance for ${address.name}...`,
       severity: "info",
     });
-    // Get test response from window context if it exists
-    let testResponse = undefined;
-    if (window.__TEST_RESPONSE__) {
-      testResponse = window.__TEST_RESPONSE__;
-      window.__TEST_RESPONSE_USED__ = true;
-      window.__TEST_RESPONSE__ = undefined;
-    }
     socketIO.emit(
       "refreshBalance",
       {
@@ -96,7 +68,6 @@ const AddressRow = ({
         descriptorName,
         extendedKeyName,
         address: address.address,
-        testResponse,
       },
       (response) => {
         setIsRefreshing(false);
@@ -312,6 +283,7 @@ const AddressRow = ({
           {hasBalanceChanges && (
             <IconButtonStyled
               size="small"
+              variant="success"
               onClick={handleSaveExpected}
               icon={<CheckIcon fontSize="small" />}
               data-testid={`${testId}-accept-button`}

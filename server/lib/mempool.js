@@ -2,8 +2,10 @@ import memory from "./memory.js";
 import logger from "./logger.js";
 import listAddresses from "./listAddresses.js";
 import enqueue from "./queue/enqueue.js";
+import queue from "./queue/index.js";
 import { canonicalAddress } from "./bitcoin.js";
 import { URL } from "url";
+import { trimTrailingSlashes } from "./normalizeUrl.js";
 import { isDeepStrictEqual } from "util";
 
 let subscribedAddresses = []; // list last sent on this connection
@@ -67,12 +69,24 @@ const handleTrackingError = (message) => {
 
 // The server only sends new transactions, which cannot be added up into a
 // balance, so re-check each named address ahead of the rest of the queue
-const recheckAddresses = (named) => {
+const recheckAddresses = (io, named) => {
+  let matched = false;
   for (const { address, ...location } of listAddresses()) {
     // Enqueue the stored spelling, which is what the record is found by
     if (Object.hasOwn(named, canonicalAddress(address.address))) {
-      enqueue({ ...location, address: address.address }, { first: true });
+      enqueue(
+        { ...location, address: address.address },
+        { first: true, emit: false }
+      );
+      matched = true;
     }
+  }
+  // One update for the whole message: each one carries the entire database
+  if (matched) {
+    io.emit("updateState", {
+      collections: memory.db.collections,
+      queueLength: queue.items.length,
+    });
   }
 };
 
@@ -80,10 +94,7 @@ const updateWebSocketState = (io, state) => {
   logger.info(`Updating WebSocket state to: ${state}`);
   memory.state.websocketState = state;
   // Emit to all connected clients immediately
-  io.emit("updateState", {
-    collections: memory.db.collections,
-    websocketState: state,
-  });
+  io.emit("updateState", { websocketState: state });
 };
 
 const closeWebSocket = () => {
@@ -174,14 +185,13 @@ const setupWebSocket = (io, wsUrl) => {
 
     // New or newly confirmed transactions for tracked addresses
     if (data["multi-address-transactions"]) {
-      recheckAddresses(data["multi-address-transactions"]);
+      recheckAddresses(io, data["multi-address-transactions"]);
       return;
     }
 
     // Handle block updates
     if (data.block) {
-      logger.block(`New block: ${JSON.stringify(data.block)}`);
-      io.emit("updateState", { collections: memory.db.collections });
+      logger.block(`New block: ${data.block.height ?? "unknown"}`);
       return;
     }
 
@@ -222,7 +232,7 @@ const buildWebSocketUrl = () => {
   const protocol = apiUrl.protocol === "https:" ? "wss" : "ws";
 
   // Construct and log the full WebSocket URL
-  const wsUrl = `${protocol}://${apiUrl.host}/api/v1/ws`;
+  const wsUrl = `${protocol}://${apiUrl.host}${trimTrailingSlashes(apiUrl.pathname)}/api/v1/ws`;
   logger.network(`Mempool websocket: ${wsUrl}`);
 
   return wsUrl;

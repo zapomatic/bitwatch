@@ -71,8 +71,13 @@ const compileKey = (key) => {
     if (/^\d+$/.test(seg)) return deriveChild(node, parseInt(seg, 10));
     // An xpub cannot derive hardened children, and parseInt would silently
     // turn "0'" or "0h" into "0", watching the wrong branch.
+    if (/^(?:\d+|\*)['h]$/i.test(seg)) {
+      throw new Error(
+        `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+      );
+    }
     throw new Error(
-      `Hardened step "${seg}" cannot follow an extended key. Put hardened steps in the key origin, for example [fingerprint/84'/0'/0']xpub/0/*`
+      `Invalid derivation step "${seg}" in descriptor path. Use non-negative numbers and *, for example /0/*`
     );
   };
 
@@ -178,10 +183,23 @@ export const compileDescriptor = (descriptor) => {
 export const deriveAddress = (descriptor, index) =>
   compileDescriptor(descriptor)(index);
 
-// What to tell the user about a descriptor that cannot be derived at all, or null
+// An explicit path without "*" gives the same key at every index
+const isFixedKey = (key) => {
+  const { path } = splitKey(key);
+  return path !== "" && !path.split("/").includes("*");
+};
+
+// Why a descriptor that the user enters cannot be used, or null. Saved ones may
+// still have a fixed path, so deriveAddresses and compileDescriptor accept it.
 export const descriptorError = (descriptor) => {
   try {
     deriveAddress(descriptor, 0);
+    // Checked last, so that any other fault is reported ahead of it
+    if (parseDescriptor(descriptor).keys.some(isFixedKey)) {
+      throw new Error(
+        "Descriptor key path must include a wildcard (*), such as /0/*. To watch a single fixed address, use Add Address."
+      );
+    }
     return null;
   } catch (error) {
     return `Invalid descriptor: ${error.message}`;

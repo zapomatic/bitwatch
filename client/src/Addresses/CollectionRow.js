@@ -29,10 +29,10 @@ import {
   Close as CloseIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
+import SubmitForm from "../components/SubmitForm";
 import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
-import ExtendedKeyDialog from "./ExtendedKeyDialog";
-import DescriptorDialog from "./DescriptorDialog";
+import DerivedSetDialog from "./DerivedSetDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
 import AddressTable from "./AddressTable";
@@ -131,11 +131,13 @@ const CollectionRow = ({
   };
 
   const handleAddExtendedKey = () => {
+    setEditingExtendedKey(null);
     setExtendedKeyDialogOpen(true);
     setIsExpanded(true);
   };
 
   const handleAddDescriptor = () => {
+    setEditingDescriptor(null);
     setDescriptorDialogOpen(true);
     setIsExpanded(true);
   };
@@ -275,6 +277,7 @@ const CollectionRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -287,6 +290,7 @@ const CollectionRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -454,39 +458,26 @@ const CollectionRow = ({
           </Collapse>
         </TableCell>
       </TableRow>
-      <ExtendedKeyDialog
+      <DerivedSetDialog
+        kind="extendedKey"
         open={extendedKeyDialogOpen}
-        onClose={() => {
-          setExtendedKeyDialogOpen(false);
-          setEditingExtendedKey(null);
-        }}
+        onClose={() => setExtendedKeyDialogOpen(false)}
         onSave={editingExtendedKey ? onEditExtendedKey : onAddExtendedKey}
         collectionName={collection.name}
-        extendedKey={editingExtendedKey}
+        entry={editingExtendedKey}
       />
-      <DescriptorDialog
+      <DerivedSetDialog
+        kind="descriptor"
         open={descriptorDialogOpen}
-        onClose={() => {
-          setDescriptorDialogOpen(false);
-          setEditingDescriptor(null);
-        }}
+        onClose={() => setDescriptorDialogOpen(false)}
         onSave={editingDescriptor ? onEditDescriptor : onAddDescriptor}
         collectionName={collection.name}
-        descriptor={editingDescriptor}
+        entry={editingDescriptor}
       />
       <AddressDialog
         open={addressDialogOpen}
         onClose={() => setAddressDialogOpen(false)}
-        onSave={(data) =>
-          onAddAddress(
-            collection.name,
-            data.name,
-            data.address,
-            data.monitor,
-            data.trackWebsocket,
-            data.notify
-          )
-        }
+        onSave={(data) => onAddAddress(collection.name, data)}
       />
       <Dialog
         open={notifyDialogOpen}
@@ -495,38 +486,40 @@ const CollectionRow = ({
         fullWidth
         data-testid={`${collection.name}-notify-dialog`}
       >
-        <DialogTitle>Collection Notification Chat ID</DialogTitle>
-        <DialogContent>
-          <Box sx={{ pt: 2 }}>
-            <TextField
-              autoFocus
-              label="Notification Chat ID (optional)"
-              value={notifyChatId}
-              onChange={(e) => setNotifyChatId(e.target.value)}
-              helperText="Telegram chat ID to alert for this collection. Leave blank to use the global default. Extended keys, descriptors, and individual addresses can override this. The recipient must send /start to your bot first."
-              fullWidth
-              inputProps={{
-                "data-testid": `${collection.name}-notify-chatid-input`,
-                "aria-label": "Collection notification chat ID",
-              }}
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={() => setNotifyDialogOpen(false)}
-            data-testid={`${collection.name}-notify-cancel`}
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSaveNotify}
-            variant="contained"
-            data-testid={`${collection.name}-notify-save`}
-          >
-            Save
-          </Button>
-        </DialogActions>
+        <SubmitForm onSubmit={handleSaveNotify}>
+          <DialogTitle>Collection Notification Chat ID</DialogTitle>
+          <DialogContent>
+            <Box sx={{ pt: 2 }}>
+              <TextField
+                autoFocus
+                label="Notification Chat ID (optional)"
+                value={notifyChatId}
+                onChange={(e) => setNotifyChatId(e.target.value)}
+                helperText="Telegram chat ID to alert for this collection. Leave blank to use the global default. Extended keys, descriptors, and individual addresses can override this. The recipient must send /start to your bot first."
+                fullWidth
+                inputProps={{
+                  "data-testid": `${collection.name}-notify-chatid-input`,
+                  "aria-label": "Collection notification chat ID",
+                }}
+              />
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setNotifyDialogOpen(false)}
+              data-testid={`${collection.name}-notify-cancel`}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              data-testid={`${collection.name}-notify-save`}
+            >
+              Save
+            </Button>
+          </DialogActions>
+        </SubmitForm>
       </Dialog>
     </>
   );

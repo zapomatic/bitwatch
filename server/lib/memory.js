@@ -5,10 +5,11 @@ import fs from "fs";
 const __filename = fileURLToPath(import.meta.url); // get the resolved path to the file
 const __dirname = path.dirname(__filename); // get the name of the directory
 
-// Ensure data directory exists
+// Ensure data directory exists. It holds the Telegram token and watched keys, so
+// only its owner may read it. An existing directory keeps its permissions.
 const dataDir = process.env.DATA_DIR || path.join(__dirname, "../data");
 if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 }
 
 const dbFile = path.join(dataDir, "db.json");
@@ -22,7 +23,7 @@ const sampleDbFile = path.join(
 // (full disk, power cut) leaves the previous db.json intact. Throws on failure.
 const writeDbFile = (contents) => {
   try {
-    fs.writeFileSync(dbTmpFile, contents, { flush: true });
+    fs.writeFileSync(dbTmpFile, contents, { flush: true, mode: 0o600 });
     fs.renameSync(dbTmpFile, dbFile);
   } catch (err) {
     try {
@@ -33,6 +34,16 @@ const writeDbFile = (contents) => {
     throw err;
   }
 };
+
+// Older versions saved with the default permissions, and an interrupted save may
+// have left its temporary file, which would pass its permissions on to db.json
+try {
+  fs.rmSync(dbTmpFile, { force: true });
+  fs.chmodSync(dbFile, 0o600);
+} catch {
+  // Best effort: db.json may not exist yet, and some mounted filesystems do not
+  // support chmod
+}
 
 // Initialize db.json if it doesn't exist
 if (!fs.existsSync(dbFile)) {
@@ -68,15 +79,26 @@ const loadDb = () => {
     db.monitor = sampleDb.monitor;
   }
 
+  // Older databases lack per-address monitors and may hold live fields from
+  // prereleases. Normalize them in memory the way a save would write them, so
+  // balances are checked with the right settings before any save. Nothing is
+  // written to disk here.
+  if (
+    db.collections &&
+    typeof db.collections === "object" &&
+    !Array.isArray(db.collections)
+  ) {
+    // The round trip gives each record its own monitor object
+    db.collections = JSON.parse(
+      JSON.stringify(toPersistedCollections(db.collections, db.monitor))
+    );
+  }
+
   // Databases from before v1.5.0 have no apiDelay, and a blank limit can be
   // saved; use the sample value for anything that is not a positive number.
   db.apiDelay = toPositiveNumber(db.apiDelay) ?? sampleDb.apiDelay;
   db.apiParallelLimit =
     toPositiveNumber(db.apiParallelLimit) ?? sampleDb.apiParallelLimit;
-
-  if (process.env.DEBUG) {
-    db.debugLogging = true;
-  }
 
   return db;
 };
@@ -119,7 +141,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
       {
         ...collection,
         notify: normalizeNotify(collection.notify),
-        addresses: collection.addresses.map((addr) =>
+        addresses: (collection.addresses ?? []).map((addr) =>
           serializeAddress(addr, defaultMonitor)
         ),
         extendedKeys: collection.extendedKeys?.map((extKey) => {
@@ -135,7 +157,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
             initialAddresses: extKey.initialAddresses,
             notify: normalizeNotify(extKey.notify),
             monitor: fallbackMonitor,
-            addresses: extKey.addresses.map((addr) =>
+            addresses: (extKey.addresses ?? []).map((addr) =>
               serializeAddress(addr, fallbackMonitor, addr.index)
             ),
           };
@@ -156,7 +178,7 @@ export const toPersistedCollections = (collections, defaultMonitor) =>
             totalSignatures: desc.totalSignatures,
             notify: normalizeNotify(desc.notify),
             monitor: fallbackMonitor,
-            addresses: desc.addresses.map((addr) =>
+            addresses: (desc.addresses ?? []).map((addr) =>
               serializeAddress(addr, fallbackMonitor, addr.index)
             ),
           };

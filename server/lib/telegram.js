@@ -2,6 +2,7 @@ import fs from "fs";
 import memory, { trimChatId } from "./memory.js";
 import logger, { shortAddress } from "./logger.js";
 import TelegramClient from "./telegramClient.js";
+import { hasPrivateKey } from "./extendedKeyUtils.js";
 import {
   acceptChanges,
   addAddressFromCommand,
@@ -19,7 +20,6 @@ import {
 let bot = null;
 let isConnected = false;
 let pendingReconnect = null;
-let healthCheckInterval = null;
 let reconnectionAttempts = 0;
 const RECONNECT_BACKOFF = 5000;
 const MAX_RECONNECT_DELAY = 60000;
@@ -60,8 +60,6 @@ const getConfiguredChatIds = () => {
 const cleanup = async ({ resetAttempts = true } = {}) => {
   clearTimeout(pendingReconnect?.timeout);
   pendingReconnect = null;
-  clearInterval(healthCheckInterval);
-  healthCheckInterval = null;
   isConnected = false;
   if (resetAttempts) reconnectionAttempts = 0;
 
@@ -103,20 +101,6 @@ const reconnect = () => {
   }, delay);
 };
 
-const healthCheck = async () => {
-  const currentBot = bot;
-  if (!currentBot || !isConnected) return;
-
-  try {
-    await currentBot.getMe();
-  } catch {
-    if (bot !== currentBot) return;
-    logger.error("Telegram health check failed");
-    isConnected = false;
-    reconnect();
-  }
-};
-
 const connect = async (sendTestMessage) => {
   await cleanup({ resetAttempts: sendTestMessage });
 
@@ -144,11 +128,9 @@ const connect = async (sendTestMessage) => {
         logger.info(`Test bot: ${_event} handler registered`),
       sendMessage: (_chatId, _message, _options) => Promise.resolve(true),
       sendDocument: (_chatId, _document, _options) => Promise.resolve(true),
-      getMe: () => Promise.resolve(true),
     };
     isConnected = true;
     reconnectionAttempts = 0;
-    healthCheckInterval = setInterval(healthCheck, 30000);
     return { success: true };
   }
 
@@ -173,7 +155,6 @@ const connect = async (sendTestMessage) => {
   bot = currentBot;
   isConnected = true;
   reconnectionAttempts = 0;
-  healthCheckInterval = setInterval(healthCheck, 30000);
 
   // Listener rejections are not handled by the bot library; catch so a failed
   // reply cannot crash the process.
@@ -255,14 +236,24 @@ const connect = async (sendTestMessage) => {
     // The main chat may be a group, so the bot token must not leave the server.
     const backup = JSON.parse(fs.readFileSync(memory.dbFile, "utf8"));
     delete backup.telegram?.token;
-    await currentBot.sendDocument(
-      chatId,
-      Buffer.from(JSON.stringify(backup, null, 2)),
-      {
-        caption: "Bitwatch database backup. The bot token is not included.",
-        filename: "bitwatch-backup.json",
-      }
-    );
+    const text = JSON.stringify(backup, null, 2);
+    // Check each parsed string, not the JSON text: a value that starts with a newline
+    // becomes "\n" in the text, which hides an xprv from the key pattern.
+    let containsPrivateKey = false;
+    JSON.parse(text, (key, value) => {
+      containsPrivateKey ||= hasPrivateKey(key) || hasPrivateKey(value);
+      return value;
+    });
+    if (containsPrivateKey) {
+      return {
+        error:
+          "The backup was not sent because the database contains a private key. Replace that key with its public key (xpub) in Bitwatch, then run /backup again.",
+      };
+    }
+    await currentBot.sendDocument(chatId, Buffer.from(text), {
+      caption: "Bitwatch database backup. The bot token is not included.",
+      filename: "bitwatch-backup.json",
+    });
   });
 
   currentBot.on("message", async (msg) => {

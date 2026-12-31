@@ -32,7 +32,7 @@ export const getExplorerUrl = (settings, hostname) => {
   return api || DEFAULT_CONFIG.api;
 };
 
-export const DEFAULT_EXPECTED_BALANCES = {
+const DEFAULT_EXPECTED_BALANCES = {
   chain_in: 0,
   chain_out: 0,
   mempool_in: 0,
@@ -57,24 +57,5 @@ export const DEFAULT_ADDRESS_FORM = {
   name: "",
   address: "",
   expect: DEFAULT_EXPECTED_BALANCES,
-  monitor: defaultMonitorSettings,
-};
-
-export const DEFAULT_EXTENDED_KEY_FORM = {
-  name: "",
-  key: "",
-  gapLimit: DEFAULT_GAP_LIMIT,
-  initialAddresses: DEFAULT_INITIAL_ADDRESSES,
-  derivationPath: "",
-  skip: DEFAULT_SKIP_ADDRESSES,
-  monitor: defaultMonitorSettings,
-};
-
-export const DEFAULT_DESCRIPTOR_FORM = {
-  name: "",
-  descriptor: "",
-  gapLimit: DEFAULT_GAP_LIMIT,
-  initialAddresses: DEFAULT_INITIAL_ADDRESSES,
-  skip: DEFAULT_SKIP_ADDRESSES,
   monitor: defaultMonitorSettings,
 };

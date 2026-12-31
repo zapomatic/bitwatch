@@ -5,7 +5,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { BIP32Factory } from "bip32";
 import * as bitcoin from "bitcoinjs-lib";
+import * as ecc from "tiny-secp256k1";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-taproot-"));
 process.env.DATA_DIR = dataDir; // must be set before memory.js loads
@@ -196,6 +198,25 @@ test("repairs only addresses that are the old derivation of the same entry", () 
   }
 
   assert.equal(repairTaprootAddresses(collections), 0);
+});
+
+test("repairs a saved Taproot descriptor without a wildcard", () => {
+  bitcoin.initEccLib(ecc);
+  const node = BIP32Factory(ecc).fromBase58(XPUB_86).derive(0);
+  const internalPubkey = Buffer.from(node.publicKey.subarray(1));
+  const old = bitcoin.address.toBech32(internalPubkey, 1, "bc");
+  const { address } = bitcoin.payments.p2tr({ internalPubkey });
+  const desc = {
+    name: "tr",
+    descriptor: `tr(${XPUB_86}/0)`,
+    addresses: [record(old, 0), record(old, 1)],
+  };
+
+  assert.equal(repairTaprootAddresses({ Wallet: { descriptors: [desc] } }), 2);
+  assert.deepEqual(desc.addresses, [
+    repairedRecord(address, 0),
+    repairedRecord(address, 1),
+  ]);
 });
 
 const oldCollections = () => ({

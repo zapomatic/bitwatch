@@ -11,13 +11,18 @@ const socketIO = createSocket(url.href);
 // Log the connection URL for debugging
 console.log(`Connecting to WebSocket at ${url.href}`);
 
-socketIO.on("disconnect", (socket) => {
-  console.log(`socket disconnect`, socket);
+socketIO.on("disconnect", () => {
+  console.log("socket disconnect");
 });
 window.socketIO = socketIO;
 
-window.addEventListener("beforeunload", function () {
+// Not beforeunload: the navigation may be aborted, or the page restored from the
+// back/forward cache
+window.addEventListener("pagehide", function () {
   socketIO.disconnect();
+});
+window.addEventListener("pageshow", function (event) {
+  if (event.persisted) socketIO.connect();
 });
 
 export default socketIO;

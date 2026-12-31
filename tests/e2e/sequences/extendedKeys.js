@@ -24,12 +24,9 @@ const addExtendedKey = async (
   await page.fill('[data-testid="extended-key-name-input"]', name);
   await page.fill('[data-testid="extended-key-key-input"]', key);
   
-  // Handle derivation path with Autocomplete
-  const pathInput = page.getByTestId("extended-key-path-input");
-  await pathInput.click();
-  await pathInput.fill(derivationPath);
-  await page.keyboard.press('Enter');
-  
+  // Typing sets the path. Enter would save the dialog before the rest is filled.
+  await page.fill('[data-testid="extended-key-path-input"]', derivationPath);
+
   await page.fill('[data-testid="extended-key-skip-input"]', skip.toString());
   await page.fill(
     '[data-testid="extended-key-gap-input"]',

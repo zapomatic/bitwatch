@@ -50,7 +50,12 @@ export const calculateCollectionTotals = (collection) => {
     }
   });
 
-  return { ...totals, addressCount: allAddresses.length };
+  const firstError = allAddresses.find((address) => address.error);
+  return {
+    ...totals,
+    addressCount: allAddresses.length,
+    errorMessage: firstError?.errorMessage ?? null,
+  };
 };
 
 // A copy of the watch list without what only describes the running server: the

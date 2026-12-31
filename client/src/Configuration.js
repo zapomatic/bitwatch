@@ -7,6 +7,7 @@ import Title from "./Title";
 import "./theme.css";
 import { FormControlLabel, Switch } from "@mui/material";
 import CrystalNotification from "./components/CrystalNotification";
+import SubmitForm from "./components/SubmitForm";
 import { Box } from "@mui/material";
 import MonitorSettings from "./components/MonitorSettings";
 
@@ -24,7 +25,7 @@ const Configs = {
   },
   mempoolUI: {
     label: "Mempool UI",
-    help: "Where address links open. Leave blank to use the API Endpoint (on Umbrel, this hostname on port 3006).",
+    help: "Where Watch List address links open. Leave blank to use the API Endpoint (on Umbrel, this hostname on port 3006).",
     default: DEFAULT_CONFIG.mempoolUI,
   },
   apiParallelLimit: {
@@ -48,8 +49,23 @@ const Configs = {
   },
 };
 
+// @mui/utils is not a declared client dependency, so write the usual clip styles
+const visuallyHidden = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px",
+};
+
 function Config() {
   const [loaded, setLoaded] = useState(false);
+  // count changes on every preset click so the same message is announced again
+  const [presetStatus, setPresetStatus] = useState({ message: "", count: 0 });
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [saving, setSaving] = useState(false);
   const [updateAllAddresses, setUpdateAllAddresses] = useState(false);
@@ -76,8 +92,16 @@ function Config() {
     });
   }, []);
 
+  const applyPreset = (preset, message) => {
+    setConfig((previous) => ({ ...previous, ...preset }));
+    setPresetStatus((previous) => ({
+      message,
+      count: previous.count + 1,
+    }));
+  };
+
   const handleCloseNotification = () => {
-    setNotification({ ...notification, open: false });
+    setNotification((prev) => ({ ...prev, open: false }));
   };
 
   const handleSave = () => {
@@ -115,6 +139,22 @@ function Config() {
     );
   };
 
+  // The id is what each field's aria-describedby points at
+  const renderHelp = (key) => (
+    <Typography
+      id={`${key}-help`}
+      variant="caption"
+      sx={{
+        color: "var(--theme-accent)",
+        marginTop: "0.25rem",
+        display: "block",
+        fontSize: "0.75rem",
+      }}
+    >
+      {Configs[key].help}
+    </Typography>
+  );
+
   const renderConfigField = (key) => {
     if (key === "debugLogging") {
       return (
@@ -134,28 +174,14 @@ function Config() {
                   setConfig({ ...config, [key]: e.target.checked })
                 }
                 inputProps={{
-                  "aria-label": Configs[key].label,
+                  "aria-describedby": `${key}-help`,
                   "data-testid": `config-${key}`,
                 }}
               />
             }
             label={Configs[key].label}
           />
-          {Configs[key].help && (
-            <Typography
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {typeof Configs[key].help === "function"
-                ? Configs[key].help(config[key] ?? Configs[key].default)
-                : Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(key)}
         </div>
       );
     } else if (key === "monitor") {
@@ -172,6 +198,7 @@ function Config() {
           <Box
             role="group"
             aria-labelledby="default-monitor-heading"
+            aria-describedby={`${key}-help`}
             sx={{ mt: 2 }}
           >
             <MonitorSettings
@@ -192,7 +219,6 @@ function Config() {
                   checked={updateAllAddresses}
                   onChange={(e) => setUpdateAllAddresses(e.target.checked)}
                   inputProps={{
-                    "aria-label": "Update all saved addresses",
                     "data-testid": "config-update-all-addresses",
                   }}
                 />
@@ -200,19 +226,7 @@ function Config() {
               label="Update all saved addresses with these monitor settings"
             />
           </Box>
-          {Configs[key].help && (
-            <Typography
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(key)}
         </div>
       );
     }
@@ -229,29 +243,16 @@ function Config() {
           onChange={(e) => setConfig({ ...config, [key]: e.target.value })}
           style={{ width: "100%" }}
           aria-label={Configs[key].label}
+          aria-describedby={`${key}-help`}
           data-testid={`config-${key}`}
         />
-        {Configs[key].help && (
-          <Typography
-            variant="caption"
-            sx={{
-              color: "var(--theme-accent)",
-              marginTop: "0.25rem",
-              display: "block",
-              fontSize: "0.75rem",
-            }}
-          >
-            {typeof Configs[key].help === "function"
-              ? Configs[key].help(config[key] ?? Configs[key].default)
-              : Configs[key].help}
-          </Typography>
-        )}
+        {renderHelp(key)}
       </div>
     );
   };
 
   return (
-    <>
+    <SubmitForm onSubmit={handleSave}>
       <div className="crystal-panel">
         <div
           style={{
@@ -268,7 +269,10 @@ function Config() {
             <Button
               className="crystal-button"
               onClick={() =>
-                setConfig((previous) => ({ ...previous, ...PRIVATE_CONFIG }))
+                applyPreset(
+                  PRIVATE_CONFIG,
+                  "Local node preset loaded. Save Configuration to apply."
+                )
               }
               sx={{
                 background: "var(--theme-surface)",
@@ -286,7 +290,10 @@ function Config() {
             <Button
               className="crystal-button"
               onClick={() =>
-                setConfig((previous) => ({ ...previous, ...DEFAULT_CONFIG }))
+                applyPreset(
+                  DEFAULT_CONFIG,
+                  "Public API preset loaded. Save Configuration to apply."
+                )
               }
               sx={{
                 background: "var(--theme-surface)",
@@ -321,7 +328,7 @@ function Config() {
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
               className="crystal-button crystal-button-primary"
-              onClick={handleSave}
+              type="submit"
               disabled={!loaded || saving}
               aria-label="Save Configuration"
               data-testid="save-configuration"
@@ -332,6 +339,15 @@ function Config() {
         </div>
       </div>
 
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="config-preset-status"
+        style={visuallyHidden}
+      >
+        <span key={presetStatus.count}>{presetStatus.message}</span>
+      </div>
+
       <CrystalNotification
         open={notification.open}
         onClose={handleCloseNotification}
@@ -339,7 +355,7 @@ function Config() {
         severity={notification.severity}
         testId="config-notification"
       />
-    </>
+    </SubmitForm>
   );
 }
 

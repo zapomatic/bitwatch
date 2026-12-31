@@ -104,6 +104,7 @@ test.describe("Bitwatch", () => {
     await expect(page.getByTestId("config-notification")).toContainText(
       "Configuration saved successfully and all addresses updated"
     );
+    await expect(page.getByTestId("config-update-all-addresses")).not.toBeChecked();
     console.log("Monitor settings updated");
 
     // Dismiss the notification if it exists

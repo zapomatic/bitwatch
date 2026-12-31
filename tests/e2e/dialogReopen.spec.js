@@ -1,8 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-const collections = { Savings: { addresses: [] } };
+const collections = {
+  Savings: { addresses: [] },
+  Stored: {
+    addresses: [{ address: "bc1qstored", name: "Stored address" }],
+    extendedKeys: [
+      { name: "Stored key", key: "xpubStored", derivationPath: "m/0" },
+    ],
+    descriptors: [
+      { name: "Stored descriptor", descriptor: "pkh(xpubStored/1/*)" },
+    ],
+  },
+};
 
 const dialogs = [
+  {
+    button: "Savings-add-address",
+    dialog: "address-dialog",
+    cancel: "address-dialog-cancel",
+    fields: {
+      "address-name-input": "previous",
+      "address-input": "bc1qprevious",
+      "address-notify-chatid-input": "123",
+    },
+  },
   {
     button: "Savings-add-extended-key",
     dialog: "extended-key-dialog",
@@ -100,5 +121,70 @@ for (const { button, dialog, cancel, fields } of dialogs) {
     // Opened again from the keyboard while it is still fading out
     await fillFields();
     expect(await openAndRead(true)).toEqual(defaults);
+  });
+}
+
+const editDialogs = [
+  {
+    edit: "bc1qstored-edit-button",
+    add: "Savings-add-address",
+    cancel: "address-dialog-cancel",
+    save: "address-dialog-save",
+    name: "address-name-input",
+    value: "Stored address",
+    title: "Edit Address",
+  },
+  {
+    edit: "xpubStored-edit-button",
+    add: "Stored-add-extended-key",
+    cancel: "extended-key-cancel-button",
+    save: "extended-key-submit-button",
+    name: "extended-key-name-input",
+    value: "Stored key",
+    title: "Edit Extended Key",
+  },
+  {
+    edit: "pkh(xpubStored/1/*)-edit-button",
+    add: "Stored-add-descriptor",
+    cancel: "descriptor-cancel-button",
+    save: "descriptor-submit-button",
+    name: "descriptor-name-input",
+    value: "Stored descriptor",
+    title: "Edit Descriptor",
+  },
+];
+
+for (const { edit, add, cancel, save, name, value, title } of editDialogs) {
+  test(`${title} keeps its title and fields while closing`, async ({
+    page,
+  }) => {
+    await page.getByTestId(edit).click();
+    await expect(page.getByTestId(name)).toHaveValue(value);
+    // Read part way through the fade, in the page so it cannot finish first
+    const closing = await page.evaluate(
+      async ({ cancelId, saveId, nameId }) => {
+        const find = (testId) =>
+          globalThis.document.querySelector(`[data-testid="${testId}"]`);
+        find(cancelId).click();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return {
+          title: globalThis.document.querySelector('[role="dialog"] h2')
+            ?.textContent,
+          save: find(saveId)?.textContent,
+          name: find(nameId)?.value,
+        };
+      },
+      { cancelId: cancel, saveId: save, nameId: name }
+    );
+    expect(closing).toEqual({ title, save: "Save", name: value });
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // The kept entry does not leak into a new one, and Edit reads it again
+    await page.getByTestId(add).click();
+    await expect(page.getByTestId(name)).toHaveValue("");
+    await page.getByTestId(cancel).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByTestId(edit).click();
+    await expect(page.getByTestId(name)).toHaveValue(value);
   });
 }

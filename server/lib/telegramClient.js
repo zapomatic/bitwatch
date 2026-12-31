@@ -4,8 +4,8 @@ import { basename } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const POLL_INTERVAL = 300;
-const POLL_TIMEOUT = 10;
-const REQUEST_TIMEOUT = 30_000;
+const POLL_TIMEOUT = 30;
+const REQUEST_TIMEOUT = 45_000;
 
 const telegramError = (code, message, response) =>
   Object.assign(new Error(`${code}: ${message}`), { code, response });
