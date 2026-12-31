@@ -291,7 +291,7 @@ const CollectionRow = ({
               aria-label="Set collection notification chat ID"
             />
             <IconButtonStyled
-              onClick={() => onDelete({ collectionName: collectionName })}
+              onClick={() => onDelete({ collectionName })}
               icon={<DeleteIcon />}
               size="small"
               variant="danger"
