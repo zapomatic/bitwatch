@@ -44,13 +44,6 @@ const tabToRing = async (page, target) => {
   await expectRing(target);
 };
 
-// A switch focuses a hidden input, and the ring is drawn on its parent
-const tabToSwitch = async (page, testId) => {
-  const input = page.getByTestId(testId);
-  await tabTo(page, input);
-  await expectRing(input.locator(".."));
-};
-
 test("header, footer and Configuration controls show a focus ring", async ({
   page,
 }) => {
@@ -65,7 +58,7 @@ test("header, footer and Configuration controls show a focus ring", async ({
   const input = page.getByTestId("config-api");
   await tabToRing(page, input);
   await expect(input).toHaveCSS("border-top-color", cyan);
-  await tabToSwitch(page, "config-debugLogging");
+  await tabToRing(page, page.getByTestId("config-debugLogging"));
   await tabToRing(page, page.getByTestId("save-configuration"));
   await tabToRing(page, page.getByRole("link", { name: "Zap-O-Matic" }));
 });
@@ -80,7 +73,7 @@ test("Integrations links, fields and buttons show a focus ring", async ({ page }
   await tabToRing(page, page.getByRole("button", { name: "Clear Bot Token" }));
   await tabToRing(page, page.getByRole("link", { name: "@BotFather" }));
   await tabToRing(page, page.locator("#telegram-link-target"));
-  await tabToSwitch(page, "telegram-link-preview");
+  await tabToRing(page, page.getByTestId("telegram-link-preview"));
   await tabToRing(page, page.getByTestId("save-integrations"));
 });
 
@@ -93,20 +86,7 @@ test("Watch List icon buttons and dialog controls show focus", async ({ page }) 
   // The field takes focus as the dialog opens
   const field = page.getByTestId("Savings-notify-chatid-input");
   await expect(field).toBeFocused();
-  const border = page.getByRole("dialog").locator("fieldset");
-  await expect(border).toHaveCSS("border-top-style", "solid");
-  await expect(border).toHaveCSS("border-top-width", "2px");
-  await expect(border).toHaveCSS("border-top-color", cyan);
+  await expectRing(field);
+  await expect(field).toHaveCSS("border-top-color", cyan);
   await tabToRing(page, page.getByTestId("Savings-notify-cancel"));
-});
-
-test("the focus ripple does not pulse with reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/config");
-
-  const button = page.getByTestId("use-local-node");
-  await tabTo(page, button);
-  const pulse = button.locator(".MuiTouchRipple-childPulsate");
-  await expect(pulse).toHaveCount(1);
-  await expect(pulse).toHaveCSS("animation-name", "none");
 });

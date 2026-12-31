@@ -1,42 +1,17 @@
-import { IconButton } from "@mui/material";
 import React from "react";
 
-const IconButtonStyled = React.forwardRef(
-  (
-    {
-      onClick,
-      icon,
-      title,
-      variant = "default",
-      className,
-      size = "small",
-      ...props
-    },
-    ref
-  ) => {
-    const buttonClass = `crystal-icon-button ${
-      variant === "success"
-        ? "crystal-action-button-success"
-        : variant === "danger"
-        ? "crystal-action-button-danger"
-        : ""
-    } ${className || ""}`.trim();
-
-    return (
-      <IconButton
-        ref={ref}
-        size={size}
-        onClick={onClick}
-        className={buttonClass}
-        title={title}
-        {...props}
-      >
-        {icon}
-      </IconButton>
-    );
-  }
+// A round button around an icon. Give it an aria-label or a title, and set
+// `variant` to "success" or "danger" to colour it.
+const IconButtonStyled = ({ icon, variant, ...props }) => (
+  <button
+    type="button"
+    className={`crystal-icon-button ${
+      variant ? `crystal-icon-button-${variant}` : ""
+    }`.trim()}
+    {...props}
+  >
+    {icon}
+  </button>
 );
-
-IconButtonStyled.displayName = "IconButtonStyled";
 
 export default IconButtonStyled;

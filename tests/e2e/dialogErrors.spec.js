@@ -67,8 +67,6 @@ const openApp = async (page, { serverError } = {}) => {
   await page.goto("/");
   await expect(page.getByTestId("Empty-name")).toBeVisible();
   await page.getByRole("button", { name: "Expand Empty collection" }).click();
-  // The buttons inside move while the row expands, so an early click misses them
-  await expect(page.locator(".MuiCollapse-entered")).toBeVisible();
 };
 
 const openDialog = async (page, dialog) => {
@@ -80,7 +78,7 @@ const openDialog = async (page, dialog) => {
 
 // Scrolls the dialog body to its last line, as a user would before pressing Save
 const scrollToBottom = async (root) => {
-  const content = root.locator(".MuiDialogContent-root");
+  const content = root.locator(".crystal-dialog-content");
   await content.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });

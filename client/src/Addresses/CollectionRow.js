@@ -1,17 +1,5 @@
 import React, { memo, useState, useEffect } from "react";
 import {
-  TableRow,
-  TableCell,
-  Box,
-  IconButton,
-  Typography,
-  Collapse,
-  Table,
-  TableHead,
-  TableBody,
-  Button,
-} from "@mui/material";
-import {
   ExpandLess,
   ExpandMore,
   Edit as EditIcon,
@@ -134,30 +122,22 @@ const CollectionRow = ({
 
   return (
     <>
-      <TableRow
-        className="crystal-table-row collection-row"
-        sx={{ "& > *": { borderBottom: "unset" } }}
-      >
-        <TableCell>
-          <Box sx={{ display: "flex", alignItems: "center" }}>
-            <IconButton
-              size="small"
+      <tr className="crystal-table-row collection-row">
+        <td>
+          <div className="crystal-flex-start">
+            <button
+              type="button"
+              className="crystal-round-button expand-button"
               onClick={handleExpandClick}
               aria-expanded={isExpanded}
               aria-label={`${isExpanded ? "Collapse" : "Expand"} ${collectionName} collection`}
-              sx={{ mr: 1 }}
             >
               {isExpanded ? <ExpandLess /> : <ExpandMore />}
-            </IconButton>
+            </button>
             {isEditing ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 0.5,
-                  width: "100%",
-                }}
+              <div
+                className="crystal-flex-start crystal-gap-1"
+                style={{ width: "100%" }}
               >
                 <input
                   type="text"
@@ -194,37 +174,27 @@ const CollectionRow = ({
                   aria-label="Cancel rename"
                   data-testid={`${collectionName}-cancel`}
                 />
-              </Box>
+              </div>
             ) : (
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  width: "100%",
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  data-testid={`${collectionName}-name`}
-                >
+              <div className="collection-name">
+                <span data-testid={`${collectionName}-name`}>
                   {collectionName}
-                </Typography>
+                </span>
                 <IconButtonStyled
                   icon={<EditIcon />}
                   onClick={startRename}
                   title="Rename collection"
                   data-testid={`${collectionName}-edit`}
                 />
-              </Box>
+              </div>
             )}
-          </Box>
-        </TableCell>
-        <TableCell className="crystal-table-cell">
+          </div>
+        </td>
+        <td className="crystal-table-cell">
           {totals.addressCount}
-        </TableCell>
-        <TableCell className="crystal-table-cell">
-          <Box className="crystal-flex crystal-flex-start">
+        </td>
+        <td className="crystal-table-cell">
+          <div className="crystal-flex-start">
             <BalanceCell
               value={totals.chain_in - totals.chain_out}
               expect={totals.expect_chain_in - totals.expect_chain_out}
@@ -234,10 +204,10 @@ const CollectionRow = ({
               errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
-          </Box>
-        </TableCell>
-        <TableCell className="crystal-table-cell">
-          <Box className="crystal-flex crystal-flex-start">
+          </div>
+        </td>
+        <td className="crystal-table-cell">
+          <div className="crystal-flex-start">
             <BalanceCell
               value={totals.mempool_in - totals.mempool_out}
               expect={totals.expect_mempool_in - totals.expect_mempool_out}
@@ -247,14 +217,13 @@ const CollectionRow = ({
               errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
-          </Box>
-        </TableCell>
-        <TableCell align="right">
-          <Box className="crystal-flex crystal-flex-right crystal-gap-1">
+          </div>
+        </td>
+        <td>
+          <div className="crystal-flex-right crystal-gap-1">
             <IconButtonStyled
               onClick={handleAddClick}
               icon={<VpnKeyIcon />}
-              size="small"
               title="Add Address"
               data-testid={`${collectionName}-add-address`}
               aria-label="Add address to collection"
@@ -262,7 +231,6 @@ const CollectionRow = ({
             <IconButtonStyled
               onClick={handleAddExtendedKey}
               icon={<KeyIcon />}
-              size="small"
               title="Add Extended Key"
               data-testid={`${collectionName}-add-extended-key`}
               aria-label="Add extended key to collection"
@@ -270,7 +238,6 @@ const CollectionRow = ({
             <IconButtonStyled
               onClick={handleAddDescriptor}
               icon={<GroupsIcon />}
-              size="small"
               title="Add Descriptor"
               data-testid={`${collectionName}-add-descriptor`}
               aria-label="Add descriptor to collection"
@@ -280,67 +247,60 @@ const CollectionRow = ({
                 onNotify(collectionName, collection.notify?.chatId || "")
               }
               icon={<NotificationsIcon />}
-              size="small"
               title={
                 collection.notify?.chatId
                   ? `Notifications: chat ${collection.notify.chatId}`
                   : "Set notification chat ID"
               }
-              variant={collection.notify?.chatId ? "success" : "default"}
+              variant={collection.notify?.chatId ? "success" : undefined}
               data-testid={`${collectionName}-notify-button`}
               aria-label="Set collection notification chat ID"
             />
             <IconButtonStyled
               onClick={() => onDelete({ collectionName })}
               icon={<DeleteIcon />}
-              size="small"
               variant="danger"
               title="Delete Collection"
               data-testid={`${collectionName}-delete-button`}
               aria-label="Delete collection"
             />
-          </Box>
-        </TableCell>
-      </TableRow>
-      <TableRow>
-        <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={5}>
-          <Collapse in={isExpanded} timeout="auto" unmountOnExit>
-            <Box sx={{ margin: 0 }}>
+          </div>
+        </td>
+      </tr>
+      <tr className="details-row">
+        <td colSpan={5}>
+          {isExpanded && (
+            <>
               {/* Single Addresses Table */}
               {collection.addresses?.length > 0 && (
-                <Box sx={{ mb: 0 }}>
-                  <AddressTable
-                    addresses={collection.addresses}
-                    collectionName={collectionName}
-                    displayBtc={displayBtc}
-                    setNotification={setNotification}
-                    onDelete={onDelete}
-                    onEditAddress={onEditAddress}
-                    dataTestId={`${collectionName}-address-list`}
-                    apiEndpoint={apiEndpoint}
-                  />
-                </Box>
+                <AddressTable
+                  addresses={collection.addresses}
+                  collectionName={collectionName}
+                  displayBtc={displayBtc}
+                  setNotification={setNotification}
+                  onDelete={onDelete}
+                  onEditAddress={onEditAddress}
+                  dataTestId={`${collectionName}-address-list`}
+                  apiEndpoint={apiEndpoint}
+                />
               )}
 
               {/* Extended Keys and Descriptors Table */}
               {(collection.extendedKeys?.length > 0 ||
                 collection.descriptors?.length > 0) && (
-                <Box sx={{ mb: 1 }}>
-                  <Table
-                    size="small"
-                    className="crystal-table address-subtable"
-                  >
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Name</TableCell>
-                        <TableCell>Key/Descriptor</TableCell>
-                        <TableCell>Addresses</TableCell>
-                        <TableCell>Chain Balance</TableCell>
-                        <TableCell>Mempool Balance</TableCell>
-                        <TableCell aria-label="Actions" />
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
+                <div style={{ marginBottom: 8 }}>
+                  <table className="crystal-table address-subtable">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Key/Descriptor</th>
+                        <th>Addresses</th>
+                        <th>Chain Balance</th>
+                        <th>Mempool Balance</th>
+                        <th aria-label="Actions" />
+                      </tr>
+                    </thead>
+                    <tbody>
                       {(collection.extendedKeys || []).map((extendedKey) => (
                         <DerivedSetRow
                           key={extendedKey.name}
@@ -371,49 +331,54 @@ const CollectionRow = ({
                           apiEndpoint={apiEndpoint}
                         />
                       ))}
-                    </TableBody>
-                  </Table>
-                </Box>
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               {isEmpty && (
-                // The table can be wider than a phone screen; this must not be
-                <Box sx={{ py: 2, maxWidth: "calc(100vw - 100px)" }}>
-                  <Typography sx={{ mb: 2, color: "text.secondary" }}>
+                <div className="watch-message">
+                  <p
+                    className="crystal-text-muted address-text"
+                    style={{ marginBottom: 16 }}
+                  >
                     This collection has no addresses yet.
-                  </Typography>
-                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                    <Button
-                      className="crystal-button"
-                      size="small"
+                  </p>
+                  <div
+                    className="crystal-flex crystal-gap-2"
+                    style={{ flexWrap: "wrap" }}
+                  >
+                    <button
+                      type="button"
+                      className="crystal-button crystal-button-small"
                       onClick={handleAddClick}
                       data-testid={`${collectionName}-empty-add-address`}
                     >
                       Add Address
-                    </Button>
-                    <Button
-                      className="crystal-button"
-                      size="small"
+                    </button>
+                    <button
+                      type="button"
+                      className="crystal-button crystal-button-small"
                       onClick={handleAddExtendedKey}
                       data-testid={`${collectionName}-empty-add-extended-key`}
                     >
                       Add Extended Key
-                    </Button>
-                    <Button
-                      className="crystal-button"
-                      size="small"
+                    </button>
+                    <button
+                      type="button"
+                      className="crystal-button crystal-button-small"
                       onClick={handleAddDescriptor}
                       data-testid={`${collectionName}-empty-add-descriptor`}
                     >
                       Add Descriptor
-                    </Button>
-                  </Box>
-                </Box>
+                    </button>
+                  </div>
+                </div>
               )}
-            </Box>
-          </Collapse>
-        </TableCell>
-      </TableRow>
+            </>
+          )}
+        </td>
+      </tr>
     </>
   );
 };

@@ -1,15 +1,12 @@
 import socketIO from "./io";
 import { loadSettings } from "./utils/loadSettings.js";
 import { useEffect, useState } from "react";
-import Button from "@mui/material/Button";
-import Typography from "@mui/material/Typography";
 import Title from "./Title";
 import "./theme.css";
-import { FormControlLabel, Switch } from "@mui/material";
 import CrystalNotification from "./components/CrystalNotification";
 import SubmitForm from "./components/SubmitForm";
-import { Box } from "@mui/material";
 import MonitorSettings from "./components/MonitorSettings";
+import Switch from "./components/ui/Switch.js";
 
 import {
   DEFAULT_CONFIG,
@@ -49,7 +46,6 @@ const Configs = {
   },
 };
 
-// @mui/utils is not a declared client dependency, so write the usual clip styles
 const visuallyHidden = {
   border: 0,
   clip: "rect(0 0 0 0)",
@@ -141,45 +137,25 @@ function Config() {
 
   // The id is what each field's aria-describedby points at
   const renderHelp = (key) => (
-    <Typography
+    <p
       id={`${key}-help`}
-      variant="caption"
-      sx={{
-        color: "var(--theme-accent)",
-        marginTop: "0.25rem",
-        display: "block",
-        fontSize: "0.75rem",
-      }}
+      className="crystal-caption"
+      style={{ color: "var(--theme-accent)", marginTop: "0.25rem" }}
     >
       {Configs[key].help}
-    </Typography>
+    </p>
   );
 
   const renderConfigField = (key) => {
     if (key === "debugLogging") {
       return (
-        <div
-          className="data-item"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            flexDirection: "column",
-          }}
-        >
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config[key] ?? Configs[key].default}
-                onChange={(e) =>
-                  setConfig({ ...config, [key]: e.target.checked })
-                }
-                inputProps={{
-                  "aria-describedby": `${key}-help`,
-                  "data-testid": `config-${key}`,
-                }}
-              />
-            }
+        <div className="data-item">
+          <Switch
             label={Configs[key].label}
+            checked={config[key] ?? Configs[key].default}
+            onChange={(e) => setConfig({ ...config, [key]: e.target.checked })}
+            aria-describedby={`${key}-help`}
+            data-testid={`config-${key}`}
           />
           {renderHelp(key)}
         </div>
@@ -187,19 +163,18 @@ function Config() {
     } else if (key === "monitor") {
       return (
         <div className="data-item">
-          <Typography
-            component="h3"
+          <h3
             id="default-monitor-heading"
             className="crystal-label"
-            sx={{ fontSize: "0.9rem", letterSpacing: "0.05em" }}
+            style={{ fontWeight: 400 }}
           >
             {Configs[key].label}
-          </Typography>
-          <Box
+          </h3>
+          <div
             role="group"
             aria-labelledby="default-monitor-heading"
             aria-describedby={`${key}-help`}
-            sx={{ mt: 2 }}
+            style={{ marginTop: 8 }}
           >
             <MonitorSettings
               value={{ ...defaultMonitorSettings, ...config.monitor }}
@@ -211,21 +186,15 @@ function Config() {
               }
               title=""
             />
-          </Box>
-          <Box sx={{ mt: 2 }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={updateAllAddresses}
-                  onChange={(e) => setUpdateAllAddresses(e.target.checked)}
-                  inputProps={{
-                    "data-testid": "config-update-all-addresses",
-                  }}
-                />
-              }
+          </div>
+          <div style={{ marginTop: 16 }}>
+            <Switch
               label="Update all saved addresses with these monitor settings"
+              checked={updateAllAddresses}
+              onChange={(e) => setUpdateAllAddresses(e.target.checked)}
+              data-testid="config-update-all-addresses"
             />
-          </Box>
+          </div>
           {renderHelp(key)}
         </div>
       );
@@ -233,9 +202,9 @@ function Config() {
 
     return (
       <div className="data-item">
-        <Typography component="label" htmlFor={key} className="crystal-label">
+        <label htmlFor={key} className="crystal-label">
           {Configs[key].label}
-        </Typography>
+        </label>
         <input
           id={key}
           className="crystal-input"
@@ -254,19 +223,11 @@ function Config() {
   return (
     <SubmitForm onSubmit={handleSave}>
       <div className="crystal-panel">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "2rem",
-          }}
-        >
-          <Title sx={{ mb: 0 }}>Configuration</Title>
+        <div className="page-header">
+          <Title>Configuration</Title>
           <div className="crystal-toggle-group">
-            <Button
+            <button
+              type="button"
               className="crystal-button"
               onClick={() =>
                 applyPreset(
@@ -274,20 +235,13 @@ function Config() {
                   "Local node preset loaded. Save Configuration to apply."
                 )
               }
-              sx={{
-                background: "var(--theme-surface)",
-                color: "var(--theme-text)",
-                "&:hover": {
-                  background: "rgba(77, 244, 255, 0.1)",
-                  boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                },
-              }}
               aria-label="Use Local Node"
               data-testid="use-local-node"
             >
               Use Local Node
-            </Button>
-            <Button
+            </button>
+            <button
+              type="button"
               className="crystal-button"
               onClick={() =>
                 applyPreset(
@@ -295,38 +249,21 @@ function Config() {
                   "Public API preset loaded. Save Configuration to apply."
                 )
               }
-              sx={{
-                background: "var(--theme-surface)",
-                color: "var(--theme-text)",
-                "&:hover": {
-                  background: "rgba(77, 244, 255, 0.1)",
-                  boxShadow: "0 0 10px var(--theme-glow-secondary)",
-                },
-              }}
               aria-label="Use Public API"
               data-testid="use-public-api"
             >
               Use Public API
-            </Button>
+            </button>
           </div>
         </div>
         <div className="crystal-panel-content">
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: {
-                xs: "1fr",
-                md: "repeat(2, 1fr)",
-              },
-              gap: 3,
-            }}
-          >
+          <div className="crystal-columns" style={{ gap: 24 }}>
             {Object.keys(Configs).map((key) => (
-              <Box key={key}>{renderConfigField(key)}</Box>
+              <div key={key}>{renderConfigField(key)}</div>
             ))}
-          </Box>
-          <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
-            <Button
+          </div>
+          <div className="crystal-flex-right" style={{ marginTop: 24 }}>
+            <button
               className="crystal-button crystal-button-primary"
               type="submit"
               disabled={!loaded || saving}
@@ -334,8 +271,8 @@ function Config() {
               data-testid="save-configuration"
             >
               Save Configuration
-            </Button>
-          </Box>
+            </button>
+          </div>
         </div>
       </div>
 

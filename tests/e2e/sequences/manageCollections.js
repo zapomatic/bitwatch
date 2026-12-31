@@ -172,7 +172,7 @@ export default async (page) => {
   // Wait for success notification
   let notification = page.getByTestId("notification");
   await expect(notification).toBeVisible();
-  await expect(notification).toHaveClass(/MuiAlert-standardSuccess/);
+  await expect(notification).toHaveAttribute("data-severity", "success");
   console.log("Verified success notification");
 
   // Wait for the name to update
@@ -197,7 +197,7 @@ export default async (page) => {
   // Wait for success notification
   notification = page.getByTestId("notification");
   await expect(notification).toBeVisible();
-  await expect(notification).toHaveClass(/MuiAlert-standardSuccess/);
+  await expect(notification).toHaveAttribute("data-severity", "success");
   console.log("Verified success notification");
 
   // Wait for the name to update to final name
@@ -226,7 +226,7 @@ export default async (page) => {
   await findAndClick(page, "Donations-notify-save", { allowOverlay: true });
   notification = page.getByTestId("notification");
   await expect(notification).toBeVisible();
-  await expect(notification).toHaveClass(/MuiAlert-standardSuccess/);
+  await expect(notification).toHaveAttribute("data-severity", "success");
   console.log("Set collection notification chat ID");
 
   // Reopen the dialog and verify the saved chat ID round-tripped from the server
@@ -258,9 +258,7 @@ export default async (page) => {
   const rejectedInput = page.getByTestId("Test 217-edit-input");
   await rejectedInput.fill("Donations");
   await rejectedInput.press("Enter");
-  await expect(page.getByTestId("notification")).toHaveClass(
-    /MuiAlert-standardError/
-  );
+  await expect(page.getByTestId("notification")).toHaveAttribute("data-severity", "error");
   await findAndClick(page, "Test 217-edit");
   await expect(rejectedInput).toHaveValue("Test 217");
   await rejectedInput.press("Escape");

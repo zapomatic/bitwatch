@@ -1,14 +1,5 @@
 import React, { memo } from "react";
-import {
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  Box,
-  Typography,
-  Tooltip,
-} from "@mui/material";
+import Tooltip from "../components/ui/Tooltip.js";
 import AddressRow from "./AddressRow";
 
 const AddressTable = ({
@@ -24,39 +15,25 @@ const AddressTable = ({
   apiEndpoint,
 }) => {
   return (
-    <Table size="small" className="crystal-table address-subtable">
-      <TableHead>
-        <TableRow>
-          <TableCell>Name</TableCell>
-          <TableCell>Address</TableCell>
-          <TableCell>On-Chain</TableCell>
-          <TableCell>Mempool</TableCell>
-          <TableCell>
-            <Box className="crystal-flex crystal-flex-start crystal-gap-1">
-              <Tooltip
-                describeChild
-                title="Live tracking via your configured Mempool server WebSocket"
-                arrow
-              >
-                <Typography
-                  component="span"
-                  variant="body2"
-                  tabIndex={0}
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 0.5,
-                  }}
-                >
-                  Live
-                </Typography>
-              </Tooltip>
-            </Box>
-          </TableCell>
-          <TableCell aria-label="Actions" />
-        </TableRow>
-      </TableHead>
-      <TableBody data-testid={dataTestId}>
+    <table className="crystal-table address-subtable">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Address</th>
+          <th>On-Chain</th>
+          <th>Mempool</th>
+          <th>
+            <Tooltip
+              describeChild
+              title="Live tracking via your configured Mempool server WebSocket"
+            >
+              <span tabIndex={0}>Live</span>
+            </Tooltip>
+          </th>
+          <th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody data-testid={dataTestId}>
         {addresses.map((address) => (
           <AddressRow
             // Earlier versions could save one address at several indices
@@ -76,8 +53,8 @@ const AddressTable = ({
             apiEndpoint={apiEndpoint}
           />
         ))}
-      </TableBody>
-    </Table>
+      </tbody>
+    </table>
   );
 };
 

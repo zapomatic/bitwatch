@@ -25,7 +25,7 @@ export default async (page) => {
   const notification = page.getByRole("alert");
   await expect(notification).toBeVisible();
   await expect(notification).toContainText("Integrations saved successfully");
-  await expect(notification).toHaveClass(/MuiAlert-standardSuccess/);
+  await expect(notification).toHaveAttribute("data-severity", "success");
   console.log("Success notification verified");
 
   // Link settings persist when the page is re-opened (re-fetched from server)

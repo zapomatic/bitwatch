@@ -6,12 +6,11 @@ export default async (page, monitor) => {
     const testId = `address-monitor-${setting.replace("_", "-")}`;
     const select = page.getByTestId(testId);
     const input = select.locator("input");
-    // Choosing the current value again changes nothing, and each menu is slow
+    // Choosing the current value again changes nothing
     if ((await input.inputValue()) !== value) {
-      await select.click();
+      await select.getByRole("combobox").click();
       await page.getByTestId(`${testId}-${value}`).click();
-      // The closing menu covers the page, so the next click has to wait for it
-      await page.getByRole("listbox").waitFor({ state: "hidden" });
+      await expect(page.getByRole("listbox")).toBeHidden();
     }
     await expect(input).toHaveValue(value);
   }

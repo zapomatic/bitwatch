@@ -1,63 +1,83 @@
-import React from "react";
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Alert from "./ui/Alert.js";
 
+const HIDE_AFTER = 6000;
+
+const Notification = ({ onClose, message, severity, testId }) => {
+  const ref = useRef(null);
+  // Not while it is being read, or while the window is in the background
+  const [paused, setPaused] = useState(false);
+  const pause = () => setPaused(true);
+  const resume = () => setPaused(false);
+
+  // The page passes a new function each time it renders, which must not start
+  // the timer again
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+
+  // In the top layer, so that an open dialog does not cover it
+  useLayoutEffect(() => {
+    ref.current.showPopover?.();
+  }, []);
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(() => close.current(), HIDE_AFTER);
+    return () => clearTimeout(timer);
+  }, [paused]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Then it is for the dialog
+      if (document.querySelector("dialog[open]")) return;
+      close.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", pause);
+    window.addEventListener("focus", resume);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", pause);
+      window.removeEventListener("focus", resume);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      popover="manual"
+      className="crystal-notification"
+      onPointerEnter={pause}
+      onPointerLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
+    >
+      <Alert severity={severity} onClose={onClose} data-testid={testId}>
+        {message}
+      </Alert>
+    </div>
+  );
+};
+
+// A new message mounts anew, so it gets the full time
 const CrystalNotification = ({
   open,
   onClose,
   message,
   severity = "info",
   testId = "notification",
-}) => (
-  <div
-    style={{
-      position: "fixed",
-      top: "50px",
-      right: 0,
-      width: "100%",
-      zIndex: 9999,
-      pointerEvents: "none",
-      display: "flex",
-      justifyContent: "flex-end",
-      padding: "16px",
-    }}
-  >
-    {/* A new message remounts, so it gets the full timeout */}
-    <Snackbar
+}) =>
+  open ? (
+    <Notification
       key={`${severity}:${message}`}
-      open={open}
-      autoHideDuration={6000}
-      // Any click elsewhere on the page reports "clickaway"
-      onClose={(event, reason) => reason !== "clickaway" && onClose(event, reason)}
-      style={{
-        position: "static",
-        pointerEvents: "auto",
-      }}
-    >
-      <Alert
-        onClose={onClose}
-        severity={severity}
-        data-testid={testId}
-        sx={{
-          width: "100%",
-          background: "var(--theme-surface)",
-          color: "var(--theme-text)",
-          border: "1px solid rgba(77, 244, 255, 0.3)",
-          boxShadow: "0 0 15px var(--theme-glow-secondary)",
-          "& .MuiAlert-icon": {
-            color:
-              severity === "error"
-                ? "var(--theme-danger)"
-                : severity === "warning"
-                ? "var(--theme-warning)"
-                : "var(--theme-success)",
-          },
-        }}
-      >
-        {message}
-      </Alert>
-    </Snackbar>
-  </div>
-);
+      onClose={onClose}
+      message={message}
+      severity={severity}
+      testId={testId}
+    />
+  ) : null;
 
 export default CrystalNotification;

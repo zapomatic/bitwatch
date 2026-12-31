@@ -1,7 +1,4 @@
-import Box from "@mui/material/Box";
-import Link from "@mui/material/Link";
 import React, { useEffect, useState } from "react";
-import Typography from "@mui/material/Typography";
 import { defaultMonitorSettings } from "../config";
 import socketIO from "../io.js";
 
@@ -27,56 +24,19 @@ function StatusIndicator({
   text = `${label}: ${state}`,
   ariaLabel = `${label} status: ${state}`,
 }) {
-  const color = getStatusColor(state);
-  const isBackoff = state === "BACKOFF";
-
   return (
-    <Box
-      role="status"
-      aria-label={ariaLabel}
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-        whiteSpace: "nowrap",
-      }}
-    >
-      <Box
+    <div role="status" aria-label={ariaLabel} className="status-indicator">
+      <span
         aria-hidden="true"
-        sx={{
-          width: 8,
-          height: 8,
-          borderRadius: "50%",
-          backgroundColor: color,
-          animation: isBackoff ? "pulse 1.5s infinite" : "none",
-          "@media (prefers-reduced-motion: reduce)": {
-            animation: "none",
-          },
-          "@keyframes pulse": {
-            "0%": {
-              // color-mix: a "${color}80" hex suffix is invalid for var() colors
-              boxShadow: `0 0 0 0 color-mix(in srgb, ${color} 50%, transparent)`,
-            },
-            "70%": {
-              boxShadow: "0 0 0 6px transparent",
-            },
-            "100%": {
-              boxShadow: "0 0 0 0 transparent",
-            },
-          },
-        }}
+        className={`status-dot ${
+          state === "BACKOFF" ? "status-dot-pulse" : ""
+        }`.trim()}
+        style={{ color: getStatusColor(state) }}
       />
-      <Typography
-        variant="body2"
-        sx={{
-          color: "text.secondary",
-          fontSize: { xs: "0.75rem", sm: "0.875rem" },
-        }}
-        data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}
-      >
+      <span data-testid={`${label.toLowerCase().replace(/\s+/g, "-")}-status`}>
         {text}
-      </Typography>
-    </Box>
+      </span>
+    </div>
   );
 }
 
@@ -124,33 +84,8 @@ export default function StatusFooter({ onVersion }) {
   }, [onVersion]);
 
   return (
-    <Box
-      component="footer"
-      sx={{
-        flexShrink: 0,
-        backgroundColor: "var(--theme-surface)",
-        borderTop: "1px solid rgba(77, 244, 255, 0.3)",
-        backdropFilter: "blur(5px)",
-        zIndex: 1000,
-        py: 1,
-        px: 2,
-        display: "flex",
-        flexWrap: { xs: "wrap", lg: "nowrap" },
-        columnGap: 2,
-        rowGap: 0.5,
-        justifyContent: "space-between",
-        alignItems: "center",
-      }}
-    >
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: { xs: "wrap", lg: "nowrap" },
-          alignItems: "center",
-          gap: { xs: 1, sm: 2, md: 1, lg: 2 },
-          width: { xs: "100%", lg: "auto" },
-        }}
-      >
+    <footer className="app-footer">
+      <div className="status-list">
         <StatusIndicator label="Bitwatch Socket" state={serverState} />
         <StatusIndicator label="Mempool Socket" state={websocketState} />
         <StatusIndicator
@@ -159,24 +94,17 @@ export default function StatusFooter({ onVersion }) {
           text={`API: ${apiState}${queueLength > 0 ? ` (${queueLength})` : ""}`}
           ariaLabel={`API Status: ${apiState}, Queue (${queueLength})`}
         />
-      </Box>
-      <Typography
-        variant="caption"
-        sx={{
-          color: "var(--theme-accent)",
-          opacity: 0.7,
-        }}
-      >
+      </div>
+      <span className="app-credit">
         Made with ❤️ and 🤖 by{" "}
-        <Link
-          color="inherit"
+        <a
           target="_blank"
           rel="noopener noreferrer"
           href="https://zapomatic.github.io/"
         >
           Zap-O-Matic
-        </Link>
-      </Typography>
-    </Box>
+        </a>
+      </span>
+    </footer>
   );
 }

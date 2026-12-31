@@ -1,17 +1,13 @@
 import React, { useState } from "react";
+import Alert from "../components/ui/Alert.js";
+import Combobox from "../components/ui/Combobox.js";
 import {
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button,
-  TextField,
-  Box,
-  Alert,
-  Grid,
-  Autocomplete,
-  Typography,
-} from "@mui/material";
+} from "../components/ui/Dialog.js";
+import TextField from "../components/ui/TextField.js";
 import MonitorSettings from "../components/MonitorSettings";
 import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
@@ -21,21 +17,21 @@ import { countFields, parseCounts } from "./countFields";
 
 const DERIVATION_PATH_OPTIONS = [
   {
-    path: "m/0",
+    value: "m/0",
     label: "Receive addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
   },
   {
-    path: "m/1",
+    value: "m/1",
     label: "Change addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
   },
-  { path: "m/44'/0'/0'/0", label: "BIP44 legacy receive" },
-  { path: "m/44'/0'/0'/1", label: "BIP44 legacy change" },
-  { path: "m/49'/0'/0'/0", label: "BIP49 wrapped SegWit receive" },
-  { path: "m/49'/0'/0'/1", label: "BIP49 wrapped SegWit change" },
-  { path: "m/84'/0'/0'/0", label: "BIP84 native SegWit receive" },
-  { path: "m/84'/0'/0'/1", label: "BIP84 native SegWit change" },
-  { path: "m/86'/0'/0'/0", label: "BIP86 Taproot receive" },
-  { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
+  { value: "m/44'/0'/0'/0", label: "BIP44 legacy receive" },
+  { value: "m/44'/0'/0'/1", label: "BIP44 legacy change" },
+  { value: "m/49'/0'/0'/0", label: "BIP49 wrapped SegWit receive" },
+  { value: "m/49'/0'/0'/1", label: "BIP49 wrapped SegWit change" },
+  { value: "m/84'/0'/0'/0", label: "BIP84 native SegWit receive" },
+  { value: "m/84'/0'/0'/1", label: "BIP84 native SegWit change" },
+  { value: "m/86'/0'/0'/0", label: "BIP86 Taproot receive" },
+  { value: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
 
 // Paths that set the address type of a plain xpub. Matches getAddressType on the
@@ -92,7 +88,6 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
   const { testId, noun, title, field, hasDerivationPath } = config;
   const [formData, setFormData] = useState(() => initialForm(config, entry));
   const { saving, error, setError, submit } = useDialogSubmit(onClose);
-  const [pathsOpen, setPathsOpen] = useState(false);
 
   const handleChange = (name, value) => {
     setFormData((prev) => {
@@ -152,183 +147,89 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
 
   return (
     <SubmitForm onSubmit={handleSubmit}>
-      <DialogTitle id={`${testId}-dialog-title`}>
-        {`${entry ? "Edit" : "Add"} ${config.heading}`}
-      </DialogTitle>
+      <DialogTitle>{`${entry ? "Edit" : "Add"} ${config.heading}`}</DialogTitle>
       <DialogContent>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          <Grid container spacing={2}>
-            <Grid item xs={12} sx={{ width: "100%" }}>
-              <TextField
-                label="Name"
-                name="name"
-                value={formData.name}
-                onChange={(e) => handleChange("name", e.target.value)}
-                helperText={`A friendly name for this ${noun}`}
-                fullWidth
-                inputProps={{
-                  "data-testid": `${testId}-name-input`,
-                  "aria-label": `${title} name`,
-                }}
-              />
-            </Grid>
-            <Grid item xs={12} sx={{ width: "100%" }}>
-              <TextField
-                label={config.heading}
-                name={field}
-                value={formData[field]}
-                onChange={(e) => handleChange(field, e.target.value)}
-                helperText={config.fieldHelperText}
-                fullWidth
-                inputProps={{
-                  "data-testid": config.fieldTestId,
-                  "aria-label": config.fieldAriaLabel,
-                }}
-              />
-            </Grid>
-          </Grid>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: {
-                xs: "1fr",
-                md: "repeat(2, 1fr)",
-              },
-              gap: 2,
-            }}
-          >
+        <div className="crystal-dialog-fields">
+          <TextField
+            label="Name"
+            name="name"
+            value={formData.name}
+            onChange={(e) => handleChange("name", e.target.value)}
+            helperText={`A friendly name for this ${noun}`}
+            data-testid={`${testId}-name-input`}
+            aria-label={`${title} name`}
+          />
+          <TextField
+            label={config.heading}
+            name={field}
+            value={formData[field]}
+            onChange={(e) => handleChange(field, e.target.value)}
+            helperText={config.fieldHelperText}
+            data-testid={config.fieldTestId}
+            aria-label={config.fieldAriaLabel}
+          />
+          <div className="crystal-columns">
             {hasDerivationPath && (
-              <Box>
-                <Autocomplete
-                  options={DERIVATION_PATH_OPTIONS}
-                  value={formData.derivationPath}
-                  onChange={(event, newValue) => {
-                    // Handle both string input and option selection
-                    const path =
-                      typeof newValue === "string"
-                        ? newValue
-                        : newValue?.path || "";
-                    handleChange("derivationPath", path);
-                  }}
-                  onInputChange={(event, newInputValue, reason) => {
-                    // "reset" fires when the saved value is loaded into the
-                    // field (e.g. opening Edit); it must not overwrite the form.
-                    // "input" (typing) and "clear" (X button) still update it.
-                    if (reason === "reset") return;
-                    handleChange("derivationPath", newInputValue);
-                  }}
-                  open={pathsOpen}
-                  onOpen={() => setPathsOpen(true)}
-                  onClose={() => setPathsOpen(false)}
-                  onKeyDown={(e) => {
-                    // While the list shows, Enter settles the path instead of
-                    // saving. MUI does that only for a highlighted option. The
-                    // attribute is false when no option matches what was typed.
-                    if (
-                      e.key === "Enter" &&
-                      e.target.getAttribute("aria-expanded") === "true"
-                    ) {
-                      e.preventDefault();
-                      setPathsOpen(false);
-                    }
-                  }}
-                  freeSolo
-                  forcePopupIcon
-                  getOptionLabel={(option) => {
-                    if (typeof option === "string") return option;
-                    return option.path;
-                  }}
-                  renderOption={(props, option) => (
-                    <li {...props}>
-                      <Box sx={{ display: "flex", flexDirection: "column" }}>
-                        <Typography variant="body1">{option.path}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {option.label}
-                        </Typography>
-                      </Box>
-                    </li>
-                  )}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Derivation Path"
-                      helperText={
-                        <>
-                          Pick your wallet's receive or change path, for example
-                          m/84'/0'/0'/0 for native SegWit. Then check that the
-                          first address matches your wallet's first address on
-                          that path.
-                          {givesLegacyAddresses && (
-                            <>
-                              {" "}
-                              A plain xpub with a path other than m/44, m/49,
-                              m/84, or m/86 gives legacy 1… addresses.
-                            </>
-                          )}
-                        </>
-                      }
-                      fullWidth
-                      inputProps={{
-                        ...params.inputProps,
-                        "data-testid": "extended-key-path-input",
-                        "aria-label": "Derivation path",
-                      }}
-                    />
-                  )}
-                />
-              </Box>
-            )}
-            <Box>
-              <TextField
-                label="Gap Limit"
-                name="gapLimit"
-                value={formData.gapLimit}
-                onChange={(e) => handleChange("gapLimit", e.target.value)}
-                type="number"
-                helperText="Number of unused addresses before stopping derivation"
-                fullWidth
-                inputProps={{
-                  min: 0,
-                  "data-testid": `${testId}-gap-input`,
-                  "aria-label": "Gap limit",
-                }}
-              />
-            </Box>
-            <Box>
-              <TextField
-                label="Initial Addresses"
-                name="initialAddresses"
-                value={formData.initialAddresses}
-                onChange={(e) =>
-                  handleChange("initialAddresses", e.target.value)
+              <Combobox
+                label="Derivation Path"
+                value={formData.derivationPath}
+                options={DERIVATION_PATH_OPTIONS}
+                onChange={(value) => handleChange("derivationPath", value)}
+                helperText={
+                  <>
+                    Pick your wallet&apos;s receive or change path, for example
+                    m/84&apos;/0&apos;/0&apos;/0 for native SegWit. Then check
+                    that the first address matches your wallet&apos;s first
+                    address on that path.
+                    {givesLegacyAddresses && (
+                      <>
+                        {" "}
+                        A plain xpub with a path other than m/44, m/49, m/84, or
+                        m/86 gives legacy 1… addresses.
+                      </>
+                    )}
+                  </>
                 }
-                type="number"
-                helperText="Number of addresses to derive initially"
-                fullWidth
-                inputProps={{
-                  min: 1,
-                  "data-testid": `${testId}-initial-input`,
-                  "aria-label": "Initial addresses",
-                }}
+                data-testid="extended-key-path-input"
+                aria-label="Derivation path"
               />
-            </Box>
-            <Box>
-              <TextField
-                label="Skip"
-                name="skip"
-                value={formData.skip}
-                onChange={(e) => handleChange("skip", e.target.value)}
-                type="number"
-                helperText="Number of addresses to skip before starting derivation"
-                fullWidth
-                inputProps={{
-                  min: 0,
-                  "data-testid": `${testId}-skip-input`,
-                  "aria-label": "Skip addresses",
-                }}
-              />
-            </Box>
-          </Box>
+            )}
+            <TextField
+              label="Gap Limit"
+              name="gapLimit"
+              value={formData.gapLimit}
+              onChange={(e) => handleChange("gapLimit", e.target.value)}
+              type="number"
+              helperText="Number of unused addresses before stopping derivation"
+              min={0}
+              data-testid={`${testId}-gap-input`}
+              aria-label="Gap limit"
+            />
+            <TextField
+              label="Initial Addresses"
+              name="initialAddresses"
+              value={formData.initialAddresses}
+              onChange={(e) =>
+                handleChange("initialAddresses", e.target.value)
+              }
+              type="number"
+              helperText="Number of addresses to derive initially"
+              min={1}
+              data-testid={`${testId}-initial-input`}
+              aria-label="Initial addresses"
+            />
+            <TextField
+              label="Skip"
+              name="skip"
+              value={formData.skip}
+              onChange={(e) => handleChange("skip", e.target.value)}
+              type="number"
+              helperText="Number of addresses to skip before starting derivation"
+              min={0}
+              data-testid={`${testId}-skip-input`}
+              aria-label="Skip addresses"
+            />
+          </div>
           <MonitorSettings
             value={formData.monitor || {}}
             onChange={(newMonitor) =>
@@ -340,9 +241,9 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
             title="Default Monitoring Settings"
           />
           {entry && (
-            <Typography variant="caption" color="text.secondary">
+            <p className="crystal-caption">
               {`Changing these settings updates all existing derived addresses for this ${noun}.`}
-            </Typography>
+            </p>
           )}
           <TextField
             label="Notification Chat ID (optional)"
@@ -351,36 +252,31 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
               setFormData({ ...formData, notify: { chatId: e.target.value } })
             }
             helperText={`Telegram chat ID to alert for addresses derived from this ${config.shortNoun}. Leave blank to use the collection or global default. The recipient must send /start to your bot first.`}
-            fullWidth
-            inputProps={{
-              "data-testid": `${testId}-notify-chatid-input`,
-              "aria-label": `${title} notification chat ID`,
-            }}
+            data-testid={`${testId}-notify-chatid-input`}
+            aria-label={`${title} notification chat ID`}
           />
-        </Box>
+        </div>
       </DialogContent>
-      {error && (
-        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
-          {error}
-        </Alert>
-      )}
+      {error && <Alert severity="error">{error}</Alert>}
       <DialogActions>
-        <Button
+        <button
+          type="button"
+          className="crystal-button"
           onClick={onClose}
           data-testid={`${testId}-cancel-button`}
           aria-label={`Cancel ${noun} dialog`}
         >
           Cancel
-        </Button>
-        <Button
+        </button>
+        <button
           type="submit"
-          variant="contained"
+          className="crystal-button crystal-button-primary"
           disabled={saving}
           data-testid={`${testId}-submit-button`}
           aria-label={`${entry ? "Save" : "Add"} ${noun}`}
         >
           {entry ? "Save" : "Add"}
-        </Button>
+        </button>
       </DialogActions>
     </SubmitForm>
   );
@@ -393,9 +289,7 @@ const DerivedSetDialog = ({ open, ...formProps }) => {
     <Dialog
       open={open}
       onClose={formProps.onClose}
-      aria-labelledby={`${testId}-dialog-title`}
       data-testid={`${testId}-dialog`}
-      maxWidth="sm"
       fullWidth
     >
       <DerivedSetForm key={openingKey} {...formProps} />

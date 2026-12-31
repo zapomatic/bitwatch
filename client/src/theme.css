@@ -16,6 +16,7 @@
 
   /* Text Colors */
   --theme-text: #ffffff;
+  --theme-text-muted: rgba(255, 255, 255, 0.7);
 
   /* Glow Effects */
   --theme-glow-primary: rgba(255, 97, 216, 0.5);
@@ -30,11 +31,180 @@
   );
 }
 
-/* Base styles */
-body {
-  background-color: var(--theme-background);
-  color: var(--theme-text);
-  font-family: "Roboto Mono", monospace;
+/* Page Frame. Only <main> scrolls, between the header and the footer. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Follows mobile browser toolbars where supported */
+@supports (height: 100dvh) {
+  .app {
+    height: 100dvh;
+  }
+}
+
+.app-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: 49px;
+  padding: 0 24px 0 16px;
+  background: var(--theme-surface);
+  border-bottom: 1px solid rgba(77, 244, 255, 0.3);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  /* Casts its shadow over the page */
+  position: relative;
+  z-index: 1;
+}
+
+.app-header img {
+  margin-right: 10px;
+}
+
+/* The title clips its overflow, so leave room inside it for the link's ring */
+.app-header h1 {
+  flex-grow: 1;
+  margin: -4px;
+  padding: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.app-header h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-header h1 a:hover {
+  text-shadow: 0 0 8px var(--theme-glow-secondary);
+}
+
+.app-header nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Contains hidden text placed with position: absolute, which would otherwise
+     make the whole document scroll */
+  position: relative;
+  /* Keeps the ring of a focused control clear of the edges too */
+  scroll-padding-block: 8px;
+  padding: 32px 16px;
+}
+
+.app-main:focus {
+  outline: none;
+}
+
+.app-page {
+  max-width: 1152px;
+  margin: 0 auto;
+}
+
+.app-footer {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  background: var(--theme-surface);
+  border-top: 1px solid rgba(77, 244, 255, 0.3);
+}
+
+.app-credit {
+  color: var(--theme-accent);
+  font-size: 0.75rem;
+  line-height: 1.66;
+  opacity: 0.7;
+}
+
+.app-credit a {
+  color: inherit;
+}
+
+.status-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.43;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-dot-pulse {
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 50%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (min-width: 600px) {
+  .app-header,
+  .app-main {
+    padding-inline: 24px;
+  }
+  .status-list {
+    gap: 16px;
+  }
+  .status-indicator {
+    font-size: 0.875rem;
+  }
+}
+
+/* Closer together, so that three long statuses stay on one line */
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .status-list {
+    gap: 8px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .app-footer,
+  .status-list {
+    flex-wrap: nowrap;
+  }
+  .status-list {
+    width: auto;
+  }
 }
 
 /* Crystal Panel Styling */
@@ -54,6 +224,98 @@ body {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
+}
+
+/* The title of a panel */
+.crystal-title {
+  margin-bottom: 1rem;
+  color: var(--theme-secondary);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px var(--theme-glow-secondary);
+}
+
+/* A panel's title with its buttons beside it, or below it on a phone */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2rem;
+}
+
+.page-header .crystal-title,
+.watch-toolbar .crystal-title {
+  margin-bottom: 0;
+}
+
+/* Watch List */
+.watch-toolbar,
+.watch-actions,
+.watch-new-collection {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.watch-toolbar,
+.watch-new-collection {
+  padding: 0 16px;
+}
+
+.watch-toolbar,
+.watch-actions {
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.watch-toolbar {
+  min-height: 56px;
+}
+
+.watch-toolbar .crystal-title {
+  flex-grow: 1;
+}
+
+.watch-new-collection {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.watch-new-collection .crystal-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* The table can be wider than a phone screen; a message in it must not be */
+.watch-message {
+  max-width: calc(100vw - 100px);
+  padding: 16px 0;
+}
+
+@media (min-width: 600px) {
+  .watch-toolbar,
+  .watch-new-collection {
+    padding-inline: 24px;
+  }
+  .watch-toolbar {
+    min-height: 64px;
+  }
+}
+
+/* Two columns, or one below 900px */
+.crystal-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .crystal-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Common Layout Classes */
@@ -77,12 +339,39 @@ body {
   gap: 4px;
 }
 
-/* Header Navigation Icons */
-.header-nav-icon {
-  color: var(--theme-accent);
+.crystal-gap-2 {
+  gap: 8px;
+}
+
+/* Icons */
+.crystal-svg-icon {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  font-size: 1.5rem;
+}
+
+/* A bare round button around an icon */
+.crystal-round-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
   transition: all 0.2s;
 }
 
+.crystal-round-button:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Header Navigation Icons */
 .header-nav-icon[aria-current="page"] {
   color: var(--theme-secondary);
   background-color: rgba(77, 244, 255, 0.14);
@@ -137,20 +426,23 @@ body {
 /* Table Styling */
 .crystal-table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 4px;
+  border-collapse: collapse;
 }
 
 .crystal-table th {
   padding: 2px 8px;
   color: var(--theme-secondary);
+  font-size: 0.875rem;
   font-weight: normal;
+  line-height: 1.5rem;
   text-align: left;
   border-bottom: 1px solid rgba(77, 244, 255, 0.2);
 }
 
 .crystal-table td {
   padding: 6px 8px;
+  font-size: 0.875rem;
+  line-height: 1.43;
   background: rgba(42, 27, 80, 0.5);
   border-top: 1px solid rgba(77, 244, 255, 0.1);
   border-bottom: 1px solid rgba(77, 244, 255, 0.1);
@@ -159,6 +451,47 @@ body {
 .crystal-table tr:hover td {
   background: rgba(77, 244, 255, 0.1);
   border-color: rgba(77, 244, 255, 0.3);
+}
+
+/* The row under a collection, extended key or descriptor that holds its details */
+.crystal-table .details-row > td {
+  padding-block: 0;
+}
+
+.derived-addresses {
+  margin: 4px;
+}
+
+@media (min-width: 600px) {
+  .derived-addresses {
+    margin: 8px;
+  }
+}
+
+.expand-button {
+  margin-right: 8px;
+}
+
+.collection-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 400;
+}
+
+/* The word on the button that switches between BTC and satoshis */
+.unit-icon {
+  font-family: monospace;
+  font-size: 1.1em;
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* Sets the names, labels and "Live" states of an address row in body size */
+.address-text {
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 /* Address Subtable Styling */
@@ -195,11 +528,16 @@ body {
 
 /* Button Styling */
 .crystal-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 64px;
+  min-height: 36px;
   color: var(--theme-text);
   border: none;
-  padding: 8px 16px;
-  font-size: 14px;
-  font-family: "Roboto Mono", monospace;
+  padding: 6px 8px;
+  font: 500 0.875rem/1.75 "Roboto Mono", monospace;
   background: var(--theme-surface);
   position: relative;
   overflow: hidden;
@@ -209,6 +547,17 @@ body {
   letter-spacing: 1px;
   box-shadow: 0 0 12px rgba(77, 244, 255, 0.2);
   cursor: pointer;
+}
+
+.crystal-button-small {
+  min-height: 0;
+  padding: 4px 5px;
+  font-size: 0.8125rem;
+}
+
+.crystal-button .crystal-svg-icon {
+  margin-left: -4px;
+  font-size: 1.25rem;
 }
 
 .crystal-button::before {
@@ -225,7 +574,7 @@ body {
 
 .crystal-button:hover {
   background: rgba(77, 244, 255, 0.1);
-  box-shadow: 0 0 20px rgba(77, 244, 255, 0.3);
+  box-shadow: 0 0 10px var(--theme-glow-secondary);
 }
 
 .crystal-button:active {
@@ -237,7 +586,7 @@ body {
   opacity: 0.5;
   transform: none;
   box-shadow: none;
-  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* Animations */
@@ -248,6 +597,20 @@ body {
   100% {
     transform: rotate(45deg) translateY(100%);
   }
+}
+
+.balance-cell .crystal-svg-icon {
+  font-size: 1rem;
+}
+
+.balance-error {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: help;
 }
 
 /* A queued balance lookup, and the room its icon takes when there is none */
@@ -289,6 +652,380 @@ body {
   box-shadow: 0 0 10px var(--theme-glow-secondary);
 }
 
+.crystal-input:disabled {
+  color: var(--theme-text-muted);
+  opacity: 0.7;
+}
+
+/* Fields: a label, a control and help text */
+.crystal-field {
+  min-width: 0;
+}
+
+.crystal-field .crystal-label {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  letter-spacing: normal;
+}
+
+.crystal-field .crystal-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.crystal-field .crystal-caption {
+  margin-top: 4px;
+}
+
+.crystal-field .crystal-input.crystal-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border-color: var(--theme-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.crystal-field .crystal-input.crystal-select:hover {
+  border-color: var(--theme-primary);
+}
+
+.crystal-select-arrow {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+
+[aria-expanded="true"] > .crystal-select-arrow,
+[aria-expanded="true"] + .crystal-combobox-buttons .crystal-select-arrow {
+  transform: rotate(180deg);
+}
+
+.crystal-combobox {
+  position: relative;
+}
+
+.crystal-combobox .crystal-input {
+  padding-right: 68px;
+}
+
+.crystal-combobox-buttons {
+  display: flex;
+  position: absolute;
+  top: 0;
+  right: 6px;
+  bottom: 0;
+  align-items: center;
+}
+
+.crystal-combobox-buttons .crystal-round-button {
+  padding: 2px;
+}
+
+/* Popups. The browser's top layer keeps them above everything else. */
+.crystal-listbox,
+.crystal-tooltip,
+.crystal-notification {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  color: var(--theme-text);
+}
+
+.crystal-listbox {
+  max-height: min(40vh, var(--popup-room));
+  padding: 8px 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px rgba(77, 244, 255, 0.3),
+    0 8px 16px rgba(0, 0, 0, 0.5);
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.crystal-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  cursor: pointer;
+}
+
+/* A finger needs more room than a pointer */
+@media (pointer: coarse) {
+  .crystal-option {
+    min-height: 48px;
+  }
+}
+
+.crystal-option-active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.crystal-option[aria-selected="true"] {
+  background: rgba(255, 97, 216, 0.16);
+}
+
+.crystal-option-active[aria-selected="true"] {
+  background: rgba(255, 97, 216, 0.28);
+}
+
+.crystal-tooltip {
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 4px 8px;
+  overflow: visible;
+  background: rgba(97, 97, 97, 0.95);
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+  /* Waits a moment, so that passing over a row of buttons shows nothing */
+  animation: crystal-fade-in 0.15s 0.1s both;
+}
+
+/* Fills the gap to the control, so that the pointer can cross onto the tooltip.
+   As tall as the gap in components/ui/Tooltip.js. */
+.crystal-tooltip::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+/* Alerts */
+.crystal-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 16px;
+  background: #190b0b;
+  border-radius: 4px;
+  color: #ffc9c9;
+  font-size: 0.875rem;
+  line-height: 1.43;
+}
+
+.crystal-alert-icon {
+  margin: 7px 0;
+  color: var(--theme-success);
+  font-size: 1.375rem;
+}
+
+[data-severity="error"] > .crystal-alert-icon {
+  color: var(--theme-danger);
+}
+
+[data-severity="warning"] > .crystal-alert-icon {
+  color: var(--theme-warning);
+}
+
+.crystal-alert-message {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.crystal-alert .crystal-round-button {
+  margin: 3px -8px 0 4px;
+}
+
+.crystal-alert .crystal-round-button .crystal-svg-icon {
+  font-size: 1.25rem;
+}
+
+.crystal-notification {
+  top: 66px;
+  right: 16px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  overflow: visible;
+  background: none;
+  animation: crystal-fade-in 0.2s;
+}
+
+.crystal-notification .crystal-alert {
+  background: var(--theme-surface);
+  border: 1px solid rgba(77, 244, 255, 0.3);
+  box-shadow: 0 0 15px var(--theme-glow-secondary);
+  color: var(--theme-text);
+}
+
+/* Switches */
+.crystal-switch-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.crystal-switch-label:has(:disabled) {
+  color: rgba(255, 255, 255, 0.5);
+  cursor: default;
+}
+
+.data-item .crystal-switch-label {
+  font-size: 1rem;
+}
+
+.crystal-switch {
+  appearance: none;
+  flex-shrink: 0;
+  position: relative;
+  width: 34px;
+  height: 14px;
+  margin: 12px 0 12px 3px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 7px;
+  cursor: inherit;
+  transition: background 0.15s;
+}
+
+.crystal-switch::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 20px;
+  height: 20px;
+  background: #e0e0e0;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.crystal-switch:checked {
+  background: rgba(255, 97, 216, 0.5);
+}
+
+.crystal-switch:checked::before {
+  background: var(--theme-primary);
+  transform: translateX(20px);
+}
+
+.crystal-switch:disabled {
+  opacity: 0.5;
+}
+
+/* Clears the knob, which is taller than the switch */
+.crystal-switch:focus-visible {
+  outline-offset: 5px;
+}
+
+/* Dialogs */
+.crystal-dialog {
+  width: fit-content;
+  max-height: calc(100% - 64px);
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border: 0;
+  color: var(--theme-text);
+  animation: crystal-fade-in 0.2s;
+}
+
+/* Only while open, or it would undo the browser's display: none */
+.crystal-dialog[open] {
+  display: flex;
+}
+
+.crystal-dialog-xs {
+  max-width: min(444px, calc(100% - 64px));
+}
+
+.crystal-dialog-sm {
+  max-width: min(600px, calc(100% - 64px));
+}
+
+.crystal-dialog-full {
+  width: 100%;
+}
+
+.crystal-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  animation: crystal-fade-in 0.2s;
+}
+
+/* As long as FADE in components/ui/Dialog.js */
+.crystal-dialog-closing,
+.crystal-dialog-closing::backdrop {
+  animation: crystal-fade-out 0.15s both;
+}
+
+.crystal-dialog-paper {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--theme-surface);
+  border: 1px solid rgba(77, 244, 255, 0.3);
+  border-radius: 4px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.crystal-dialog-title {
+  flex-shrink: 0;
+  padding: 16px 24px;
+  color: var(--theme-secondary);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+/* Scrolls between the title and the buttons */
+.crystal-dialog-content {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 24px 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.crystal-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.monitor-title {
+  margin-bottom: -4px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.crystal-dialog-paper > form > .crystal-alert {
+  flex-shrink: 0;
+  margin: 8px 24px 0;
+}
+
+.crystal-dialog-actions {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px;
+}
+
+@keyframes crystal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes crystal-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 /* Data Item Styling */
 .data-item {
   display: flex;
@@ -320,7 +1057,7 @@ body {
   transform: translateY(-1px);
 }
 
-.data-item label {
+.data-item .crystal-label {
   margin-bottom: 8px;
   font-size: 0.9rem;
   letter-spacing: 0.05em;
@@ -410,6 +1147,7 @@ body {
 
 /* Custom scrollable container styling */
 .scrollable-container {
+  overflow-x: auto;
   scrollbar-gutter: stable;
   /* Glows at an edge that has more columns to scroll to. The first two layers
      move with the content and cover the glow once that edge is reached. */
@@ -461,38 +1199,51 @@ body {
 
 /* Crystal Typography Styling */
 .crystal-heading {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
   color: var(--theme-secondary);
   text-shadow: 0 0 5px var(--theme-glow-secondary);
-  margin-bottom: 1rem;
 }
 
 .crystal-label {
   color: var(--theme-secondary);
+  font-size: 0.9rem;
   margin-bottom: 0.5rem;
   display: block;
 }
 
 /* Button Variants */
 .crystal-button-primary {
-  background: linear-gradient(135deg, var(--theme-secondary), var(--theme-primary)) !important;
-  color: #000000 !important;
-  text-shadow: 0 0 3px rgba(77, 244, 255, 0.3) !important;
-  box-shadow: 
+  background: linear-gradient(135deg, var(--theme-secondary), var(--theme-primary));
+  color: #000000;
+  text-shadow: 0 0 3px rgba(77, 244, 255, 0.3);
+  box-shadow:
     inset 0 0 10px rgba(255, 255, 255, 0.2),
-    0 0 10px var(--theme-glow-secondary) !important;
+    0 0 10px var(--theme-glow-secondary);
 }
 
 .crystal-button-primary:hover {
-  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary)) !important;
-  box-shadow: 
+  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
+  box-shadow:
     inset 0 0 15px rgba(255, 255, 255, 0.3),
-    0 0 15px var(--theme-glow-secondary) !important;
+    0 0 15px var(--theme-glow-secondary);
 }
 
 .crystal-button-primary:active {
-  box-shadow: 
+  box-shadow:
     inset 0 0 5px rgba(255, 255, 255, 0.2),
-    0 0 5px var(--theme-glow-secondary) !important;
+    0 0 5px var(--theme-glow-secondary);
+}
+
+.crystal-button-danger {
+  background: linear-gradient(135deg, var(--theme-danger), var(--theme-warning));
+  color: var(--theme-background);
+}
+
+.crystal-button-danger:hover {
+  background: linear-gradient(135deg, var(--theme-warning), var(--theme-danger));
+  box-shadow: 0 0 15px var(--theme-glow-primary);
 }
 
 .crystal-button-primary::after {
@@ -512,15 +1263,56 @@ body {
   animation: crystalShine 3s linear infinite;
 }
 
-/* Icon Button Variants */
+/* Icon Buttons */
 .crystal-icon-button {
-  color: var(--theme-accent);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: var(--theme-surface);
+  border: 1px solid rgba(77, 244, 255, 0.2);
+  border-radius: 50%;
+  color: var(--theme-text);
+  cursor: pointer;
   transition: all 0.2s;
 }
 
+.crystal-icon-button .crystal-svg-icon {
+  font-size: 1.2rem;
+}
+
 .crystal-icon-button:hover {
+  background: rgba(77, 244, 255, 0.1);
+  box-shadow: 0 0 10px var(--theme-glow-secondary);
   color: var(--theme-secondary);
-  text-shadow: 0 0 8px var(--theme-glow-secondary);
+}
+
+.crystal-icon-button:disabled {
+  color: rgba(255, 255, 255, 0.3);
+  pointer-events: none;
+}
+
+.crystal-icon-button-success,
+.crystal-icon-button-success:hover {
+  border-color: rgba(39, 174, 96, 0.2);
+  color: var(--theme-success);
+}
+
+.crystal-icon-button-success:hover {
+  background: rgba(39, 174, 96, 0.1);
+  box-shadow: 0 0 10px var(--theme-success);
+}
+
+.crystal-icon-button-danger,
+.crystal-icon-button-danger:hover {
+  border-color: rgba(255, 77, 77, 0.2);
+  color: var(--theme-danger);
+}
+
+.crystal-icon-button-danger:hover {
+  background: rgba(255, 77, 77, 0.1);
+  box-shadow: 0 0 10px var(--theme-danger);
 }
 
 /* Table Cell Variants */
@@ -537,17 +1329,50 @@ body {
   border-bottom: 1px solid rgba(77, 244, 255, 0.2);
 }
 
-/* MUI removes the browser's focus outline from sort labels */
-.crystal-table-header .MuiTableSortLabel-root:focus-visible {
-  outline: 2px solid var(--theme-secondary);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* A column header that sorts. The arrow shows on the sorted column, and faintly
+   on another one that is hovered or focused. */
+.crystal-sort-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
 }
 
-/* Keyboard focus ring. MUI removes the browser's own from its buttons. */
-.MuiButton-root:focus-visible,
-.MuiIconButton-root:focus-visible,
+.crystal-sort-button .crystal-svg-icon {
+  margin: 0 4px;
+  font-size: 1.125rem;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.crystal-sort-button:hover,
+.crystal-sort-button:focus-visible,
+[aria-sort] .crystal-sort-button {
+  color: var(--theme-text);
+}
+
+.crystal-sort-button:hover .crystal-svg-icon,
+.crystal-sort-button:focus-visible .crystal-svg-icon {
+  opacity: 0.5;
+}
+
+[aria-sort] .crystal-sort-button .crystal-svg-icon {
+  opacity: 0.7;
+}
+
+[aria-sort="ascending"] .crystal-svg-icon {
+  transform: rotate(180deg);
+}
+
+/* Keyboard focus ring */
+button:focus-visible,
+.crystal-switch:focus-visible,
 .crystal-link:focus-visible,
+[tabindex="0"]:focus-visible,
 header a:focus-visible,
 footer a:focus-visible {
   outline: 2px solid var(--theme-secondary);
@@ -556,21 +1381,8 @@ footer a:focus-visible {
   z-index: 1;
 }
 
-/* The title clips its overflow, so leave room inside it for the brand link's ring */
-header h1.MuiTypography-root {
-  margin: -4px;
-  padding: 4px;
-}
-
-/* A switch is focused through its hidden input, and clips anything outside it */
-.MuiSwitch-switchBase.Mui-focusVisible {
-  outline: 2px solid var(--theme-secondary);
-  outline-offset: -2px;
-}
-
-/* Dialog fields and selects already thicken their border to 2px on focus */
-.MuiOutlinedInput-root.Mui-focused:not(.Mui-error) .MuiOutlinedInput-notchedOutline {
-  border-color: var(--theme-secondary);
+.crystal-sort-button:focus-visible {
+  border-radius: 4px;
 }
 
 /* Typography */
@@ -595,27 +1407,15 @@ header h1.MuiTypography-root {
   color: var(--theme-warning);
 }
 
-/* Action Button Styling */
-.crystal-action-button-success {
-  color: var(--theme-success);
-  border-color: rgba(123, 255, 160, 0.3);
+.crystal-text-muted {
+  color: var(--theme-text-muted);
 }
 
-.crystal-action-button-success:hover {
-  background: rgba(123, 255, 160, 0.1);
-  box-shadow: 0 0 12px var(--theme-glow-success);
-  border-color: rgba(123, 255, 160, 0.5);
-}
-
-.crystal-action-button-danger {
-  color: var(--theme-danger);
-  border-color: rgba(234, 103, 246, 0.686);
-}
-
-.crystal-action-button-danger:hover {
-  background: rgba(255, 87, 87, 0.1);
-  box-shadow: 0 0 12px rgba(255, 87, 87, 0.3);
-  border-color: rgba(191, 123, 233, 0.5);
+/* Small print, such as the help below a field */
+.crystal-caption {
+  color: var(--theme-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.66;
 }
 
 /* Crystal Toggle Group Styling */
@@ -635,12 +1435,12 @@ header h1.MuiTypography-root {
 @media (prefers-reduced-motion: reduce) {
   .crystal-panel::after,
   .crystal-button-primary::after,
-  .balance-queued-icon {
-    animation: none;
-  }
-
-  /* Three classes, to outrank MUI's own focus ripple animation */
-  .MuiTouchRipple-root .MuiTouchRipple-ripple .MuiTouchRipple-childPulsate {
+  .balance-queued-icon,
+  .status-dot-pulse,
+  .crystal-tooltip,
+  .crystal-notification,
+  .crystal-dialog,
+  .crystal-dialog::backdrop {
     animation: none;
   }
 }

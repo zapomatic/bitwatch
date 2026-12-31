@@ -1,17 +1,13 @@
 import React, { useState } from "react";
+import Alert from "../components/ui/Alert.js";
 import {
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button,
-  TextField,
-  Box,
-  FormControlLabel,
-  Switch,
-  Typography,
-  Alert,
-} from "@mui/material";
+} from "../components/ui/Dialog.js";
+import Switch from "../components/ui/Switch.js";
+import TextField from "../components/ui/TextField.js";
 import MonitorSettings from "../components/MonitorSettings";
 import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
@@ -72,18 +68,14 @@ const AddressForm = ({ onClose, address, onSave }) => {
     <SubmitForm onSubmit={handleSave}>
       <DialogTitle>{address ? "Edit Address" : "Add Address"}</DialogTitle>
       <DialogContent>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
+        <div className="crystal-dialog-fields">
           <TextField
-            autoFocus
             label="Name"
             value={formData.name}
             onChange={(e) => handleFormChange("name", e.target.value)}
             helperText="A friendly name for this address"
-            fullWidth
-            inputProps={{
-              "data-testid": "address-name-input",
-              "aria-label": "Address name",
-            }}
+            data-testid="address-name-input"
+            aria-label="Address name"
           />
           <TextField
             label="Address"
@@ -95,32 +87,25 @@ const AddressForm = ({ onClose, address, onSave }) => {
                 ? "To change the address, delete and re-add it."
                 : "The single address to watch (bc1..., 1..., 3..., etc.)"
             }
-            fullWidth
-            inputProps={{
-              "data-testid": "address-input",
-              "aria-label": "Bitcoin address",
-            }}
+            data-testid="address-input"
+            aria-label="Bitcoin address"
           />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={Boolean(formData.trackWebsocket)}
-                onChange={(e) =>
-                  handleFormChange("trackWebsocket", e.target.checked)
-                }
-                data-testid="track-websocket-switch"
-              />
-            }
+          <Switch
             label={
-              <Box>
-                <Typography variant="body2">Track with WebSocket</Typography>
-                <Typography variant="caption" color="text.secondary">
+              <>
+                Track with WebSocket
+                <span className="crystal-caption" style={{ display: "block" }}>
                   Off by default. Re-checks this address as soon as Mempool
                   reports a transaction. A server may allow only one live
                   address; the others update on the regular check.
-                </Typography>
-              </Box>
+                </span>
+              </>
             }
+            checked={formData.trackWebsocket}
+            onChange={(e) =>
+              handleFormChange("trackWebsocket", e.target.checked)
+            }
+            data-testid="track-websocket-switch"
           />
           <MonitorSettings
             value={formData.monitor || {}}
@@ -138,36 +123,31 @@ const AddressForm = ({ onClose, address, onSave }) => {
               handleFormChange("notify", { chatId: e.target.value })
             }
             helperText={`Telegram chat ID to alert for this address. Leave blank to use the ${inheritedFrom} default. The recipient must send /start to your bot first.`}
-            fullWidth
-            inputProps={{
-              "data-testid": "address-notify-chatid-input",
-              "aria-label": "Address notification chat ID",
-            }}
+            data-testid="address-notify-chatid-input"
+            aria-label="Address notification chat ID"
           />
-        </Box>
+        </div>
       </DialogContent>
-      {error && (
-        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
-          {error}
-        </Alert>
-      )}
+      {error && <Alert severity="error">{error}</Alert>}
       <DialogActions>
-        <Button
+        <button
+          type="button"
+          className="crystal-button"
           onClick={onClose}
           aria-label="Cancel address dialog"
           data-testid="address-dialog-cancel"
         >
           Cancel
-        </Button>
-        <Button
+        </button>
+        <button
           type="submit"
-          variant="contained"
+          className="crystal-button crystal-button-primary"
           disabled={saving}
           aria-label="Save address"
           data-testid="address-dialog-save"
         >
           Save
-        </Button>
+        </button>
       </DialogActions>
     </SubmitForm>
   );
@@ -179,9 +159,7 @@ const AddressDialog = ({ open, ...formProps }) => {
     <Dialog
       open={open}
       onClose={formProps.onClose}
-      TransitionProps={{
-        timeout: 300,
-      }}
+      fullWidth
       data-testid="address-dialog"
     >
       <AddressForm key={openingKey} {...formProps} />

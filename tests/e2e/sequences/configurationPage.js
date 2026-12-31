@@ -14,7 +14,7 @@ const expectDefaultMonitorSettings = async (page) => {
   for (const [field, value] of Object.entries(expected)) {
     const label = value === "auto-accept" ? "Auto Accept" : "Alert";
     await expect(
-      page.locator(`[data-testid="address-monitor-${field}"] .MuiSelect-select`)
+      page.locator(`[data-testid="address-monitor-${field}"] [role="combobox"]`)
     ).toHaveText(label);
   }
 };

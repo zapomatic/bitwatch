@@ -1,119 +1,60 @@
 import React from "react";
 import {
-  Typography,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Box,
-} from "@mui/material";
-import {
   NotificationsActive as NotificationsActiveIcon,
   CheckCircle as CheckCircleIcon,
 } from "./icons.js";
+import Select from "./ui/Select.js";
+
+const FIELDS = [
+  ["chain_in", "Chain In"],
+  ["chain_out", "Chain Out"],
+  ["mempool_in", "Mempool In"],
+  ["mempool_out", "Mempool Out"],
+];
+
+const OPTIONS = [
+  {
+    value: "alert",
+    label: "Alert",
+    icon: (
+      <NotificationsActiveIcon
+        className="crystal-text-warning"
+        style={{ fontSize: "1rem" }}
+      />
+    ),
+  },
+  {
+    value: "auto-accept",
+    label: "Auto Accept",
+    icon: (
+      <CheckCircleIcon
+        className="crystal-text-success"
+        style={{ fontSize: "1rem" }}
+      />
+    ),
+  },
+];
 
 const MonitorSettings = ({
   value,
   onChange,
   title = "Monitoring Settings",
-}) => {
-  const id = React.useId();
-  const renderMonitorSelect = (label, value, onChange) => (
-    <FormControl fullWidth>
-      <InputLabel id={`${id}-${label.toLowerCase().replaceAll(" ", "-")}`}>
-        {label}
-      </InputLabel>
-      <Select
-        labelId={`${id}-${label.toLowerCase().replaceAll(" ", "-")}`}
-        value={value}
-        onChange={onChange}
-        label={label}
-        data-testid={`address-monitor-${label.toLowerCase().replace(" ", "-")}`}
-        sx={{
-          "& .MuiOutlinedInput-notchedOutline": {
-            borderColor: "var(--theme-secondary)",
-          },
-          "&:hover .MuiOutlinedInput-notchedOutline": {
-            borderColor: "var(--theme-primary)",
-          },
-        }}
-      >
-        <MenuItem
-          value="alert"
-          data-testid={`address-monitor-${label
-            .toLowerCase()
-            .replace(" ", "-")}-alert`}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <NotificationsActiveIcon
-              color="warning"
-              sx={{ fontSize: "1rem" }}
-            />
-            <Typography>Alert</Typography>
-          </Box>
-        </MenuItem>
-        <MenuItem
-          value="auto-accept"
-          data-testid={`address-monitor-${label
-            .toLowerCase()
-            .replace(" ", "-")}-auto-accept`}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <CheckCircleIcon color="success" sx={{ fontSize: "1rem" }} />
-            <Typography>Auto Accept</Typography>
-          </Box>
-        </MenuItem>
-      </Select>
-    </FormControl>
-  );
-
-  const handleMonitorChange = (field, newValue) => {
-    onChange({
-      ...value,
-      [field]: newValue,
-    });
-  };
-
-  return (
-    <>
-      {title && (
-        <Typography component="h3" variant="subtitle1" sx={{ mt: 2, mb: 1.5 }}>
-          {title}
-        </Typography>
-      )}
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            md: "repeat(2, 1fr)",
-          },
-          gap: 2,
-        }}
-      >
-        <Box>
-          {renderMonitorSelect("Chain In", value.chain_in, (e) =>
-            handleMonitorChange("chain_in", e.target.value)
-          )}
-        </Box>
-        <Box>
-          {renderMonitorSelect("Chain Out", value.chain_out, (e) =>
-            handleMonitorChange("chain_out", e.target.value)
-          )}
-        </Box>
-        <Box>
-          {renderMonitorSelect("Mempool In", value.mempool_in, (e) =>
-            handleMonitorChange("mempool_in", e.target.value)
-          )}
-        </Box>
-        <Box>
-          {renderMonitorSelect("Mempool Out", value.mempool_out, (e) =>
-            handleMonitorChange("mempool_out", e.target.value)
-          )}
-        </Box>
-      </Box>
-    </>
-  );
-};
+}) => (
+  <>
+    {title && <h3 className="monitor-title">{title}</h3>}
+    <div className="crystal-columns">
+      {FIELDS.map(([field, label]) => (
+        <Select
+          key={field}
+          label={label}
+          value={value[field]}
+          options={OPTIONS}
+          onChange={(setting) => onChange({ ...value, [field]: setting })}
+          data-testid={`address-monitor-${field.replace("_", "-")}`}
+        />
+      ))}
+    </div>
+  </>
+);
 
 export default MonitorSettings;
