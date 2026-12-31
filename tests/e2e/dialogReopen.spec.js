@@ -48,8 +48,11 @@ const dialogs = [
   },
 ];
 
+let server;
+
 test.beforeEach(async ({ page }) => {
   await page.routeWebSocket("**/ws", (socket) => {
+    server = socket;
     socket.onMessage((message) => {
       const { event, id } = JSON.parse(message);
       if (event === "client") {
@@ -186,5 +189,16 @@ for (const { edit, add, cancel, save, name, value, title } of editDialogs) {
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.getByTestId(edit).click();
     await expect(page.getByTestId(name)).toHaveValue(value);
+  });
+}
+
+// Saving would add the collection back
+for (const { button, dialog } of dialogs) {
+  test(`${dialog} closes when its collection is removed`, async ({ page }) => {
+    await page.getByTestId(button).click();
+    await expect(page.getByTestId(dialog)).toBeVisible();
+    const data = { collections: { Stored: collections.Stored } };
+    server.send(JSON.stringify({ event: "updateState", data }));
+    await expect(page.getByTestId(dialog)).toBeHidden();
   });
 }

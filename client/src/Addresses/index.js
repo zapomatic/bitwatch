@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Button,
   Table,
@@ -27,9 +34,12 @@ import {
 import "../theme.css";
 import CrystalNotification from "../components/CrystalNotification.js";
 import AddressDialog from "./AddressDialog.js";
+import DerivedSetDialog from "./DerivedSetDialog.js";
+import NotifyDialog from "./NotifyDialog.js";
 import CollectionRow from "./CollectionRow.js";
 import {
   calculateCollectionTotals,
+  reuseUnchangedCollections,
   stripEphemeral,
 } from "../utils/collection.js";
 import { defaultMonitorSettings, getExplorerUrl } from "../config";
@@ -44,11 +54,46 @@ import {
   setStoredDisplayUnit,
 } from "../utils/storage";
 
+// Unchanged collections keep their object across updates (see
+// reuseUnchangedCollections), and with it their totals
+const totalsCache = new WeakMap();
+const cachedTotals = (collection) => {
+  let totals = totalsCache.get(collection);
+  if (!totals) {
+    totals = calculateCollectionTotals(collection);
+    totalsCache.set(collection, totals);
+  }
+  return totals;
+};
+
+// What each sortable column other than the name compares
+const SORT_VALUES = {
+  addresses: (totals) => totals.addressCount,
+  chain_in: (totals) => totals.chain_in - totals.chain_out,
+  mempool_in: (totals) => totals.mempool_in - totals.mempool_out,
+};
+
+const CLOSED_DIALOG = { open: false, collectionName: null, entry: null };
+
+// Only closes, so a dialog keeps its title and fields while it fades out
+const closed = (dialog) => ({ ...dialog, open: false });
+
+// A dialog for a collection that is gone would otherwise add it back on save
+const closeIfRemoved = (collections) => (dialog) =>
+  dialog.open && !Object.hasOwn(collections, dialog.collectionName)
+    ? closed(dialog)
+    : dialog;
+
 export default function Addresses() {
   const importInputRef = useRef(null);
   // New names of renames the server has not answered yet
   const pendingRenamesRef = useRef(new Set());
   const [collections, setCollections] = useState({});
+  // For callbacks that must keep their identity across updates
+  const collectionsRef = useRef(collections);
+  useLayoutEffect(() => {
+    collectionsRef.current = collections;
+  }, [collections]);
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
   const [justCreatedCollection, setJustCreatedCollection] = useState(null);
@@ -76,10 +121,14 @@ export default function Addresses() {
     file: null,
     error: null,
   });
-  const [editDialog, setEditDialog] = useState({
+  // One of each dialog for all rows. `entry` is null when adding.
+  const [addressDialog, setAddressDialog] = useState(CLOSED_DIALOG);
+  const [extendedKeyDialog, setExtendedKeyDialog] = useState(CLOSED_DIALOG);
+  const [descriptorDialog, setDescriptorDialog] = useState(CLOSED_DIALOG);
+  const [notifyDialog, setNotifyDialog] = useState({
     open: false,
     collectionName: null,
-    address: null,
+    chatId: "",
   });
 
   // Which mutations are waiting for the server, so a repeat click or Enter
@@ -98,39 +147,23 @@ export default function Addresses() {
     }));
   };
 
-  const getSortedCollections = () => {
-    const collectionEntries = Object.entries(collections);
-    return collectionEntries.sort(
-      ([nameA, collectionA], [nameB, collectionB]) => {
-        const totalsA = calculateCollectionTotals(collectionA);
-        const totalsB = calculateCollectionTotals(collectionB);
-
-        let comparison = 0;
-        switch (sortConfig.field) {
-          case "name":
-            comparison = nameA.localeCompare(nameB);
-            break;
-          case "addresses":
-            comparison = totalsA.addressCount - totalsB.addressCount;
-            break;
-          case "chain_in":
-            comparison =
-              (totalsA.chain_in - totalsA.chain_out) -
-              (totalsB.chain_in - totalsB.chain_out);
-            break;
-          case "mempool_in":
-            comparison =
-              (totalsA.mempool_in - totalsA.mempool_out) -
-              (totalsB.mempool_in - totalsB.mempool_out);
-            break;
-          default:
-            comparison = 0;
-        }
-
-        return sortConfig.direction === "asc" ? comparison : -comparison;
-      }
-    );
-  };
+  const sortedCollections = useMemo(() => {
+    const value = SORT_VALUES[sortConfig.field];
+    const sign = sortConfig.direction === "asc" ? 1 : -1;
+    return Object.entries(collections)
+      .map(([name, collection]) => ({
+        name,
+        collection,
+        totals: cachedTotals(collection),
+      }))
+      .sort(
+        (a, b) =>
+          sign *
+          (value
+            ? value(a.totals) - value(b.totals)
+            : a.name.localeCompare(b.name))
+      );
+  }, [collections, sortConfig]);
 
   useEffect(() => {
     // Set loading state when component mounts
@@ -148,8 +181,19 @@ export default function Addresses() {
           ...Object.keys(updatedState.collections),
           ...pendingRenamesRef.current,
         ]);
-        // Replace the entire collections state instead of merging
-        setCollections(updatedState.collections);
+        // Replace the entire collections state instead of merging, keeping the
+        // objects of what did not change
+        setCollections((prev) =>
+          reuseUnchangedCollections(prev, updatedState.collections)
+        );
+        const closeGone = closeIfRemoved(updatedState.collections);
+        setExtendedKeyDialog(closeGone);
+        setDescriptorDialog(closeGone);
+        setNotifyDialog(closeGone);
+        // An address edit stays open and shows the server's error on Save
+        setAddressDialog((dialog) =>
+          dialog.entry ? dialog : closeGone(dialog)
+        );
         setLoading(false);
       }
 
@@ -292,7 +336,8 @@ export default function Addresses() {
     // its reply, and the new row reads this state as it mounts. Never touch the
     // entry of a collection that already uses the new name.
     const expanded = getStoredExpandedState(oldName);
-    const copied = !collections[newName] && typeof expanded === "boolean";
+    const copied =
+      !collectionsRef.current[newName] && typeof expanded === "boolean";
     if (copied) setStoredExpandedState(newName, expanded);
 
     pendingRenamesRef.current.add(newName);
@@ -314,7 +359,7 @@ export default function Addresses() {
         removeStoredExpandedState(oldName);
       }
     });
-  }, [collections]);
+  }, []);
 
   const handleSetCollectionNotify = useCallback((collectionName, chatId) => {
     socketIO.emit(
@@ -342,7 +387,7 @@ export default function Addresses() {
 
   // refresh all collections
   const handleRefresh = useCallback(() => {
-    if (Object.keys(collections).length === 0) return;
+    if (Object.keys(collectionsRef.current).length === 0) return;
 
     // A request that names nothing refreshes every collection
     socketIO.emit("refreshBalance", {}, (response) => {
@@ -352,7 +397,7 @@ export default function Addresses() {
         severity: response?.error ? "error" : "success",
       });
     });
-  }, [collections]);
+  }, []);
 
   const handleCloseNotification = () => {
     setNotification((prev) => ({ ...prev, open: false }));
@@ -499,13 +544,19 @@ export default function Addresses() {
     });
   };
 
-  const handleEditAddress = (collectionName, address) => {
-    setEditDialog({
-      open: true,
-      collectionName,
-      address,
-    });
-  };
+  // Each takes the entry to edit, or none to add one
+  const openAddressDialog = useCallback((collectionName, entry = null) => {
+    setAddressDialog({ open: true, collectionName, entry });
+  }, []);
+  const openExtendedKeyDialog = useCallback((collectionName, entry = null) => {
+    setExtendedKeyDialog({ open: true, collectionName, entry });
+  }, []);
+  const openDescriptorDialog = useCallback((collectionName, entry = null) => {
+    setDescriptorDialog({ open: true, collectionName, entry });
+  }, []);
+  const openNotifyDialog = useCallback((collectionName, chatId) => {
+    setNotifyDialog({ open: true, collectionName, chatId });
+  }, []);
 
   // Resolves with the server response so the dialog can stay open and show the
   // error itself
@@ -523,7 +574,7 @@ export default function Addresses() {
       });
     });
 
-  const handleAddAddress = saveFromDialog(
+  const addAddress = saveFromDialog(
     "addAddress",
     "Address added successfully"
   );
@@ -531,10 +582,12 @@ export default function Addresses() {
     "editAddress",
     "Address updated successfully"
   );
-  // The record is named by what it was when Edit opened, never by typed text
   const handleSaveAddress = (data) => {
-    const { address, extendedKeyName, descriptorName } = editDialog.address;
-    return saveEditedAddress(editDialog.collectionName, {
+    const { collectionName, entry } = addressDialog;
+    if (!entry) return addAddress(collectionName, data);
+    // The record is named by what it was when Edit opened, never by typed text
+    const { address, extendedKeyName, descriptorName } = entry;
+    return saveEditedAddress(collectionName, {
       ...data,
       address,
       extendedKeyName,
@@ -542,19 +595,19 @@ export default function Addresses() {
     });
   };
 
-  const handleAddExtendedKey = saveFromDialog(
+  const addExtendedKey = saveFromDialog(
     "addExtendedKey",
     "Extended key added successfully"
   );
-  const handleAddDescriptor = saveFromDialog(
+  const addDescriptor = saveFromDialog(
     "addDescriptor",
     "Descriptor added successfully"
   );
-  const handleEditDescriptor = saveFromDialog(
+  const saveEditedDescriptor = saveFromDialog(
     "editDescriptor",
     "Descriptor updated successfully"
   );
-  const handleEditExtendedKey = saveFromDialog(
+  const saveEditedExtendedKey = saveFromDialog(
     "editExtendedKey",
     "Extended key updated successfully"
   );
@@ -879,19 +932,21 @@ export default function Addresses() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {getSortedCollections().map(([name, collection]) => (
+              {sortedCollections.map(({ name, collection, totals }) => (
                 <CollectionRow
                   key={name}
-                  collection={{ ...collection, name }}
+                  collectionName={name}
+                  collection={collection}
+                  totals={totals}
                   onDelete={handleDelete}
-                  onAddAddress={handleAddAddress}
-                  onAddExtendedKey={handleAddExtendedKey}
-                  onAddDescriptor={handleAddDescriptor}
-                  onEditDescriptor={handleEditDescriptor}
-                  onEditExtendedKey={handleEditExtendedKey}
+                  onAddAddress={openAddressDialog}
+                  onAddExtendedKey={openExtendedKeyDialog}
+                  onAddDescriptor={openDescriptorDialog}
+                  onEditDescriptor={openDescriptorDialog}
+                  onEditExtendedKey={openExtendedKeyDialog}
                   onRenameCollection={handleRenameCollection}
-                  onSetCollectionNotify={handleSetCollectionNotify}
-                  onEditAddress={handleEditAddress}
+                  onNotify={openNotifyDialog}
+                  onEditAddress={openAddressDialog}
                   displayBtc={displayBtc}
                   setNotification={setNotification}
                   autoShowAddForm={justCreatedCollection === name}
@@ -1025,10 +1080,37 @@ export default function Addresses() {
         </Dialog>
 
         <AddressDialog
-          open={editDialog.open}
-          onClose={() => setEditDialog((prev) => ({ ...prev, open: false }))}
-          address={editDialog.address}
+          open={addressDialog.open}
+          onClose={() => setAddressDialog(closed)}
+          address={addressDialog.entry}
           onSave={handleSaveAddress}
+        />
+        <DerivedSetDialog
+          kind="extendedKey"
+          open={extendedKeyDialog.open}
+          onClose={() => setExtendedKeyDialog(closed)}
+          onSave={
+            extendedKeyDialog.entry ? saveEditedExtendedKey : addExtendedKey
+          }
+          collectionName={extendedKeyDialog.collectionName}
+          entry={extendedKeyDialog.entry}
+        />
+        <DerivedSetDialog
+          kind="descriptor"
+          open={descriptorDialog.open}
+          onClose={() => setDescriptorDialog(closed)}
+          onSave={
+            descriptorDialog.entry ? saveEditedDescriptor : addDescriptor
+          }
+          collectionName={descriptorDialog.collectionName}
+          entry={descriptorDialog.entry}
+        />
+        <NotifyDialog
+          open={notifyDialog.open}
+          onClose={() => setNotifyDialog(closed)}
+          collectionName={notifyDialog.collectionName}
+          chatId={notifyDialog.chatId}
+          onSave={handleSetCollectionNotify}
         />
       </div>
 
