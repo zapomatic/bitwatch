@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
 import { TableRow, TableCell, Box, Typography, Tooltip } from "@mui/material";
 import IconButtonStyled from "../components/IconButtonStyled";
 import {
@@ -306,4 +306,4 @@ const AddressRow = ({
   );
 };
 
-export default AddressRow;
+export default memo(AddressRow);

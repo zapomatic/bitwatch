@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { memo, useState, useEffect } from "react";
 import {
   TableRow,
   TableCell,
@@ -9,12 +9,7 @@ import {
   Table,
   TableHead,
   TableBody,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
-  TextField,
 } from "@mui/material";
 import {
   ExpandLess,
@@ -29,12 +24,8 @@ import {
   Close as CloseIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
-import SubmitForm from "../components/SubmitForm";
 import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
-import DerivedSetDialog from "./DerivedSetDialog";
-import AddressDialog from "./AddressDialog";
-import { calculateCollectionTotals } from "../utils/collection";
 import AddressTable from "./AddressTable";
 import {
   getStoredExpandedState,
@@ -42,7 +33,9 @@ import {
 } from "../utils/expandedState";
 
 const CollectionRow = ({
+  collectionName,
   collection,
+  totals,
   onDelete,
   onAddAddress,
   onAddExtendedKey,
@@ -50,7 +43,7 @@ const CollectionRow = ({
   onEditDescriptor,
   onEditExtendedKey,
   onRenameCollection,
-  onSetCollectionNotify,
+  onNotify,
   onEditAddress,
   displayBtc,
   setNotification,
@@ -58,19 +51,10 @@ const CollectionRow = ({
   apiEndpoint,
 }) => {
   const [isExpanded, setIsExpanded] = useState(() => {
-    return getStoredExpandedState(collection.name) ?? autoShowAddForm;
+    return getStoredExpandedState(collectionName) ?? autoShowAddForm;
   });
-  const [newName, setNewName] = useState(collection.name);
+  const [newName, setNewName] = useState(collectionName);
   const [isEditing, setIsEditing] = useState(false);
-  const [extendedKeyDialogOpen, setExtendedKeyDialogOpen] = useState(false);
-  const [descriptorDialogOpen, setDescriptorDialogOpen] = useState(false);
-  const [addressDialogOpen, setAddressDialogOpen] = useState(false);
-  const [editingDescriptor, setEditingDescriptor] = useState(null);
-  const [editingExtendedKey, setEditingExtendedKey] = useState(null);
-  const [notifyDialogOpen, setNotifyDialogOpen] = useState(false);
-  const [notifyChatId, setNotifyChatId] = useState(
-    collection.notify?.chatId || ""
-  );
 
   useEffect(() => {
     const hasContent =
@@ -79,7 +63,7 @@ const CollectionRow = ({
       collection.descriptors?.length > 0;
 
     if (hasContent) {
-      const storedState = getStoredExpandedState(collection.name);
+      const storedState = getStoredExpandedState(collectionName);
       // Auto-expand only when the user has no saved preference for this
       // collection. It is undefined for a collection that was never toggled
       // (older clients could also leave null), so treat both as "no
@@ -92,29 +76,14 @@ const CollectionRow = ({
     collection.addresses?.length,
     collection.extendedKeys?.length,
     collection.descriptors?.length,
-    collection.name,
+    collectionName,
   ]);
 
-  // Keep the local notify field in sync with server-pushed state
-  useEffect(() => {
-    setNotifyChatId(collection.notify?.chatId || "");
-  }, [collection.notify?.chatId]);
-
-  // Reset each draft when its editor opens, so a cancelled or rejected value
-  // is not offered again
-  const openNotifyDialog = () => {
-    setNotifyChatId(collection.notify?.chatId || "");
-    setNotifyDialogOpen(true);
-  };
-
+  // Reset the draft when the editor opens, so a cancelled or rejected name is
+  // not offered again
   const startRename = () => {
-    setNewName(collection.name);
+    setNewName(collectionName);
     setIsEditing(true);
-  };
-
-  const handleSaveNotify = () => {
-    onSetCollectionNotify(collection.name, notifyChatId.trim());
-    setNotifyDialogOpen(false);
   };
 
   const handleExpandClick = (e) => {
@@ -123,33 +92,19 @@ const CollectionRow = ({
     const newExpandedState = !isExpanded;
     setIsExpanded(newExpandedState);
     // Only set localStorage when user explicitly expands/collapses
-    setStoredExpandedState(collection.name, newExpandedState);
+    setStoredExpandedState(collectionName, newExpandedState);
   };
 
-  const handleAddClick = () => {
-    setAddressDialogOpen(true);
-  };
+  const handleAddClick = () => onAddAddress(collectionName);
 
   const handleAddExtendedKey = () => {
-    setEditingExtendedKey(null);
-    setExtendedKeyDialogOpen(true);
+    onAddExtendedKey(collectionName);
     setIsExpanded(true);
   };
 
   const handleAddDescriptor = () => {
-    setEditingDescriptor(null);
-    setDescriptorDialogOpen(true);
+    onAddDescriptor(collectionName);
     setIsExpanded(true);
-  };
-
-  const handleEditDescriptor = (descriptor) => {
-    setEditingDescriptor(descriptor);
-    setDescriptorDialogOpen(true);
-  };
-
-  const handleEditExtendedKey = (extendedKey) => {
-    setEditingExtendedKey(extendedKey);
-    setExtendedKeyDialogOpen(true);
   };
 
   const handleRenameCollection = () => {
@@ -163,16 +118,15 @@ const CollectionRow = ({
       return;
     }
 
-    if (trimmedName === collection.name) {
+    if (trimmedName === collectionName) {
       setIsEditing(false);
       return;
     }
 
-    onRenameCollection(collection.name, trimmedName);
+    onRenameCollection(collectionName, trimmedName);
     setIsEditing(false);
   };
 
-  const totals = calculateCollectionTotals(collection);
   const isEmpty =
     !(collection.addresses?.length > 0) &&
     !(collection.extendedKeys?.length > 0) &&
@@ -190,7 +144,7 @@ const CollectionRow = ({
               size="small"
               onClick={handleExpandClick}
               aria-expanded={isExpanded}
-              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${collection.name} collection`}
+              aria-label={`${isExpanded ? "Collapse" : "Expand"} ${collectionName} collection`}
               sx={{ mr: 1 }}
             >
               {isExpanded ? <ExpandLess /> : <ExpandMore />}
@@ -219,7 +173,7 @@ const CollectionRow = ({
                   autoFocus
                   className="crystal-input"
                   aria-label="Collection name"
-                  data-testid={`${collection.name}-edit-input`}
+                  data-testid={`${collectionName}-edit-input`}
                   style={{
                     flex: 1,
                     // A percentage width lets the table column shrink on phones
@@ -231,14 +185,14 @@ const CollectionRow = ({
                   icon={<CheckBoxIcon />}
                   onClick={handleRenameCollection}
                   title="Save"
-                  data-testid={`${collection.name}-save`}
+                  data-testid={`${collectionName}-save`}
                 />
                 <IconButtonStyled
                   icon={<CloseIcon />}
                   onClick={() => setIsEditing(false)}
                   title="Cancel"
                   aria-label="Cancel rename"
-                  data-testid={`${collection.name}-cancel`}
+                  data-testid={`${collectionName}-cancel`}
                 />
               </Box>
             ) : (
@@ -252,15 +206,15 @@ const CollectionRow = ({
               >
                 <Typography
                   variant="body2"
-                  data-testid={`${collection.name}-name`}
+                  data-testid={`${collectionName}-name`}
                 >
-                  {collection.name}
+                  {collectionName}
                 </Typography>
                 <IconButtonStyled
                   icon={<EditIcon />}
                   onClick={startRename}
                   title="Rename collection"
-                  data-testid={`${collection.name}-edit`}
+                  data-testid={`${collectionName}-edit`}
                 />
               </Box>
             )}
@@ -302,7 +256,7 @@ const CollectionRow = ({
               icon={<VpnKeyIcon />}
               size="small"
               title="Add Address"
-              data-testid={`${collection.name}-add-address`}
+              data-testid={`${collectionName}-add-address`}
               aria-label="Add address to collection"
             />
             <IconButtonStyled
@@ -310,7 +264,7 @@ const CollectionRow = ({
               icon={<KeyIcon />}
               size="small"
               title="Add Extended Key"
-              data-testid={`${collection.name}-add-extended-key`}
+              data-testid={`${collectionName}-add-extended-key`}
               aria-label="Add extended key to collection"
             />
             <IconButtonStyled
@@ -318,11 +272,13 @@ const CollectionRow = ({
               icon={<GroupsIcon />}
               size="small"
               title="Add Descriptor"
-              data-testid={`${collection.name}-add-descriptor`}
+              data-testid={`${collectionName}-add-descriptor`}
               aria-label="Add descriptor to collection"
             />
             <IconButtonStyled
-              onClick={openNotifyDialog}
+              onClick={() =>
+                onNotify(collectionName, collection.notify?.chatId || "")
+              }
               icon={<NotificationsIcon />}
               size="small"
               title={
@@ -331,16 +287,16 @@ const CollectionRow = ({
                   : "Set notification chat ID"
               }
               variant={collection.notify?.chatId ? "success" : "default"}
-              data-testid={`${collection.name}-notify-button`}
+              data-testid={`${collectionName}-notify-button`}
               aria-label="Set collection notification chat ID"
             />
             <IconButtonStyled
-              onClick={() => onDelete({ collectionName: collection.name })}
+              onClick={() => onDelete({ collectionName })}
               icon={<DeleteIcon />}
               size="small"
               variant="danger"
               title="Delete Collection"
-              data-testid={`${collection.name}-delete-button`}
+              data-testid={`${collectionName}-delete-button`}
               aria-label="Delete collection"
             />
           </Box>
@@ -355,12 +311,12 @@ const CollectionRow = ({
                 <Box sx={{ mb: 0 }}>
                   <AddressTable
                     addresses={collection.addresses}
-                    collectionName={collection.name}
+                    collectionName={collectionName}
                     displayBtc={displayBtc}
                     setNotification={setNotification}
                     onDelete={onDelete}
                     onEditAddress={onEditAddress}
-                    dataTestId={`${collection.name}-address-list`}
+                    dataTestId={`${collectionName}-address-list`}
                     apiEndpoint={apiEndpoint}
                   />
                 </Box>
@@ -391,9 +347,9 @@ const CollectionRow = ({
                           item={extendedKey}
                           id={extendedKey.key}
                           kind="extendedKey"
-                          onEdit={handleEditExtendedKey}
+                          onEdit={onEditExtendedKey}
                           onDelete={onDelete}
-                          collection={collection}
+                          collectionName={collectionName}
                           displayBtc={displayBtc}
                           setNotification={setNotification}
                           onEditAddress={onEditAddress}
@@ -406,8 +362,8 @@ const CollectionRow = ({
                           item={descriptor}
                           id={descriptor.descriptor}
                           kind="descriptor"
-                          collection={collection}
-                          onEdit={handleEditDescriptor}
+                          collectionName={collectionName}
+                          onEdit={onEditDescriptor}
                           onDelete={onDelete}
                           onEditAddress={onEditAddress}
                           displayBtc={displayBtc}
@@ -431,7 +387,7 @@ const CollectionRow = ({
                       className="crystal-button"
                       size="small"
                       onClick={handleAddClick}
-                      data-testid={`${collection.name}-empty-add-address`}
+                      data-testid={`${collectionName}-empty-add-address`}
                     >
                       Add Address
                     </Button>
@@ -439,7 +395,7 @@ const CollectionRow = ({
                       className="crystal-button"
                       size="small"
                       onClick={handleAddExtendedKey}
-                      data-testid={`${collection.name}-empty-add-extended-key`}
+                      data-testid={`${collectionName}-empty-add-extended-key`}
                     >
                       Add Extended Key
                     </Button>
@@ -447,7 +403,7 @@ const CollectionRow = ({
                       className="crystal-button"
                       size="small"
                       onClick={handleAddDescriptor}
-                      data-testid={`${collection.name}-empty-add-descriptor`}
+                      data-testid={`${collectionName}-empty-add-descriptor`}
                     >
                       Add Descriptor
                     </Button>
@@ -458,71 +414,8 @@ const CollectionRow = ({
           </Collapse>
         </TableCell>
       </TableRow>
-      <DerivedSetDialog
-        kind="extendedKey"
-        open={extendedKeyDialogOpen}
-        onClose={() => setExtendedKeyDialogOpen(false)}
-        onSave={editingExtendedKey ? onEditExtendedKey : onAddExtendedKey}
-        collectionName={collection.name}
-        entry={editingExtendedKey}
-      />
-      <DerivedSetDialog
-        kind="descriptor"
-        open={descriptorDialogOpen}
-        onClose={() => setDescriptorDialogOpen(false)}
-        onSave={editingDescriptor ? onEditDescriptor : onAddDescriptor}
-        collectionName={collection.name}
-        entry={editingDescriptor}
-      />
-      <AddressDialog
-        open={addressDialogOpen}
-        onClose={() => setAddressDialogOpen(false)}
-        onSave={(data) => onAddAddress(collection.name, data)}
-      />
-      <Dialog
-        open={notifyDialogOpen}
-        onClose={() => setNotifyDialogOpen(false)}
-        maxWidth="xs"
-        fullWidth
-        data-testid={`${collection.name}-notify-dialog`}
-      >
-        <SubmitForm onSubmit={handleSaveNotify}>
-          <DialogTitle>Collection Notification Chat ID</DialogTitle>
-          <DialogContent>
-            <Box sx={{ pt: 2 }}>
-              <TextField
-                autoFocus
-                label="Notification Chat ID (optional)"
-                value={notifyChatId}
-                onChange={(e) => setNotifyChatId(e.target.value)}
-                helperText="Telegram chat ID to alert for this collection. Leave blank to use the global default. Extended keys, descriptors, and individual addresses can override this. The recipient must send /start to your bot first."
-                fullWidth
-                inputProps={{
-                  "data-testid": `${collection.name}-notify-chatid-input`,
-                  "aria-label": "Collection notification chat ID",
-                }}
-              />
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={() => setNotifyDialogOpen(false)}
-              data-testid={`${collection.name}-notify-cancel`}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              data-testid={`${collection.name}-notify-save`}
-            >
-              Save
-            </Button>
-          </DialogActions>
-        </SubmitForm>
-      </Dialog>
     </>
   );
 };
 
-export default CollectionRow;
+export default memo(CollectionRow);

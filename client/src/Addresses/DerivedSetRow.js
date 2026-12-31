@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
 import {
   TableRow,
   TableCell,
@@ -40,6 +40,9 @@ const KINDS = {
   },
 };
 
+// Shared, so that a set without addresses does not defeat AddressTable's memo
+const NO_ADDRESSES = [];
+
 // A row for an extended key or descriptor and the addresses derived from it.
 // `id` is the key or descriptor string itself.
 const DerivedSetRow = ({
@@ -48,7 +51,7 @@ const DerivedSetRow = ({
   kind,
   onEdit,
   onDelete,
-  collection,
+  collectionName,
   displayBtc,
   setNotification,
   onEditAddress,
@@ -69,14 +72,14 @@ const DerivedSetRow = ({
   const handleEditClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    onEdit(item);
+    onEdit(collectionName, item);
   };
 
   const handleDeleteClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
     onDelete({
-      collectionName: collection.name,
+      collectionName,
       ...nameProp,
       message: `Delete ${noun} "${item.name}" and all its derived addresses?`,
     });
@@ -95,7 +98,7 @@ const DerivedSetRow = ({
     socketIO.emit(
       "refreshBalance",
       {
-        collectionName: collection.name,
+        collectionName,
         ...nameProp,
       },
       (response) => {
@@ -234,8 +237,8 @@ const DerivedSetRow = ({
           >
             <Box sx={{ margin: { xs: 0.5, sm: 1 } }}>
               <AddressTable
-                addresses={item.addresses || []}
-                collectionName={collection.name}
+                addresses={item.addresses || NO_ADDRESSES}
+                collectionName={collectionName}
                 {...nameProp}
                 displayBtc={displayBtc}
                 setNotification={setNotification}
@@ -252,4 +255,4 @@ const DerivedSetRow = ({
   );
 };
 
-export default DerivedSetRow;
+export default memo(DerivedSetRow);

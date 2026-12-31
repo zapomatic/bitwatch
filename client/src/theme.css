@@ -250,6 +250,26 @@ body {
   }
 }
 
+/* A queued balance lookup, and the room its icon takes when there is none */
+.balance-queued-icon {
+  animation: spin 1s linear infinite;
+}
+
+.balance-queued-spacer {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Input Styling */
 .crystal-input {
   background: rgba(26, 16, 64, 0.5);
@@ -614,7 +634,8 @@ header h1.MuiTypography-root {
 
 @media (prefers-reduced-motion: reduce) {
   .crystal-panel::after,
-  .crystal-button-primary::after {
+  .crystal-button-primary::after,
+  .balance-queued-icon {
     animation: none;
   }
 
