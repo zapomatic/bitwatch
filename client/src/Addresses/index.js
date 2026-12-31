@@ -326,10 +326,14 @@ export default function Addresses() {
             severity: "success",
           });
         }
-        closeDeleteDialog();
+        // Close only the dialog that sent this request. If the user cancelled
+        // and opened another, its state object differs, so leave it alone.
+        setDeleteDialog((prev) =>
+          prev === deleteDialog ? { ...prev, open: false } : prev
+        );
       }
     );
-  }, [deleteDialog, deleting, closeDeleteDialog]);
+  }, [deleteDialog, deleting]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
     // Copy before emitting: the server pushes the renamed collection ahead of
@@ -540,7 +544,10 @@ export default function Addresses() {
           severity: "success",
         });
       }
-      setImportDialog({ open: false, file: null, error: null });
+      // Close only the dialog that sent this request (see confirmDelete)
+      setImportDialog((prev) =>
+        prev === importDialog ? { open: false, file: null, error: null } : prev
+      );
     });
   };
 
