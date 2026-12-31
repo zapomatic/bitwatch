@@ -6,14 +6,12 @@ import {
   IconButton,
   Typography,
   Collapse,
-  Tooltip,
 } from "@mui/material";
 import {
   ExpandLess,
   ExpandMore,
   Edit as EditIcon,
   Delete as DeleteIcon,
-  ContentCopy as ContentCopyIcon,
   Refresh as RefreshIcon,
 } from "../components/icons.js";
 import IconButtonStyled from "../components/IconButtonStyled";
@@ -22,7 +20,7 @@ import AddressTable from "./AddressTable";
 import { ADDRESS_DISPLAY_LENGTH } from "../config";
 import BalanceCell from "./BalanceCell";
 import { calculateCollectionTotals } from "../utils/collection";
-import copyWithFallback from "../utils/copyToClipboard";
+import CopyButton from "./CopyButton";
 
 // Wording and class that differ between the two kinds of derived address set.
 const KINDS = {
@@ -60,8 +58,6 @@ const DerivedSetRow = ({
   // Field naming this set in delete, refresh and address payloads
   const nameProp = { [`${kind}Name`]: item.name };
   const [isExpanded, setIsExpanded] = useState(true);
-
-  const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleExpandClick = (e) => {
@@ -84,21 +80,6 @@ const DerivedSetRow = ({
       ...nameProp,
       message: `Delete ${noun} "${item.name}" and all its derived addresses?`,
     });
-  };
-
-  const handleCopy = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const successful = await copyWithFallback(id);
-    if (successful) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-      setNotification({
-        open: true,
-        message: "Copied to clipboard",
-        severity: "success",
-      });
-    }
   };
 
   const handleRefreshAll = (e) => {
@@ -137,7 +118,6 @@ const DerivedSetRow = ({
   };
 
   const totals = calculateCollectionTotals(item);
-  const errorMessage = item.addresses?.find((a) => a.error)?.errorMessage;
 
   return (
     <>
@@ -173,15 +153,13 @@ const DerivedSetRow = ({
             <Typography variant="body2">
               {id.slice(0, ADDRESS_DISPLAY_LENGTH)}...
             </Typography>
-            <Tooltip title={copied ? "Copied!" : copyTooltip}>
-              <IconButtonStyled
-                size="small"
-                onClick={handleCopy}
-                icon={<ContentCopyIcon fontSize="small" />}
-                data-testid={`${id}-copy-button`}
-                aria-label={copyLabel}
-              />
-            </Tooltip>
+            <CopyButton
+              value={id}
+              setNotification={setNotification}
+              tooltip={copyTooltip}
+              label={copyLabel}
+              testId={`${id}-copy-button`}
+            />
           </Box>
         </TableCell>
         <TableCell>
@@ -197,7 +175,7 @@ const DerivedSetRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
-              errorMessage={errorMessage}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -210,7 +188,7 @@ const DerivedSetRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
-              errorMessage={errorMessage}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -263,7 +241,6 @@ const DerivedSetRow = ({
                 setNotification={setNotification}
                 onDelete={onDelete}
                 onEditAddress={onEditAddress}
-                parentKey={id}
                 dataTestId={`${id}-address-list`}
                 apiEndpoint={apiEndpoint}
               />

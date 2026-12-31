@@ -183,10 +183,23 @@ export const compileDescriptor = (descriptor) => {
 export const deriveAddress = (descriptor, index) =>
   compileDescriptor(descriptor)(index);
 
-// What to tell the user about a descriptor that cannot be derived at all, or null
+// An explicit path without "*" gives the same key at every index
+const isFixedKey = (key) => {
+  const { path } = splitKey(key);
+  return path !== "" && !path.split("/").includes("*");
+};
+
+// Why a descriptor that the user enters cannot be used, or null. Saved ones may
+// still have a fixed path, so deriveAddresses and compileDescriptor accept it.
 export const descriptorError = (descriptor) => {
   try {
     deriveAddress(descriptor, 0);
+    // Checked last, so that any other fault is reported ahead of it
+    if (parseDescriptor(descriptor).keys.some(isFixedKey)) {
+      throw new Error(
+        "Descriptor key path must include a wildcard (*), such as /0/*. To watch a single fixed address, use Add Address."
+      );
+    }
     return null;
   } catch (error) {
     return `Invalid descriptor: ${error.message}`;

@@ -139,6 +139,22 @@ function Config() {
     );
   };
 
+  // The id is what each field's aria-describedby points at
+  const renderHelp = (key) => (
+    <Typography
+      id={`${key}-help`}
+      variant="caption"
+      sx={{
+        color: "var(--theme-accent)",
+        marginTop: "0.25rem",
+        display: "block",
+        fontSize: "0.75rem",
+      }}
+    >
+      {Configs[key].help}
+    </Typography>
+  );
+
   const renderConfigField = (key) => {
     if (key === "debugLogging") {
       return (
@@ -165,22 +181,7 @@ function Config() {
             }
             label={Configs[key].label}
           />
-          {Configs[key].help && (
-            <Typography
-              id={`${key}-help`}
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {typeof Configs[key].help === "function"
-                ? Configs[key].help(config[key] ?? Configs[key].default)
-                : Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(key)}
         </div>
       );
     } else if (key === "monitor") {
@@ -225,20 +226,7 @@ function Config() {
               label="Update all saved addresses with these monitor settings"
             />
           </Box>
-          {Configs[key].help && (
-            <Typography
-              id={`${key}-help`}
-              variant="caption"
-              sx={{
-                color: "var(--theme-accent)",
-                marginTop: "0.25rem",
-                display: "block",
-                fontSize: "0.75rem",
-              }}
-            >
-              {Configs[key].help}
-            </Typography>
-          )}
+          {renderHelp(key)}
         </div>
       );
     }
@@ -258,22 +246,7 @@ function Config() {
           aria-describedby={`${key}-help`}
           data-testid={`config-${key}`}
         />
-        {Configs[key].help && (
-          <Typography
-            id={`${key}-help`}
-            variant="caption"
-            sx={{
-              color: "var(--theme-accent)",
-              marginTop: "0.25rem",
-              display: "block",
-              fontSize: "0.75rem",
-            }}
-          >
-            {typeof Configs[key].help === "function"
-              ? Configs[key].help(config[key] ?? Configs[key].default)
-              : Configs[key].help}
-          </Typography>
-        )}
+        {renderHelp(key)}
       </div>
     );
   };

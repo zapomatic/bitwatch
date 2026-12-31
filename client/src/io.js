@@ -11,8 +11,8 @@ const socketIO = createSocket(url.href);
 // Log the connection URL for debugging
 console.log(`Connecting to WebSocket at ${url.href}`);
 
-socketIO.on("disconnect", (socket) => {
-  console.log(`socket disconnect`, socket);
+socketIO.on("disconnect", () => {
+  console.log("socket disconnect");
 });
 window.socketIO = socketIO;
 

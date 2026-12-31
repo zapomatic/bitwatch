@@ -32,8 +32,7 @@ import IconButtonStyled from "../components/IconButtonStyled";
 import SubmitForm from "../components/SubmitForm";
 import DerivedSetRow from "./DerivedSetRow";
 import BalanceCell from "./BalanceCell";
-import ExtendedKeyDialog from "./ExtendedKeyDialog";
-import DescriptorDialog from "./DescriptorDialog";
+import DerivedSetDialog from "./DerivedSetDialog";
 import AddressDialog from "./AddressDialog";
 import { calculateCollectionTotals } from "../utils/collection";
 import AddressTable from "./AddressTable";
@@ -278,6 +277,7 @@ const CollectionRow = ({
               changed={totals.chainChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -290,6 +290,7 @@ const CollectionRow = ({
               changed={totals.mempoolChanged}
               displayBtc={displayBtc}
               error={totals.hasError}
+              errorMessage={totals.errorMessage}
               pending={totals.hasPending}
             />
           </Box>
@@ -457,19 +458,21 @@ const CollectionRow = ({
           </Collapse>
         </TableCell>
       </TableRow>
-      <ExtendedKeyDialog
+      <DerivedSetDialog
+        kind="extendedKey"
         open={extendedKeyDialogOpen}
         onClose={() => setExtendedKeyDialogOpen(false)}
         onSave={editingExtendedKey ? onEditExtendedKey : onAddExtendedKey}
         collectionName={collection.name}
-        extendedKey={editingExtendedKey}
+        entry={editingExtendedKey}
       />
-      <DescriptorDialog
+      <DerivedSetDialog
+        kind="descriptor"
         open={descriptorDialogOpen}
         onClose={() => setDescriptorDialogOpen(false)}
         onSave={editingDescriptor ? onEditDescriptor : onAddDescriptor}
         collectionName={collection.name}
-        descriptor={editingDescriptor}
+        entry={editingDescriptor}
       />
       <AddressDialog
         open={addressDialogOpen}

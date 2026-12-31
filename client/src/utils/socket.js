@@ -121,7 +121,6 @@ export const createSocket = (url) => {
     },
     on: (event, fn) => listeners.set(event, [...(listeners.get(event) ?? []), fn]),
     off: (event, fn) => listeners.set(event, (listeners.get(event) ?? []).filter((listener) => listener !== fn)),
-    removeAllListeners: (event) => listeners.delete(event),
     // Reopens after disconnect(). Calls the connect function above, not itself.
     connect() {
       if (!closed) return;

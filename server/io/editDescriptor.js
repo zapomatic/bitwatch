@@ -78,8 +78,10 @@ export default async ({ data: { originalName, ...request }, io }) => {
     count !== previousCount ||
     !existingDescriptor.addresses.length
   ) {
-    const result = invalidCounts
-      ? { success: false, error: invalidCounts }
+    // A fault in the descriptor itself is reported ahead of one in the counts
+    const invalid = descriptorError(data.descriptor) ?? invalidCounts;
+    const result = invalid
+      ? { success: false, error: invalid }
       : deriveAddresses(
           data.descriptor,
           0,
@@ -94,10 +96,8 @@ export default async ({ data: { originalName, ...request }, io }) => {
           skip
         );
     if (!result.success) {
-      // A fault in the descriptor itself is reported ahead of one in the counts
-      const error = descriptorError(data.descriptor) ?? result.error;
-      logger.error(error);
-      return { error };
+      logger.error(result.error);
+      return { error: result.error };
     }
     derived = result.data;
   }

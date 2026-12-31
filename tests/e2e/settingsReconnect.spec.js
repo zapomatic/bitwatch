@@ -96,3 +96,47 @@ for (const { path, event, saveButton, field, savedValue, config } of pages) {
     expect(requests).toHaveLength(1);
   });
 }
+
+test("footer clears Mempool and API status when the Bitwatch socket drops and restores them on reconnect", async ({ page }) => {
+  let blocked = false;
+  const sockets = [];
+  await page.routeWebSocket("**/ws", (socket) => {
+    // Refuse reconnects while blocked so the footer stays disconnected
+    if (blocked) {
+      socket.close();
+      return;
+    }
+    sockets.push(socket);
+    socket.onMessage((message) => {
+      const request = JSON.parse(message);
+      if (request.event !== "client") return;
+      socket.send(JSON.stringify({
+        ack: request.id,
+        data: { version: "test", websocketState: "CONNECTED", apiState: "GOOD", queueLength: 2 },
+      }));
+    });
+  });
+
+  await page.goto("/");
+  const bitwatch = page.getByTestId("bitwatch-socket-status");
+  const mempool = page.getByTestId("mempool-socket-status");
+  const api = page.getByTestId("api-status");
+  await expect(bitwatch).toHaveText("Bitwatch Socket: CONNECTED");
+  await expect(mempool).toHaveText("Mempool Socket: CONNECTED");
+  await expect(api).toHaveText("API: GOOD (2)");
+  await page.evaluate(() => {
+    window.footerReloadMarker = true;
+  });
+
+  blocked = true;
+  await sockets[0].close();
+  await expect(bitwatch).toHaveText("Bitwatch Socket: DISCONNECTED");
+  await expect(mempool).toHaveText("Mempool Socket: DISCONNECTED");
+  await expect(api).toHaveText("API: UNKNOWN");
+
+  blocked = false;
+  await expect(bitwatch).toHaveText("Bitwatch Socket: CONNECTED", { timeout: 15_000 });
+  await expect(mempool).toHaveText("Mempool Socket: CONNECTED");
+  await expect(api).toHaveText("API: GOOD (2)");
+  expect(await page.evaluate(() => window.footerReloadMarker)).toBe(true);
+});
