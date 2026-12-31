@@ -25,7 +25,7 @@
   "author": "zap-o-matic",
   "license": "MIT",
   "dependencies": {
-    "tiny-secp256k1": "^2.2.3",
+    "tiny-secp256k1": "^2.2.5",
     "ws": "^8.23.4"
   },
   "devDependencies": {
