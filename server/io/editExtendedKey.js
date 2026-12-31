@@ -13,6 +13,7 @@ import getDerivationCount from "../lib/getDerivationCount.js";
 import findExtendedKeyConflict from "../lib/findExtendedKeyConflict.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 import { findStoredIndex, trim, trimFields } from "../lib/trimFields.js";
+import queue from "../lib/queue/index.js";
 
 export default async ({ data: { originalName, ...request }, io }) => {
   const data = trimFields(request, ["name", "key", "derivationPath"]);
@@ -144,12 +145,18 @@ export default async ({ data: { originalName, ...request }, io }) => {
   })));
 
   // Enqueue addresses for balance checking
-  enqueue({
-    collectionName: data.collectionName,
-    extendedKeyName: data.name,
-  });
+  enqueue(
+    {
+      collectionName: data.collectionName,
+      extendedKeyName: data.name,
+    },
+    { emit: false }
+  );
   mempool.updateTrackedAddresses();
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

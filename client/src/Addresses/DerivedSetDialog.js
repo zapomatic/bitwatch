@@ -13,7 +13,9 @@ import {
   Typography,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
 import useOpeningKey from "./useOpeningKey";
+import useDialogSubmit from "./useDialogSubmit";
 import { defaultMonitorSettings } from "../config";
 import { countFields, parseCounts } from "./countFields";
 
@@ -22,7 +24,10 @@ const DERIVATION_PATH_OPTIONS = [
     path: "m/0",
     label: "Receive addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
   },
-  { path: "m/1", label: "Change addresses" },
+  {
+    path: "m/1",
+    label: "Change addresses. A plain xpub gives legacy 1… addresses. For a SegWit or Taproot wallet, choose the matching path below.",
+  },
   { path: "m/44'/0'/0'/0", label: "BIP44 legacy receive" },
   { path: "m/44'/0'/0'/1", label: "BIP44 legacy change" },
   { path: "m/49'/0'/0'/0", label: "BIP49 wrapped SegWit receive" },
@@ -32,6 +37,10 @@ const DERIVATION_PATH_OPTIONS = [
   { path: "m/86'/0'/0'/0", label: "BIP86 Taproot receive" },
   { path: "m/86'/0'/0'/1", label: "BIP86 Taproot change" },
 ];
+
+// Paths that set the address type of a plain xpub. Matches getAddressType on the
+// server, which falls back to legacy addresses for any other path.
+const BIP_PURPOSE_PATH = /^m\/(44|49|84|86)(?:['h])?(?:\/|$)/i;
 
 // Wording, field name and test id prefix for the two kinds of derived address set
 const KINDS = {
@@ -82,8 +91,8 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
   const config = KINDS[kind];
   const { testId, noun, title, field, hasDerivationPath } = config;
   const [formData, setFormData] = useState(() => initialForm(config, entry));
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { saving, error, setError, submit } = useDialogSubmit(onClose);
+  const [pathsOpen, setPathsOpen] = useState(false);
 
   const handleChange = (name, value) => {
     setFormData((prev) => {
@@ -102,8 +111,7 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
     setError("");
   };
 
-  const handleSubmit = async () => {
-    if (saving) return;
+  const handleSubmit = () => {
     // Pasted values often carry spaces or newlines
     const values = {
       ...formData,
@@ -128,27 +136,27 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
     }
     const payload = { ...values, ...counts };
 
-    setSaving(true);
-    const result = await onSave(
-      collectionName,
-      entry ? { ...payload, originalName: entry.name } : payload
+    submit(() =>
+      onSave(
+        collectionName,
+        entry ? { ...payload, originalName: entry.name } : payload
+      )
     );
-    setSaving(false);
-    if (result?.error) {
-      setError(result.error.toString());
-      return;
-    }
-    onClose();
   };
 
+  const path = formData.derivationPath?.trim();
+  const givesLegacyAddresses =
+    path &&
+    formData.key?.trim().startsWith("xpub") &&
+    !BIP_PURPOSE_PATH.test(path);
+
   return (
-    <>
+    <SubmitForm onSubmit={handleSubmit}>
       <DialogTitle id={`${testId}-dialog-title`}>
         {`${entry ? "Edit" : "Add"} ${config.heading}`}
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          {error && <Alert severity="error">{error}</Alert>}
           <Grid container spacing={2}>
             <Grid item xs={12} sx={{ width: "100%" }}>
               <TextField
@@ -209,6 +217,21 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
                     if (reason === "reset") return;
                     handleChange("derivationPath", newInputValue);
                   }}
+                  open={pathsOpen}
+                  onOpen={() => setPathsOpen(true)}
+                  onClose={() => setPathsOpen(false)}
+                  onKeyDown={(e) => {
+                    // While the list shows, Enter settles the path instead of
+                    // saving. MUI does that only for a highlighted option. The
+                    // attribute is false when no option matches what was typed.
+                    if (
+                      e.key === "Enter" &&
+                      e.target.getAttribute("aria-expanded") === "true"
+                    ) {
+                      e.preventDefault();
+                      setPathsOpen(false);
+                    }
+                  }}
                   freeSolo
                   forcePopupIcon
                   getOptionLabel={(option) => {
@@ -231,13 +254,17 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
                       label="Derivation Path"
                       helperText={
                         <>
-                          Pick your wallet's receive path, for example m/84'/0'/0'/0
-                          for native SegWit. Then check that the first address
-                          matches your wallet's first receive address.
-                          {formData.derivationPath === "m/0" &&
-                            formData.key.startsWith("xpub") && (
-                              <> A plain xpub with m/0 gives legacy 1… addresses.</>
-                            )}
+                          Pick your wallet's receive or change path, for example
+                          m/84'/0'/0'/0 for native SegWit. Then check that the
+                          first address matches your wallet's first address on
+                          that path.
+                          {givesLegacyAddresses && (
+                            <>
+                              {" "}
+                              A plain xpub with a path other than m/44, m/49,
+                              m/84, or m/86 gives legacy 1… addresses.
+                            </>
+                          )}
                         </>
                       }
                       fullWidth
@@ -312,6 +339,11 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
             }
             title="Default Monitoring Settings"
           />
+          {entry && (
+            <Typography variant="caption" color="text.secondary">
+              {`Changing these settings updates all existing derived addresses for this ${noun}.`}
+            </Typography>
+          )}
           <TextField
             label="Notification Chat ID (optional)"
             value={formData.notify?.chatId || ""}
@@ -327,6 +359,11 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
           />
         </Box>
       </DialogContent>
+      {error && (
+        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
+          {error}
+        </Alert>
+      )}
       <DialogActions>
         <Button
           onClick={onClose}
@@ -336,7 +373,7 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSubmit}
+          type="submit"
           variant="contained"
           disabled={saving}
           data-testid={`${testId}-submit-button`}
@@ -345,7 +382,7 @@ const DerivedSetForm = ({ onClose, onSave, collectionName, kind, entry }) => {
           {entry ? "Save" : "Add"}
         </Button>
       </DialogActions>
-    </>
+    </SubmitForm>
   );
 };
 

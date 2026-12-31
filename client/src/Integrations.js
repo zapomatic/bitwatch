@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Title from "./Title";
 import socketIO from "./io";
 import { loadSettings } from "./utils/loadSettings.js";
 import CrystalNotification from "./components/CrystalNotification";
+import SubmitForm from "./components/SubmitForm";
 import "./theme.css";
 import Box from "@mui/material/Box";
 import { FormControlLabel, Switch } from "@mui/material";
@@ -18,6 +19,9 @@ function Integrations() {
     message: "",
     severity: "info",
   });
+
+  const tokenRef = useRef(null);
+  const chatIdRef = useRef(null);
 
   useEffect(() => {
     return loadSettings("getIntegrations", (response) => {
@@ -43,6 +47,10 @@ function Integrations() {
   // one, and an empty string (the Clear button) removes it.
   const token = config.telegram?.token;
   const showSavedToken = token === undefined && !!config.telegram?.hasToken;
+
+  // Stays up while a replacement is typed, and goes once Clear has been used
+  const hasSavedToken = !!config.telegram?.hasToken && token !== "";
+  const linkTarget = config.telegram?.linkTarget || "api";
 
   const saveConfig = useCallback(() => {
     if (!loaded || saving) return;
@@ -92,8 +100,14 @@ function Integrations() {
     }));
   };
 
+  // Clear disables its own button, so hand focus to the emptied field
+  const clearField = (field, inputRef) => {
+    handleChange("telegram", field, "");
+    inputRef.current.focus();
+  };
+
   return (
-    <>
+    <SubmitForm onSubmit={saveConfig}>
       <div className="crystal-panel">
         <Title>Integrations</Title>
 
@@ -118,20 +132,13 @@ function Integrations() {
                   htmlFor="telegram-token"
                   className="crystal-label"
                 >
-                  Bot Token (Create a new bot with{" "}
-                  <a
-                    href="https://t.me/BotFather"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="crystal-link"
-                  >
-                    @BotFather
-                  </a>
-                  )
+                  Bot Token
                 </Typography>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="telegram-token"
+                    ref={tokenRef}
+                    aria-describedby="telegram-token-help"
                     type="password"
                     autoComplete="off"
                     className="crystal-input"
@@ -152,15 +159,36 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
-                    onClick={() => handleChange("telegram", "token", "")}
+                    onClick={() => clearField("token", tokenRef)}
+                    aria-label="Clear Bot Token"
                     disabled={!token && !showSavedToken}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>
                 </div>
+                <Typography
+                  id="telegram-token-help"
+                  component="p"
+                  variant="caption"
+                  color="text.secondary"
+                >
+                  Create a new bot with{" "}
+                  <a
+                    href="https://t.me/BotFather"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="crystal-link"
+                    style={{ textDecoration: "underline" }}
+                  >
+                    @BotFather
+                  </a>
+                  .
+                  {hasSavedToken &&
+                    " A token is saved. Enter a new token and save to replace it."}
+                </Typography>
               </div>
 
               <div>
@@ -169,20 +197,13 @@ function Integrations() {
                   htmlFor="telegram-chatid"
                   className="crystal-label"
                 >
-                  Chat ID (send a message to{" "}
-                  <a
-                    href="https://t.me/userinfobot"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="crystal-link"
-                  >
-                    @userinfobot
-                  </a>
-                  )
+                  Chat ID
                 </Typography>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     id="telegram-chatid"
+                    ref={chatIdRef}
+                    aria-describedby="telegram-chatid-help"
                     className="crystal-input"
                     value={config.telegram?.chatId || ""}
                     onChange={(e) =>
@@ -192,15 +213,34 @@ function Integrations() {
                     style={{ flex: 1, minWidth: 0 }}
                   />
                   <Button
-                    variant="outlined"
                     size="small"
-                    onClick={() => handleChange("telegram", "chatId", "")}
+                    onClick={() => clearField("chatId", chatIdRef)}
+                    aria-label="Clear Chat ID"
                     disabled={!config.telegram?.chatId}
                     className="crystal-button"
+                    sx={{ color: "var(--theme-text)" }}
                   >
                     Clear
                   </Button>
                 </div>
+                <Typography
+                  id="telegram-chatid-help"
+                  component="p"
+                  variant="caption"
+                  color="text.secondary"
+                >
+                  Send a message to{" "}
+                  <a
+                    href="https://t.me/userinfobot"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="crystal-link"
+                    style={{ textDecoration: "underline" }}
+                  >
+                    @userinfobot
+                  </a>{" "}
+                  to get your chat ID.
+                </Typography>
               </div>
 
               <div>
@@ -216,7 +256,12 @@ function Integrations() {
                   className="crystal-input"
                   data-testid="telegram-link-target"
                   style={{ width: "100%", maxWidth: "100%" }}
-                  value={config.telegram?.linkTarget || "api"}
+                  value={linkTarget}
+                  aria-describedby={
+                    linkTarget === "api"
+                      ? "telegram-link-target-help"
+                      : undefined
+                  }
                   onChange={(e) =>
                     handleChange("telegram", "linkTarget", e.target.value)
                   }
@@ -225,8 +270,9 @@ function Integrations() {
                   <option value="public">Public mempool.space</option>
                   <option value="none">No link (plain text)</option>
                 </select>
-                {(config.telegram?.linkTarget || "api") === "api" && (
+                {linkTarget === "api" && (
                   <Typography
+                    id="telegram-link-target-help"
                     component="p"
                     variant="caption"
                     color="text.secondary"
@@ -244,13 +290,11 @@ function Integrations() {
                     onChange={(e) =>
                       handleChange("telegram", "linkPreview", e.target.checked)
                     }
-                    inputProps={{
-                      "aria-label": "Show link previews",
-                      "data-testid": "telegram-link-preview",
-                    }}
+                    inputProps={{ "data-testid": "telegram-link-preview" }}
                   />
                 }
                 label="Show link previews (unfurl address links in Telegram)"
+                disabled={linkTarget === "none"}
               />
             </div>
           </div>
@@ -258,10 +302,10 @@ function Integrations() {
           <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
             <Button
               className="crystal-button crystal-button-primary"
-              onClick={saveConfig}
+              type="submit"
               disabled={!loaded || saving}
               data-testid="save-integrations"
-              aria-label="Save Integrations"
+              aria-busy={saving}
             >
               {saving ? "Saving..." : "Save Integrations"}
             </Button>
@@ -275,7 +319,7 @@ function Integrations() {
         message={notification.message}
         severity={notification.severity}
       />
-    </>
+    </SubmitForm>
   );
 }
 

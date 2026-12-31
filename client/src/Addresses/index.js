@@ -46,6 +46,8 @@ import {
 
 export default function Addresses() {
   const importInputRef = useRef(null);
+  // New names of renames the server has not answered yet
+  const pendingRenamesRef = useRef(new Set());
   const [collections, setCollections] = useState({});
   const [explorerUrl, setExplorerUrl] = useState(null);
   const [newCollection, setNewCollection] = useState(null);
@@ -53,9 +55,9 @@ export default function Addresses() {
   const [deleteDialog, setDeleteDialog] = useState({
     open: false,
     address: null,
-    collection: null,
-    extendedKey: null,
-    descriptor: null,
+    collectionName: null,
+    extendedKeyName: null,
+    descriptorName: null,
     message: "",
   });
   const [displayBtc, setDisplayBtc] = useState(() => getStoredDisplayUnit());
@@ -141,6 +143,11 @@ export default function Addresses() {
     const handleStateUpdate = (updatedState) => {
       // console.log("State update received:", updatedState);
       if (updatedState?.collections) {
+        // Forget names removed elsewhere, before any row reads its saved state
+        pruneStoredExpandedState([
+          ...Object.keys(updatedState.collections),
+          ...pendingRenamesRef.current,
+        ]);
         // Replace the entire collections state instead of merging
         setCollections(updatedState.collections);
         setLoading(false);
@@ -189,6 +196,9 @@ export default function Addresses() {
       return;
     }
     setAdding(true);
+    // Set before emitting: the server pushes the new collection ahead of its
+    // reply, and its row reads this state as it mounts
+    setJustCreatedCollection(collectionName);
     socketIO.emit(
       "addCollection",
       {
@@ -200,51 +210,18 @@ export default function Addresses() {
       (response) => {
         setAdding(false);
         if (response.error) {
+          setJustCreatedCollection(null);
           setNotification({
             open: true,
             message: response.error,
             severity: "error",
           });
         } else {
-          setJustCreatedCollection(collectionName);
           setNewCollection(null);
         }
       }
     );
   };
-
-  // Resolves with the server response so the dialog can stay open on error
-  const handleAddAddress = (
-    collectionName,
-    name,
-    address,
-    monitor,
-    trackWebsocket,
-    notify
-  ) =>
-    new Promise((resolve) => {
-      socketIO.emit(
-        "addAddress",
-        {
-          collectionName,
-          name,
-          address,
-          monitor,
-          trackWebsocket,
-          notify,
-        },
-        (response) => {
-          if (response.success) {
-            setNotification({
-              open: true,
-              message: "Address added successfully",
-              severity: "success",
-            });
-          }
-          resolve(response);
-        }
-      );
-    });
 
   const handleDelete = useCallback(
     ({ address, collectionName, extendedKeyName, descriptorName, message }) => {
@@ -268,6 +245,12 @@ export default function Addresses() {
         });
       }
     },
+    []
+  );
+
+  // Only closes: the dialog keeps its text while it fades out
+  const closeDeleteDialog = useCallback(
+    () => setDeleteDialog((prev) => ({ ...prev, open: false })),
     []
   );
 
@@ -299,17 +282,10 @@ export default function Addresses() {
             severity: "success",
           });
         }
-        setDeleteDialog({
-          open: false,
-          address: null,
-          collectionName: null,
-          extendedKeyName: null,
-          descriptorName: null,
-          message: "",
-        });
+        closeDeleteDialog();
       }
     );
-  }, [deleteDialog, deleting]);
+  }, [deleteDialog, deleting, closeDeleteDialog]);
 
   const handleRenameCollection = useCallback((oldName, newName) => {
     // Copy before emitting: the server pushes the renamed collection ahead of
@@ -319,7 +295,9 @@ export default function Addresses() {
     const copied = !collections[newName] && typeof expanded === "boolean";
     if (copied) setStoredExpandedState(newName, expanded);
 
+    pendingRenamesRef.current.add(newName);
     socketIO.emit("editCollection", { oldName, newName }, (response) => {
+      pendingRenamesRef.current.delete(newName);
       if (response.error) {
         if (copied) removeStoredExpandedState(newName);
         setNotification({
@@ -364,30 +342,20 @@ export default function Addresses() {
 
   // refresh all collections
   const handleRefresh = useCallback(() => {
-    const collectionNames = Object.keys(collections);
-    if (collectionNames.length === 0) return;
+    if (Object.keys(collections).length === 0) return;
 
-    let pendingAcknowledgements = collectionNames.length;
-    let hasErrors = false;
-    for (const collectionName of collectionNames) {
-      socketIO.emit("refreshBalance", { collectionName }, (response) => {
-        if (response?.error) hasErrors = true;
-        pendingAcknowledgements -= 1;
-        if (pendingAcknowledgements === 0) {
-          setNotification({
-            open: true,
-            message: hasErrors
-              ? "Some balance refreshes could not be queued"
-              : "Balance refresh queued",
-            severity: hasErrors ? "warning" : "success",
-          });
-        }
+    // A request that names nothing refreshes every collection
+    socketIO.emit("refreshBalance", {}, (response) => {
+      setNotification({
+        open: true,
+        message: response?.error || "Balance refresh queued",
+        severity: response?.error ? "error" : "success",
       });
-    }
+    });
   }, [collections]);
 
   const handleCloseNotification = () => {
-    setNotification({ ...notification, open: false });
+    setNotification((prev) => ({ ...prev, open: false }));
   };
 
   const handleExport = () => {
@@ -431,7 +399,8 @@ export default function Addresses() {
       if (
         !parseResult ||
         !parseResult.collections ||
-        typeof parseResult.collections !== "object"
+        typeof parseResult.collections !== "object" ||
+        Array.isArray(parseResult.collections)
       ) {
         setImportDialog({
           open: true,
@@ -445,7 +414,13 @@ export default function Addresses() {
       for (const [name, collection] of Object.entries(
         parseResult.collections
       )) {
-        if (!collection || !Array.isArray(collection.addresses)) {
+        if (
+          !collection ||
+          !Array.isArray(collection.addresses) ||
+          [collection.extendedKeys, collection.descriptors].some(
+            (list) => list != null && !Array.isArray(list)
+          )
+        ) {
           setImportDialog({
             open: true,
             file: null,
@@ -532,34 +507,6 @@ export default function Addresses() {
     });
   };
 
-  // Resolves with the server response so the dialog can stay open on error
-  const handleSaveAddress = (updatedAddress) =>
-    new Promise((resolve) => {
-      socketIO.emit(
-        "editAddress",
-        {
-          collectionName: editDialog.collectionName,
-          address: editDialog.address.address,
-          name: updatedAddress.name,
-          monitor: updatedAddress.monitor,
-          trackWebsocket: updatedAddress.trackWebsocket,
-          notify: updatedAddress.notify,
-          extendedKeyName: editDialog.address.extendedKeyName,
-          descriptorName: editDialog.address.descriptorName,
-        },
-        (response) => {
-          if (response.success) {
-            setNotification({
-              open: true,
-              message: "Address updated successfully",
-              severity: "success",
-            });
-          }
-          resolve(response);
-        }
-      );
-    });
-
   // Resolves with the server response so the dialog can stay open and show the
   // error itself
   const saveFromDialog = (event, successMessage) => (collectionName, data) =>
@@ -575,6 +522,25 @@ export default function Addresses() {
         resolve(response);
       });
     });
+
+  const handleAddAddress = saveFromDialog(
+    "addAddress",
+    "Address added successfully"
+  );
+  const saveEditedAddress = saveFromDialog(
+    "editAddress",
+    "Address updated successfully"
+  );
+  // The record is named by what it was when Edit opened, never by typed text
+  const handleSaveAddress = (data) => {
+    const { address, extendedKeyName, descriptorName } = editDialog.address;
+    return saveEditedAddress(editDialog.collectionName, {
+      ...data,
+      address,
+      extendedKeyName,
+      descriptorName,
+    });
+  };
 
   const handleAddExtendedKey = saveFromDialog(
     "addExtendedKey",
@@ -722,7 +688,10 @@ export default function Addresses() {
                     fontFamily: "monospace",
                     fontWeight: "bold",
                     fontSize: "1.1em",
+                    lineHeight: 1,
                   },
+                  // The label alone is shorter than the icon buttons; match their height
+                  minHeight: 36,
                 }}
                 data-testid="display-unit-toggle"
               >
@@ -739,7 +708,6 @@ export default function Addresses() {
               <Button
                 className="crystal-button crystal-button-primary"
                 onClick={() => setNewCollection({ name: "" })}
-                size="small"
                 startIcon={<AddIcon />}
                 data-testid="new-collection-button"
                 aria-label="New Collection"
@@ -785,20 +753,10 @@ export default function Addresses() {
             />
             <Box sx={{ display: "flex", gap: 1 }}>
               <Button
-                className="crystal-button"
+                className="crystal-button crystal-button-primary"
                 aria-label="Add Collection"
                 onClick={handleAddCollection}
                 disabled={adding || !newCollection.name.trim()}
-                sx={{
-                  background:
-                    "linear-gradient(135deg, var(--theme-primary), var(--theme-secondary))",
-                  color: "var(--theme-background)",
-                  "&:hover": {
-                    background:
-                      "linear-gradient(135deg, var(--theme-secondary), var(--theme-primary))",
-                    boxShadow: "0 0 15px var(--theme-glow-primary)",
-                  },
-                }}
               >
                 Add
               </Button>
@@ -963,16 +921,7 @@ export default function Addresses() {
         {/* Delete confirmation dialog */}
         <Dialog
           open={deleteDialog.open}
-          onClose={() =>
-            setDeleteDialog({
-              open: false,
-              address: null,
-              collection: null,
-              extendedKey: null,
-              descriptor: null,
-              message: "",
-            })
-          }
+          onClose={closeDeleteDialog}
           PaperProps={{
             sx: {
               background: "var(--theme-surface)",
@@ -991,16 +940,7 @@ export default function Addresses() {
           </DialogContent>
           <DialogActions>
             <Button
-              onClick={() =>
-                setDeleteDialog({
-                  open: false,
-                  address: null,
-                  collection: null,
-                  extendedKey: null,
-                  descriptor: null,
-                  message: "",
-                })
-              }
+              onClick={closeDeleteDialog}
               className="crystal-button"
               data-testid="delete-confirmation-cancel"
             >
@@ -1086,9 +1026,7 @@ export default function Addresses() {
 
         <AddressDialog
           open={editDialog.open}
-          onClose={() =>
-            setEditDialog({ open: false, collection: null, address: null })
-          }
+          onClose={() => setEditDialog((prev) => ({ ...prev, open: false }))}
           address={editDialog.address}
           onSave={handleSaveAddress}
         />

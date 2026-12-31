@@ -8,21 +8,24 @@ import { WebSocketServer } from "ws";
 import deleteItem from "../../server/io/delete.js";
 import editAddress from "../../server/io/editAddress.js";
 import socketIO from "../../server/io/index.js";
+import logger from "../../server/lib/logger.js";
 import memory from "../../server/lib/memory.js";
 import mempool from "../../server/lib/mempool.js";
 import queue from "../../server/lib/queue/index.js";
 
 // Behaves like Mempool: each list replaces the last, and a list over the cap
 // is answered with an error and tracks nothing
-const startMempool = async (t, maxTracked) => {
+const startMempool = async (t, maxTracked, basePath = "") => {
   const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  const paths = [];
   t.after(async () => {
     for (const socket of server.clients) socket.terminate();
     await new Promise((resolve) => server.close(resolve));
   });
 
   const lists = [];
-  server.on("connection", (socket) => {
+  server.on("connection", (socket, req) => {
+    paths.push(req.url);
     socket.on("message", (data) => {
       const addresses = JSON.parse(data)["track-addresses"];
       if (!addresses) return;
@@ -49,7 +52,14 @@ const startMempool = async (t, maxTracked) => {
     for (const socket of server.clients) socket.send(JSON.stringify(message));
     await delay(100);
   };
-  return { lists, waitForLists, send, api: `http://127.0.0.1:${server.address().port}` };
+  return {
+    wss: server,
+    lists,
+    paths,
+    waitForLists,
+    send,
+    api: `http://127.0.0.1:${server.address().port}${basePath}`,
+  };
 };
 
 const setup = async (t, maxTracked) => {
@@ -100,6 +110,30 @@ test("both addresses are tracked and re-checked ahead of the queue", async (t) =
     },
   });
   assert.deepEqual((await server.waitForLists(2))[1], ["second"]);
+});
+
+test("a transaction message sends one update, and a block none", async (t) => {
+  const { server, io } = await setup(t, 2);
+  await server.waitForLists(1);
+  const sent = [];
+  io.on("updateState", (state) => sent.push(state));
+  const block = t.mock.method(logger, "block");
+
+  await server.send({
+    "multi-address-transactions": { first: {}, second: {} },
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].collections, memory.db.collections);
+  assert.equal(sent[0].queueLength, 3);
+
+  await server.send(transactions("unknown"));
+  await server.send({ block: { height: 900000, extras: { pool: "x" } } });
+  await server.send({ block: {} });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(
+    block.mock.calls.map((call) => call.arguments[0]),
+    ["New block: 900000", "New block: unknown"]
+  );
 });
 
 test("a server cap of one keeps one address live", async (t) => {
@@ -170,4 +204,27 @@ test("a fresh install's sample collections do not take the one live slot", async
   mempool.reconnect(io); // closes the previous test's connection
 
   assert.deepEqual((await server.waitForLists(1))[0], [userAddress]);
+});
+
+const connectTo = async (t, basePath) => {
+  const server = await startMempool(t, 3, basePath);
+  memory.db = { api: server.api, collections: {} };
+  t.mock.method(memory, "saveDb", () => true);
+  const io = new EventEmitter();
+  socketIO.io = io;
+  const connected = once(server.wss, "connection");
+  mempool.reconnect(io); // closes the previous test's connection
+  await connected;
+  await delay(50);
+  return server;
+};
+
+test("a subpath endpoint opens the websocket under its base path", async (t) => {
+  const server = await connectTo(t, "/mempool");
+  assert.deepEqual(server.paths, ["/mempool/api/v1/ws"]);
+});
+
+test("a root endpoint opens the websocket at /api/v1/ws", async (t) => {
+  const server = await connectTo(t, "");
+  assert.deepEqual(server.paths, ["/api/v1/ws"]);
 });

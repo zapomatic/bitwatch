@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -13,59 +13,45 @@ import {
   Alert,
 } from "@mui/material";
 import MonitorSettings from "../components/MonitorSettings";
+import SubmitForm from "../components/SubmitForm";
+import useOpeningKey from "./useOpeningKey";
+import useDialogSubmit from "./useDialogSubmit";
 import { DEFAULT_ADDRESS_FORM } from "../config";
 
-const AddressDialog = ({ open, onClose, address, onSave }) => {
-  const [formData, setFormData] = useState({
-    ...DEFAULT_ADDRESS_FORM,
-    trackWebsocket: false,
-  });
-  const [error, setError] = useState(null);
-  const [saving, setSaving] = useState(false);
+const initialForm = (address) => ({
+  ...DEFAULT_ADDRESS_FORM,
+  ...address,
+  trackWebsocket: Boolean(address?.trackWebsocket),
+  monitor: {
+    ...DEFAULT_ADDRESS_FORM.monitor,
+    ...(address?.monitor || {}),
+  },
+});
 
-  useEffect(() => {
-    setError(null);
-    if (address) {
-      setFormData({
-        ...DEFAULT_ADDRESS_FORM,
-        ...address,
-        trackWebsocket: Boolean(address.trackWebsocket),
-        monitor: {
-          ...DEFAULT_ADDRESS_FORM.monitor,
-          ...(address.monitor || {}),
-        },
-      });
-    } else {
-      setFormData({
-        ...DEFAULT_ADDRESS_FORM,
-        trackWebsocket: false,
-        monitor: { ...DEFAULT_ADDRESS_FORM.monitor },
-      });
-    }
-  }, [address, open]);
+// Mounted anew on each opening, so it starts from the entry being edited (or
+// the defaults), and later server updates leave the typed values alone
+const AddressForm = ({ onClose, address, onSave }) => {
+  const [formData, setFormData] = useState(() => initialForm(address));
+  const { saving, error, setError, submit } = useDialogSubmit(onClose);
 
-  // Stays open with the server's message on error; closes only on success
-  const handleSave = async () => {
+  const handleSave = () => {
     const name = formData.name?.trim();
     const addressValue = formData.address?.trim();
     if (!name || !addressValue) {
       setError("Name and address are required");
       return;
     }
-    setError(null);
-    setSaving(true);
-    const response = await onSave({
-      ...formData,
-      name,
-      address: addressValue, // Ensure address is passed as unique identifier
-      trackWebsocket: formData.trackWebsocket, // Ensure trackWebsocket is explicitly included
-    });
-    setSaving(false);
-    if (response?.error) {
-      setError(response.error);
-      return;
-    }
-    onClose();
+    // Only what the server reads: an edited record also carries balances
+    const { monitor, trackWebsocket, notify } = formData;
+    submit(() =>
+      onSave({
+        name,
+        address: addressValue,
+        monitor,
+        trackWebsocket,
+        notify,
+      })
+    );
   };
 
   const handleFormChange = (field, value) => {
@@ -83,18 +69,10 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
     : "collection or global";
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      TransitionProps={{
-        timeout: 300,
-      }}
-      data-testid="address-dialog"
-    >
+    <SubmitForm onSubmit={handleSave}>
       <DialogTitle>{address ? "Edit Address" : "Add Address"}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
-          {error && <Alert severity="error">{error}</Alert>}
           <TextField
             autoFocus
             label="Name"
@@ -168,6 +146,11 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
           />
         </Box>
       </DialogContent>
+      {error && (
+        <Alert severity="error" sx={{ mx: 3, mt: 1, flexShrink: 0 }}>
+          {error}
+        </Alert>
+      )}
       <DialogActions>
         <Button
           onClick={onClose}
@@ -177,7 +160,7 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
           Cancel
         </Button>
         <Button
-          onClick={handleSave}
+          type="submit"
           variant="contained"
           disabled={saving}
           aria-label="Save address"
@@ -186,6 +169,22 @@ const AddressDialog = ({ open, onClose, address, onSave }) => {
           Save
         </Button>
       </DialogActions>
+    </SubmitForm>
+  );
+};
+
+const AddressDialog = ({ open, ...formProps }) => {
+  const openingKey = useOpeningKey(open);
+  return (
+    <Dialog
+      open={open}
+      onClose={formProps.onClose}
+      TransitionProps={{
+        timeout: 300,
+      }}
+      data-testid="address-dialog"
+    >
+      <AddressForm key={openingKey} {...formProps} />
     </Dialog>
   );
 };

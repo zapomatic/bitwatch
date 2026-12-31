@@ -14,21 +14,10 @@ const logDuplicate = (item) =>
 
 // Add addresses to the queue; `first` puts them ahead of everything waiting
 export default (
-  {
-    address,
-    collectionName,
-    extendedKeyName,
-    descriptorName,
-    testResponse,
-  },
+  { address, collectionName, extendedKeyName, descriptorName },
   { first = false, emit = true } = {}
 ) => {
-  const baseData = {
-    collectionName,
-    extendedKeyName,
-    descriptorName,
-    testResponse,
-  };
+  const baseData = { collectionName, extendedKeyName, descriptorName };
   logger.debug(
     `Enqueuing address ${collectionName}/${
       extendedKeyName || descriptorName || "root"
@@ -63,14 +52,9 @@ export default (
     }
   }
 
-  // testResponse is compared by identity, so it cannot be part of the key.
-  // Every item in the batch shares it, and all falsy values are equal.
-  const response = testResponse || null;
   // The address check saves building a key for every unrelated waiting item
   const batchAddresses = new Set([...batch.values()].map((item) => item.address));
-  const mayMatch = (item) =>
-    batchAddresses.has(item.address) &&
-    (item.testResponse || null) === response;
+  const mayMatch = (item) => batchAddresses.has(item.address);
 
   if (first) {
     // Drop any copy already waiting, so that it is added again at the front

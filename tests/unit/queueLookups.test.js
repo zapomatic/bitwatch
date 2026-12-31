@@ -36,23 +36,6 @@ test("first: true moves waiting copies to the front", () => {
   assert.deepEqual(addresses(), ["a", "b", "c", "d"]);
 });
 
-test("testResponse separates items by identity, and falsy values are equal", () => {
-  const response = { id: 1 };
-  const send = (testResponse, options) =>
-    enqueue({ collectionName: "Main", address: "a", testResponse }, options);
-  send(undefined);
-  send(null);
-  send("");
-  assert.equal(queue.items.length, 1);
-  send(response);
-  send(response);
-  send({ id: 1 });
-  assert.equal(queue.items.length, 3);
-  send(response, { first: true });
-  assert.equal(queue.items.length, 3);
-  assert.equal(queue.items[0].testResponse, response);
-});
-
 test("the same address in other keys and oddly named collections stays separate", () => {
   const address = records("a");
   memory.db.collections = {
@@ -89,9 +72,9 @@ test("the same address in other keys and oddly named collections stays separate"
   );
 });
 
-test("remove drops every copy whatever its testResponse", () => {
+test("remove drops every copy of an address", () => {
   enqueue({ collectionName: "Main" });
-  enqueue({ collectionName: "Main", address: "a", testResponse: "stub" });
+  queue.items.push({ ...queue.items[0] });
   remove([{ address: "a", collectionName: "Main" }]);
   assert.deepEqual(addresses(), ["b", "c"]);
 });

@@ -1,6 +1,12 @@
 import { expect } from "@playwright/test";
 import findAndClick from "../lib/findAndClick.js";
 
+const expandToggle = (page, name) =>
+  page
+    .locator("tr.collection-row", { has: page.getByTestId(`${name}-name`) })
+    .locator("button")
+    .first();
+
 const addCollection = async (page, name) => {
   await findAndClick(page, "new-collection-button");
   const input = page.locator('.crystal-input[aria-label="Collection Name"]');
@@ -8,6 +14,15 @@ const addCollection = async (page, name) => {
   await input.fill(name);
   await input.press("Enter");
   await expect(page.getByText(name)).toBeVisible();
+  // A new collection opens straight away, showing its quick add actions
+  const row = page.locator("tr.collection-row", { has: page.getByTestId(`${name}-name`) });
+  await expect(expandToggle(page, name)).toHaveAttribute("aria-expanded", "true");
+  // The expanded details are the row that follows it
+  const detail = row.locator("xpath=following-sibling::tr[1]");
+  await expect(detail.getByText("This collection has no addresses yet.")).toBeVisible();
+  for (const suffix of ["add-address", "add-extended-key", "add-descriptor"]) {
+    await expect(page.getByTestId(`${name}-empty-${suffix}`)).toBeVisible();
+  }
   console.log(`Created collection: ${name}`);
 };
 
@@ -26,16 +41,13 @@ const storedExpandedStates = (page) =>
     JSON.parse(window.localStorage.getItem("bitwatch_expanded_collections") || "{}")
   );
 
-const expandToggle = (page, name) =>
-  page
-    .locator("tr.collection-row", { has: page.getByTestId(`${name}-name`) })
-    .locator("button")
-    .first();
-
-// Collapsing needs two clicks: an untouched empty collection starts closed
+// New collections start open, so one click saves the collapsed state
 const saveCollapsedState = async (page, name) => {
-  await expandToggle(page, name).click();
-  await expandToggle(page, name).click();
+  const toggle = expandToggle(page, name);
+  if ((await toggle.getAttribute("aria-expanded")) === "true") {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 };
 
 // On a phone the New Collection actions must not scroll off-screen (issue #238)

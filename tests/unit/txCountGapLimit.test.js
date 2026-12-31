@@ -227,7 +227,7 @@ for (const kind of ["descriptor", "extended key"]) {
     assert.deepEqual(derived.map((a) => a.queued), [true, true]);
     assert.deepEqual(
       queue.items,
-      derived.map((a) => ({ ...location, testResponse: undefined, address: a.address }))
+      derived.map((a) => ({ ...location, address: a.address }))
     );
     queue.items = [];
   });

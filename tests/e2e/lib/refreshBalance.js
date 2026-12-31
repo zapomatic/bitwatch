@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import findAndClick from "./findAndClick.js";
 import verifyBalance from "./verifyBalance.js";
 import ensureExpanded from "./ensureExpanded.js";
+import { mockApi } from "./ports.js";
 
 // Helper to convert Bitcoin string to satoshis
 const btcToSats = (btcStr) => {
@@ -70,7 +71,7 @@ export default async (page, address, expectedBalances, parentKey = null) => {
   const refreshButton = page.getByTestId(`${address}-refresh-button`);
   await expect(refreshButton).toBeVisible();
 
-  // Only set test response and wait if any expected balance is non-zero
+  // Only seed the mock API if any expected balance is non-zero
   const isCustomBalance = Object.values(expectedBalances).some(
     (v) => v !== "0.00000000 ₿"
   );
@@ -78,10 +79,11 @@ export default async (page, address, expectedBalances, parentKey = null) => {
   if (isCustomBalance) {
     const testResponseString = JSON.stringify(testResponse);
     console.log("Setting test response for", address, testResponseString);
-    await page.evaluate((response) => {
-      window.__TEST_RESPONSE__ = response;
-      window.__TEST_RESPONSE_USED__ = false;
-    }, testResponseString);
+    // The mock API keeps this response and serves it to later requests
+    const seeded = await page.request.get(`${mockApi}/api/address/${address}`, {
+      headers: { "x-test-response": testResponseString },
+    });
+    expect(seeded.ok()).toBe(true);
   }
 
   // Click the refresh button and wait for loading state
@@ -98,14 +100,6 @@ export default async (page, address, expectedBalances, parentKey = null) => {
     .waitFor({ state: "hidden" });
 
   console.log("Refreshed balance for", address);
-
-  if (isCustomBalance) {
-    console.log("Waiting for test response to be marked as used");
-    // Wait for the test response to be marked as used
-    await page.waitForFunction(() => window.__TEST_RESPONSE_USED__, {
-      timeout: 5000,
-    });
-  }
 
   // console.log(
   //   "Debug - Calling verifyBalance with expectedBalances:",

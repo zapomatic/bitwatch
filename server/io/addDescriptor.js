@@ -5,6 +5,7 @@ import { countsError, resolveCounts } from "../lib/derivationCounts.js";
 import enqueue from "../lib/queue/enqueue.js";
 import { hasPrivateKey, PRIVATE_KEY_ERROR } from "../lib/extendedKeyUtils.js";
 import { trim, trimFields } from "../lib/trimFields.js";
+import queue from "../lib/queue/index.js";
 
 export default async ({ data: request, io }) => {
   const data = trimFields(request, ["name", "descriptor"]);
@@ -27,15 +28,16 @@ export default async ({ data: request, io }) => {
     return { error: "Missing required fields" };
   }
 
-  // Check if descriptor already exists
-  if (
-    memory.db.collections[data.collectionName]?.descriptors?.some(
-      (d) =>
-        trim(d.name) === data.name || trim(d.descriptor) === data.descriptor
-    )
-  ) {
-    logger.error("Descriptor with this name or key already exists");
-    return { error: "Descriptor with this name or key already exists" };
+  // Check if descriptor already exists. Two branches of one xpub are separate
+  // descriptors, so only a repeated name or descriptor string is a collision.
+  const existing = memory.db.collections[data.collectionName]?.descriptors ?? [];
+  if (existing.some((d) => trim(d.name) === data.name)) {
+    logger.error("A descriptor with this name already exists");
+    return { error: "A descriptor with this name already exists" };
+  }
+  if (existing.some((d) => trim(d.descriptor) === data.descriptor)) {
+    logger.error("This descriptor already exists in this collection");
+    return { error: "This descriptor already exists in this collection" };
   }
 
   // Get all addresses in one batch
@@ -86,11 +88,17 @@ export default async ({ data: request, io }) => {
   }
 
   // Enqueue addresses for balance checking
-  enqueue({
-    collectionName: data.collectionName,
-    descriptorName: data.name,
-  });
+  enqueue(
+    {
+      collectionName: data.collectionName,
+      descriptorName: data.name,
+    },
+    { emit: false }
+  );
 
-  io.emit("updateState", { collections: memory.db.collections });
+  io.emit("updateState", {
+    collections: memory.db.collections,
+    queueLength: queue.items.length,
+  });
   return { success: true };
 };

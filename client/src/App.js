@@ -1,7 +1,3 @@
-import "@fontsource/roboto-mono/300.css";
-import "@fontsource/roboto-mono/400.css";
-import "@fontsource/roboto-mono/500.css";
-import "@fontsource/roboto-mono/700.css";
 import { styled } from "@mui/material/styles";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import Addresses from "./Addresses/index.js";
@@ -13,7 +9,8 @@ import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import MuiAppBar from "@mui/material/AppBar";
 import Paper from "@mui/material/Paper";
-import React, { useState } from "react";
+import Tooltip from "@mui/material/Tooltip";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Settings as SettingsIcon,
   List as WatchListIcon,
@@ -100,9 +97,9 @@ const darkTheme = createTheme({
 });
 
 const PAGES = {
-  "/": Addresses,
-  "/integrations": Integrations,
-  "/config": Configuration,
+  "/": { title: "Watch List", Page: Addresses },
+  "/integrations": { title: "Integrations", Page: Integrations },
+  "/config": { title: "Configuration", Page: Configuration },
 };
 
 function NotFound({ path, onHome }) {
@@ -124,18 +121,32 @@ function AppContent() {
   const [version, setVersion] = useState("");
   const [path, navigate] = usePath();
   // Addresses typed by hand match regardless of case
-  const Page = PAGES[path.toLowerCase()];
+  const { title = "Page not found", Page } = PAGES[path.toLowerCase()] ?? {};
+  const mainRef = useRef(null);
+
+  useEffect(() => {
+    document.title = `${title} — Bitwatch`;
+  }, [title]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-      <CssBaseline />
-      <AppBar position="absolute">
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        // Follows mobile browser toolbars where supported
+        "@supports (height: 100dvh)": { height: "100dvh" },
+        overflow: "hidden",
+      }}
+    >
+      <AppBar position="static" sx={{ flexShrink: 0 }}>
         <Toolbar sx={{ pr: "24px", minHeight: "48px !important" }}>
           <img
             src="/bitwatch-512-transparent.png"
             alt=""
             width="32"
             height="32"
+            style={{ marginRight: 10 }}
           />
           <Typography
             component="h1"
@@ -179,61 +190,69 @@ function AppContent() {
             aria-label="Primary"
             sx={{ display: "flex", gap: 1, alignItems: "center" }}
           >
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Watch List"
-              aria-current={path.toLowerCase() === "/" ? "page" : undefined}
-              title="Watch List"
-              data-testid="watch-list-button"
-            >
-              <WatchListIcon />
-            </IconButton>
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/integrations")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Integrations"
-              aria-current={
-                path.toLowerCase() === "/integrations" ? "page" : undefined
-              }
-              title="Integrations"
-              data-testid="integrations-button"
-            >
-              <IntegrationIcon />
-            </IconButton>
-            <IconButton
-              color="inherit"
-              onClick={() => navigate("/config")}
-              className="header-nav-icon"
-              size="small"
-              aria-label="Settings"
-              aria-current={
-                path.toLowerCase() === "/config" ? "page" : undefined
-              }
-              title="Settings"
-              data-testid="settings-button"
-            >
-              <SettingsIcon />
-            </IconButton>
+            <Tooltip title="Watch List">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Watch List"
+                aria-current={path.toLowerCase() === "/" ? "page" : undefined}
+                data-testid="watch-list-button"
+              >
+                <WatchListIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Integrations">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/integrations")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Integrations"
+                aria-current={
+                  path.toLowerCase() === "/integrations" ? "page" : undefined
+                }
+                data-testid="integrations-button"
+              >
+                <IntegrationIcon />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Settings">
+              <IconButton
+                color="inherit"
+                onClick={() => navigate("/config")}
+                className="header-nav-icon"
+                size="small"
+                aria-label="Settings"
+                aria-current={
+                  path.toLowerCase() === "/config" ? "page" : undefined
+                }
+                data-testid="settings-button"
+              >
+                <SettingsIcon />
+              </IconButton>
+            </Tooltip>
           </Box>
         </Toolbar>
       </AppBar>
       <Box
         component="main"
+        ref={mainRef}
+        tabIndex={-1}
         sx={{
+          "&:focus": { outline: "none" },
           backgroundColor: (theme) =>
             theme.palette.mode === "light"
               ? theme.palette.grey[100]
               : "var(--theme-background)",
-          flexGrow: 1,
-          height: "100vh",
+          flex: 1,
+          minHeight: 0,
           overflow: "auto",
-          pt: 5,
-          pb: { xs: 14, sm: 12, md: 7 },
+          // Keeps the ring of a focused control clear of the edges too
+          scrollPaddingBlock: "8px",
+          pt: 2,
+          pb: 2,
         }}
       >
         <Container maxWidth="lg" sx={{ mt: 2, mb: 2, px: { xs: 2, sm: 3 } }}>
@@ -251,7 +270,14 @@ function AppContent() {
                 {Page ? (
                   <Page />
                 ) : (
-                  <NotFound path={path} onHome={() => navigate("/")} />
+                  <NotFound
+                    path={path}
+                    onHome={() => {
+                      navigate("/");
+                      // The button unmounts here, so move focus to <main>
+                      mainRef.current?.focus();
+                    }}
+                  />
                 )}
               </Paper>
             </Grid>
@@ -266,7 +292,7 @@ function AppContent() {
 function App() {
   return (
     <ThemeProvider theme={darkTheme}>
-      <CssBaseline />
+      <CssBaseline enableColorScheme />
       <div className="App">
         <AppContent />
       </div>

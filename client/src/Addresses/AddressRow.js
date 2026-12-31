@@ -61,13 +61,6 @@ const AddressRow = ({
       message: `Refreshing balance for ${address.name}...`,
       severity: "info",
     });
-    // Get test response from window context if it exists
-    let testResponse = undefined;
-    if (window.__TEST_RESPONSE__) {
-      testResponse = window.__TEST_RESPONSE__;
-      window.__TEST_RESPONSE_USED__ = true;
-      window.__TEST_RESPONSE__ = undefined;
-    }
     socketIO.emit(
       "refreshBalance",
       {
@@ -75,7 +68,6 @@ const AddressRow = ({
         descriptorName,
         extendedKeyName,
         address: address.address,
-        testResponse,
       },
       (response) => {
         setIsRefreshing(false);
@@ -291,6 +283,7 @@ const AddressRow = ({
           {hasBalanceChanges && (
             <IconButtonStyled
               size="small"
+              variant="success"
               onClick={handleSaveExpected}
               icon={<CheckIcon fontSize="small" />}
               data-testid={`${testId}-accept-button`}
