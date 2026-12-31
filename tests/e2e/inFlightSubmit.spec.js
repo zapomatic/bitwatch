@@ -76,18 +76,94 @@ test("confirming a delete sends one request", async ({ page }) => {
   expect(sent).toHaveLength(1);
 });
 
-test("confirming an import sends one request", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("Savings-name")).toBeVisible();
+const chooseImport = async (page, data) => {
   await page.locator("#import-file").setInputFiles({
     name: "collections.json",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ collections })),
+    buffer: Buffer.from(JSON.stringify({ collections: data })),
   });
+};
+
+test("confirming an import sends one request", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("Savings-name")).toBeVisible();
+  await chooseImport(page, collections);
   const confirm = page.getByRole("button", { name: "Import", exact: true }).last();
   await expectSingleSend(confirm, () => confirm.click());
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(sent).toHaveLength(1);
+});
+
+test("a successful delete closes its dialog", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("Savings-delete-button").click();
+  const dialog = page.getByTestId("delete-confirmation-dialog");
+  await page.getByTestId("delete-confirmation-confirm").click();
+  await expect.poll(() => sent.length).toBe(1);
+  sent[0].reply({ success: true });
+  await expect(page.getByText("Successfully deleted")).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("a successful import closes its dialog", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("Savings-name")).toBeVisible();
+  await chooseImport(page, collections);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  sent[0].reply({ success: true });
+  await expect(page.getByText("Collections imported successfully")).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("a late delete reply leaves a newer confirmation open", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("Savings-delete-button").click();
+  await page.getByTestId("delete-confirmation-confirm").click();
+  await expect.poll(() => sent.length).toBe(1);
+  await page.getByTestId("delete-confirmation-cancel").click();
+  await expect(page.getByTestId("delete-confirmation-dialog")).toBeHidden();
+
+  await page.getByTestId("Stored-delete-button").click();
+  const dialog = page.getByTestId("delete-confirmation-dialog");
+  const confirm = page.getByTestId("delete-confirmation-confirm");
+  await expect(dialog).toContainText('Delete collection "Stored"');
+  await expect(confirm).toBeDisabled();
+  sent[0].reply({ success: true });
+  await expect(page.getByText("Successfully deleted")).toBeVisible();
+  // Longer than the dialog's fade, so a wrong close would have finished
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Delete collection "Stored"');
+  await expect(confirm).toBeEnabled();
+});
+
+test("a late import reply leaves a newer import dialog open", async ({ page }) => {
+  const other = { Other: { addresses: [] } };
+  await page.goto("/");
+  await expect(page.getByTestId("Savings-name")).toBeVisible();
+  await chooseImport(page, collections);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await chooseImport(page, other);
+  await expect(dialog).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "Import", exact: true });
+  await expect(confirm).toBeDisabled();
+  sent[0].reply({ success: true });
+  await expect(page.getByText("Collections imported successfully")).toBeVisible();
+  // Longer than the dialog's fade, so a wrong close would have finished
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  await expect(confirm).toBeEnabled();
+
+  await confirm.click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].data.collections).toEqual(other);
 });
 
 test("saving integrations sends one request", async ({ page }) => {
