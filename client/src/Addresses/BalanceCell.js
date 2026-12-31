@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { Box, Typography, Tooltip } from "@mui/material";
 import {
   Check as CheckIcon,
@@ -119,23 +119,19 @@ const BalanceCell = ({
               ? "—"
               : formatSatoshis(actualValue, displayBtc)}
           </Box>
-          <Tooltip title={queued ? "Balance update queued" : ""}>
-            <RefreshIcon
-              className="crystal-text-secondary"
-              sx={{
-                fontSize: "1rem",
-                visibility: queued ? "visible" : "hidden",
-                animation: queued ? "spin 1s linear infinite" : "none",
-                "@media (prefers-reduced-motion: reduce)": {
-                  animation: "none",
-                },
-                "@keyframes spin": {
-                  "0%": { transform: "rotate(0deg)" },
-                  "100%": { transform: "rotate(360deg)" },
-                },
-              }}
-            />
-          </Tooltip>
+          {queued ? (
+            <Tooltip title="Balance update queued">
+              <RefreshIcon
+                className="crystal-text-secondary balance-queued-icon"
+                sx={{ fontSize: "1rem" }}
+              />
+            </Tooltip>
+          ) : (
+            // Address rows hold the icon's place so the columns do not shift
+            monitor && (
+              <span className="balance-queued-spacer" aria-hidden="true" />
+            )
+          )}
           {!pending && !error && diff !== 0 && (
             <Typography
               component="span"
@@ -178,4 +174,4 @@ const BalanceCell = ({
   );
 };
 
-export default BalanceCell;
+export default memo(BalanceCell);

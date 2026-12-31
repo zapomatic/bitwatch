@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import {
   Table,
   TableHead,
@@ -81,4 +81,4 @@ const AddressTable = ({
   );
 };
 
-export default AddressTable;
+export default memo(AddressTable);
