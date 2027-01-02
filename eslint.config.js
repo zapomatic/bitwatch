@@ -1,6 +1,6 @@
 import eslint from "@eslint/js";
-import reactPlugin from "eslint-plugin-react";
 import reactHooksPlugin from "eslint-plugin-react-hooks";
+import localRules from "./scripts/eslint-rules.js";
 
 export default [
   {
@@ -52,16 +52,14 @@ export default [
       },
     },
     plugins: {
-      react: reactPlugin,
+      local: localRules,
       "react-hooks": reactHooksPlugin,
     },
     rules: {
       // React rules
-      "react/react-in-jsx-scope": "off",
-      "react/prop-types": "off",
-      "react/jsx-uses-vars": "error",
+      "local/jsx-uses-vars": "error",
       // Without a type, a button submits the form around it
-      "react/button-has-type": "error",
+      "local/button-has-type": "error",
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
 
@@ -75,11 +73,6 @@ export default [
         },
       ],
       "no-empty-pattern": "off",
-    },
-    settings: {
-      react: {
-        version: "detect",
-      },
     },
   },
   // The Docker image installs without development dependencies, so a server
