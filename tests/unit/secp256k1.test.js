@@ -1,0 +1,140 @@
+import "./setup-data-dir.js";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { test } from "node:test";
+import * as ecc from "tiny-secp256k1";
+import {
+  isPoint,
+  isXOnlyPoint,
+  pointAddScalar,
+  xOnlyPointAddTweak,
+} from "../../server/lib/secp256k1.js";
+
+const hex = (text) => Buffer.from(text, "hex");
+const scalar = (n) => hex(n.toString(16).padStart(64, "0"));
+
+const FIELD_PRIME = 2n ** 256n - 2n ** 32n - 977n;
+const ORDER = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+
+// The x coordinates of G, 2G and 3G. The y coordinate of each is even.
+const G = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+const G2 = "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+const G3 = "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+
+// [point, tweak, point + tweak * G, or null when that is not a key]
+const additions = [
+  ["an ordinary addition", `02${G2}`, 1n, `02${G3}`],
+  ["a point added to itself", `02${G}`, 1n, `02${G2}`],
+  ["a tweak of 0", `03${G2}`, 0n, `03${G2}`],
+  ["an odd point", `03${G}`, 2n, `02${G}`],
+  ["a result with an odd y", `03${G3}`, 1n, `03${G2}`],
+  ["the largest tweak", `02${G2}`, ORDER - 1n, `02${G}`],
+  ["opposite points", `02${G}`, ORDER - 1n, null],
+  ["opposite points, odd first", `03${G}`, 1n, null],
+  ["a tweak of the group order", `02${G}`, ORDER, null],
+  ["a tweak above the group order", `02${G}`, ORDER + 1n, null],
+  ["the largest 32-byte tweak", `02${G}`, 2n ** 256n - 1n, null],
+];
+
+const X_OFF_CURVE = scalar(5n);
+const refusedX = {
+  "an x that is not on the curve": X_OFF_CURVE,
+  "x = 0": scalar(0n),
+  "x = the field prime": scalar(FIELD_PRIME),
+  // 1 is on the curve, so this passes if x is reduced instead of refused
+  "x = the field prime + 1": scalar(FIELD_PRIME + 1n),
+  "the largest 32-byte x": scalar(2n ** 256n - 1n),
+};
+
+test("adds a multiple of the generator to a public key", () => {
+  for (const [name, point, tweak, sum] of additions) {
+    assert.deepEqual(pointAddScalar(hex(point), scalar(tweak)), sum && hex(sum), name);
+  }
+});
+
+test("adds a multiple of the generator to an x-only key, taking its y as even", () => {
+  for (const [name, point, tweak, sum] of additions) {
+    if (!point.startsWith("02")) continue;
+    const expected = sum && hex(sum.slice(2));
+    assert.deepEqual(xOnlyPointAddTweak(hex(point.slice(2)), scalar(tweak)), expected, name);
+  }
+});
+
+test("accepts a compressed key on the curve only", () => {
+  for (const key of [`02${G}`, `03${G}`, `02${scalar(1n).toString("hex")}`]) {
+    assert.equal(isPoint(hex(key)), true, key);
+  }
+  const refused = {
+    "no bytes": "",
+    "the point at infinity": "00",
+    "prefix 00": `00${G}`,
+    "prefix 01": `01${G}`,
+    "prefix 04": `04${G}`,
+    "prefix 05": `05${G}`,
+    "an x-only key": G,
+    "an extra byte": `02${G}00`,
+    "an uncompressed key": `04${G}483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8`,
+  };
+  for (const [reason, x] of Object.entries(refusedX)) {
+    refused[reason] = `02${x.toString("hex")}`;
+  }
+  for (const [reason, key] of Object.entries(refused)) {
+    assert.equal(isPoint(hex(key)), false, reason);
+    assert.equal(pointAddScalar(hex(key), scalar(1n)), null, reason);
+  }
+});
+
+test("accepts an x-only key on the curve only", () => {
+  assert.equal(isXOnlyPoint(hex(G)), true);
+  const refused = { ...refusedX, "no bytes": hex(""), "a compressed key": hex(`02${G}`) };
+  for (const [reason, key] of Object.entries(refused)) {
+    assert.equal(isXOnlyPoint(key), false, reason);
+    assert.equal(xOnlyPointAddTweak(key, scalar(1n)), null, reason);
+  }
+});
+
+// --- Comparison with tiny-secp256k1 ------------------------------------------
+
+// It throws on input that is out of range, where this module returns null
+const orNull = (compute) => {
+  try {
+    const result = compute();
+    return result && Buffer.from(result.xOnlyPubkey ?? result);
+  } catch {
+    return null;
+  }
+};
+
+const assertSameSum = (publicKey, tweak) => {
+  const context = `${publicKey.toString("hex")} + ${tweak.toString("hex")}`;
+  const x = publicKey.subarray(1);
+  const sum = pointAddScalar(publicKey, tweak);
+  assert.deepEqual(sum, orNull(() => ecc.pointAddScalar(publicKey, tweak, true)), context);
+  assert.deepEqual(
+    xOnlyPointAddTweak(x, tweak),
+    orNull(() => ecc.xOnlyPointAddTweak(x, tweak)),
+    context
+  );
+  return sum;
+};
+
+test("matches tiny-secp256k1 on random keys, half of them not on the curve", () => {
+  let onCurve = 0;
+  for (let round = 0; round < 1000; round++) {
+    const x = randomBytes(32);
+    const publicKey = Buffer.concat([Buffer.from([2 + (round % 2)]), x]);
+    assert.equal(isPoint(publicKey), ecc.isPoint(publicKey), publicKey.toString("hex"));
+    assert.equal(isXOnlyPoint(x), ecc.isXOnlyPoint(x), x.toString("hex"));
+    if (assertSameSum(publicKey, randomBytes(32))) onCurve++;
+  }
+  assert.ok(onCurve > 300 && onCurve < 700, `${onCurve} keys were on the curve`);
+});
+
+test("matches tiny-secp256k1 when a random key meets itself or its opposite", () => {
+  for (let round = 0; round < 100; round++) {
+    const k = randomBytes(32);
+    const publicKey = Buffer.from(ecc.pointFromScalar(k, true));
+    assert.ok(assertSameSum(publicKey, k));
+    assert.equal(assertSameSum(publicKey, Buffer.from(ecc.privateNegate(k))), null);
+  }
+});

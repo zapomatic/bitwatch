@@ -83,10 +83,13 @@ export default [
       "no-restricted-imports": [
         "error",
         {
-          paths: ["bip32", "bitcoinjs-lib", "bs58check"].map((name) => ({
-            name,
-            message: "Use server/lib/bitcoin.js. This is only a test dependency.",
-          })),
+          paths: ["bip32", "bitcoinjs-lib", "bs58check", "tiny-secp256k1"].map(
+            (name) => ({
+              name,
+              message:
+                "Use server/lib/bitcoin.js. This is only a test dependency.",
+            })
+          ),
         },
       ],
     },

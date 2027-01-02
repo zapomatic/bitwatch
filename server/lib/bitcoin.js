@@ -1,8 +1,12 @@
 // The Bitcoin encodings that Bitwatch needs: extended public keys and mainnet
-// addresses. Nothing here signs or accepts a private key. The elliptic curve
-// arithmetic stays in tiny-secp256k1.
+// addresses. Nothing here signs or accepts a private key.
 import { createHash, createHmac } from "node:crypto";
-import * as ecc from "tiny-secp256k1";
+import {
+  isPoint,
+  isXOnlyPoint,
+  pointAddScalar,
+  xOnlyPointAddTweak,
+} from "./secp256k1.js";
 
 const digest = (algorithm, parts) =>
   parts.reduce((hash, part) => hash.update(part), createHash(algorithm)).digest();
@@ -168,9 +172,9 @@ export const p2wsh = (script) => encodeSegwitAddress(0, sha256(script));
 // a script tree, so an already tweaked output key must not be passed here
 export const p2tr = (internalKey) => {
   const tag = sha256("TapTweak");
-  const output = ecc.xOnlyPointAddTweak(internalKey, sha256(tag, tag, internalKey));
-  if (!output) throw new Error("Cannot tweak the Taproot key");
-  return encodeSegwitAddress(1, output.xOnlyPubkey);
+  const outputKey = xOnlyPointAddTweak(internalKey, sha256(tag, tag, internalKey));
+  if (!outputKey) throw new Error("Cannot tweak the Taproot key");
+  return encodeSegwitAddress(1, outputKey);
 };
 
 // Whether the text is a mainnet address that can receive bitcoin
@@ -178,7 +182,7 @@ export const isAddress = (text) => {
   const segwit = decodeSegwitAddress(text);
   if (segwit) {
     const { version, program } = segwit;
-    return version !== 1 || (program.length === 32 && ecc.isXOnlyPoint(program));
+    return version !== 1 || (program.length === 32 && isXOnlyPoint(program));
   }
   try {
     const payload = base58checkDecode(text);
@@ -216,7 +220,7 @@ export const parseExtendedPublicKey = (text) => {
     throw new Error("Invalid extended public key");
   }
   const publicKey = data.subarray(45);
-  if (!ecc.isPoint(publicKey)) throw new Error("Invalid extended public key");
+  if (!isPoint(publicKey)) throw new Error("Invalid extended public key");
   return { depth, chainCode: data.subarray(13, 45), publicKey };
 };
 
@@ -232,11 +236,11 @@ export const deriveChild = ({ depth, chainCode, publicKey }, index) => {
     .update(publicKey)
     .update(childNumber)
     .digest();
-  const child = ecc.pointAddScalar(publicKey, hmac.subarray(0, 32), true);
+  const child = pointAddScalar(publicKey, hmac.subarray(0, 32));
   if (!child) throw new Error(`There is no key at index ${index}`);
   return {
     depth: depth + 1,
     chainCode: hmac.subarray(32),
-    publicKey: Buffer.from(child),
+    publicKey: child,
   };
 };
