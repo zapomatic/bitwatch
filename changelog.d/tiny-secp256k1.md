@@ -1,1 +1,0 @@
-- Updated the package that does the key arithmetic behind addresses from an extended key or descriptor, which clears its known security warning. Bitwatch never used the affected function, and your addresses stay the same.
