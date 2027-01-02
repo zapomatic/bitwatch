@@ -5,9 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as bitcoin from "bitcoinjs-lib";
-import * as ecc from "tiny-secp256k1";
+import { taprootLiterals } from "../../test-data/fixed-keys.js";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-taproot-"));
 process.env.DATA_DIR = dataDir; // must be set before memory.js loads
@@ -45,14 +43,8 @@ const TAPROOT_CHANGE =
 // The first is quoted from issue #77, the second encodes BIP86's internal_key.
 const OLD_TAPROOT = [
   "bc1pej9yh3jd39aam30mctm8paaghg9nsemezpk0zg3udlza0nt0cy2sqvps98",
-  bitcoin.address.toBech32(
-    Buffer.from(
-      "83dfe85a3151d2517290da461fe2815591ef69f2b18a2ce63f01697a8b313145",
-      "hex"
-    ),
-    1,
-    "bc"
-  ),
+  // BIP86's internal_key encoded as a version-1 address, recorded from bitcoinjs-lib
+  taprootLiterals.bip86Internal,
 ];
 
 const vectors = [
@@ -201,21 +193,19 @@ test("repairs only addresses that are the old derivation of the same entry", () 
 });
 
 test("repairs a saved Taproot descriptor without a wildcard", () => {
-  bitcoin.initEccLib(ecc);
-  const node = BIP32Factory(ecc).fromBase58(XPUB_86).derive(0);
-  const internalPubkey = Buffer.from(node.publicKey.subarray(1));
-  const old = bitcoin.address.toBech32(internalPubkey, 1, "bc");
-  const { address } = bitcoin.payments.p2tr({ internalPubkey });
+  // XPUB_86 at /0, recorded from bitcoinjs-lib: the internal key as a version-1
+  // address, and the tweaked Taproot address that repair should store.
+  const { untweakedChild, tweakedChild } = taprootLiterals;
   const desc = {
     name: "tr",
     descriptor: `tr(${XPUB_86}/0)`,
-    addresses: [record(old, 0), record(old, 1)],
+    addresses: [record(untweakedChild, 0), record(untweakedChild, 1)],
   };
 
   assert.equal(repairTaprootAddresses({ Wallet: { descriptors: [desc] } }), 2);
   assert.deepEqual(desc.addresses, [
-    repairedRecord(address, 0),
-    repairedRecord(address, 1),
+    repairedRecord(tweakedChild, 0),
+    repairedRecord(tweakedChild, 1),
   ]);
 });
 

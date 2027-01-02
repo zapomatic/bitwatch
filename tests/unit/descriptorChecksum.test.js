@@ -1,11 +1,10 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { masterPublic } from "../../test-data/fixed-keys.js";
 import { deriveAddresses } from "../../server/lib/descriptors.js";
 
-const key = BIP32Factory(ecc).fromSeed(Buffer.alloc(32, 1)).neutered().toBase58();
+const key = masterPublic[1];
 
 test("a trailing checksum does not change derived addresses", () => {
   for (const descriptor of [

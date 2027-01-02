@@ -75,8 +75,8 @@ export default [
       "no-empty-pattern": "off",
     },
   },
-  // The Docker image installs without development dependencies, so a server
-  // import of one would pass every test and only fail there
+  // These packages were removed. Server code uses server/lib/bitcoin.js, and the
+  // Docker image would not have them even if a test did.
   {
     files: ["server/**/*.js"],
     rules: {
@@ -86,8 +86,7 @@ export default [
           paths: ["bip32", "bitcoinjs-lib", "bs58check", "tiny-secp256k1"].map(
             (name) => ({
               name,
-              message:
-                "Use server/lib/bitcoin.js. This is only a test dependency.",
+              message: `Use server/lib/bitcoin.js. ${name} was removed.`,
             })
           ),
         },

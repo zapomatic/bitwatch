@@ -1,13 +1,10 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { account84 } from "../../test-data/fixed-keys.js";
 import { deriveAddress } from "../../server/lib/descriptors.js";
 
-const bip32 = BIP32Factory(ecc);
-const root = bip32.fromSeed(Buffer.alloc(32, 7));
-const accountXpub = root.derivePath("m/84'/0'/0'").neutered().toBase58();
+const accountXpub = account84[7];
 const hardenedMessage = /Hardened step .* cannot follow an extended key/;
 
 test("rejects a hardened marker after the xpub instead of deriving an unhardened branch", () => {

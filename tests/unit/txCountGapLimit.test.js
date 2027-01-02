@@ -5,8 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { after, mock, test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { masterPublic } from "../../test-data/fixed-keys.js";
 
 // Point the database at a scratch directory before memory.js loads it.
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-txcount-"));
@@ -38,8 +37,7 @@ const { default: editDescriptor } = await import(
 const { default: deleteHandler } = await import("../../server/io/delete.js");
 const { default: socketIO } = await import("../../server/io/index.js");
 
-const bip32 = BIP32Factory(ecc);
-const xpub = bip32.fromSeed(Buffer.alloc(32, 7)).neutered().toBase58();
+const xpub = masterPublic[7];
 const descriptor = `wpkh(${xpub}/0/*)`;
 const zero = { chain_in: 0, chain_out: 0, mempool_in: 0, mempool_out: 0 };
 

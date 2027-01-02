@@ -1,17 +1,15 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { master1Child7, masterPublic } from "../../test-data/fixed-keys.js";
 import socketIO from "../../server/io/index.js";
 import addExtendedKey from "../../server/io/addExtendedKey.js";
 import editExtendedKey from "../../server/io/editExtendedKey.js";
 import memory from "../../server/lib/memory.js";
 import queue from "../../server/lib/queue/index.js";
 
-const root = BIP32Factory(ecc).fromSeed(Buffer.alloc(32, 1));
-const key = root.neutered().toBase58();
-const otherKey = root.derive(7).neutered().toBase58();
+const key = masterPublic[1];
+const otherKey = master1Child7;
 const io = { emit() {} };
 
 const setup = async (context) => {
