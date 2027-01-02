@@ -1,11 +1,7 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
-import { randomBytes, randomInt } from "node:crypto";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as reference from "bitcoinjs-lib";
-import bs58check from "bs58check";
-import * as ecc from "tiny-secp256k1";
+import reference from "../../test-data/bitcoin-reference.json" with { type: "json" };
 import {
   base58checkDecode,
   base58checkEncode,
@@ -233,118 +229,129 @@ test("refuses multisig scripts that it cannot build", () => {
   );
 });
 
-// --- Comparison with bip32, bitcoinjs-lib and bs58check ----------------------
-
-const bip32 = BIP32Factory(ecc);
-reference.initEccLib(ecc);
-const { p2ms, ...payments } = reference.payments;
-
-const singleKey = {
-  p2pkh: (pubkey) => payments.p2pkh({ pubkey }),
-  p2wpkh: (pubkey) => payments.p2wpkh({ pubkey }),
-  "p2sh-p2wpkh": (pubkey) =>
-    payments.p2sh({ redeem: payments.p2wpkh({ pubkey }) }),
-  p2tr: (pubkey) => payments.p2tr({ internalPubkey: pubkey.subarray(1) }),
-};
-const multisig = {
-  p2sh: (redeem) => payments.p2sh({ redeem }),
-  p2wsh: (redeem) => payments.p2wsh({ redeem }),
-  "p2sh-p2wsh": (redeem) =>
-    payments.p2sh({ redeem: payments.p2wsh({ redeem }) }),
-};
-const VERSIONS = ["0488b21e", "049d7cb2", "0295b43f", "04b24746", "02aa7ed3"];
-
-const isReferenceAddress = (text) => {
-  try {
-    reference.address.toOutputScript(text);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-// Typing mistakes: a changed, missing, doubled or swapped character, or its case
-const damage = (text) => {
-  const at = randomInt(text.length);
-  const [before, character, after] = [text.slice(0, at), text[at], text.slice(at + 1)];
-  const other = "qpzry9x8gf2tvdw0s3jn54khce6mua7lABC1"[randomInt(36)];
-  return [
-    before + other + after,
-    before + after,
-    before + character + character + after,
-    before + after.slice(0, 1) + character + after.slice(1),
-    before + character.toUpperCase() + after,
-    text.toUpperCase(),
-  ];
-};
-
-test("matches the reference packages on random keys", (t) => {
-  t.mock.method(console, "warn", () => {}); // the reference warns on version 2+
-  for (let round = 0; round < 40; round++) {
-    const seeds = Array.from({ length: 16 }, () => randomBytes(32));
-    const index = randomInt(2 ** 31);
-    const context = `seed ${seeds[0].toString("hex")}, index ${index}`;
-    const accounts = seeds.map((seed) => bip32.fromSeed(seed).neutered());
-
-    // The same key under each SLIP-132 prefix
-    const payload = base58checkDecode(accounts[0].toBase58());
-    assert.deepEqual(payload, Buffer.from(bs58check.decode(accounts[0].toBase58())));
-    for (const version of VERSIONS) {
+// Recorded from bip32 4.0.0, bitcoinjs-lib 6.1.10 and bs58check 4.0.0.
+// The note in test-data/bitcoin-reference.json says how. Forty rounds is one
+// run of the old random comparison; the edges are the indexes and sizes a
+// single run can miss. Do not replace an expected value with this module's output.
+test("matches the recorded reference on keys, children and every address type", () => {
+  assert.equal(reference.rounds.length, 40);
+  assert.match(reference.note, /bip32 4\.0\.0/);
+  assert.match(reference.note, /bitcoinjs-lib 6\.1\.10/);
+  assert.match(reference.note, /bs58check 4\.0\.0/);
+  const seen = new Set();
+  for (const [roundIndex, round] of reference.rounds.entries()) {
+    const context = `round ${roundIndex}`;
+    assert.equal(round.seeds.length, 16, context);
+    assert.equal(round.accounts.length, 16, context);
+    const payload = base58checkDecode(round.accounts[0]);
+    assert.equal(payload.toString("hex"), round.payload, context);
+    for (const [version, key] of Object.entries(round.versions)) {
       const data = Buffer.concat([hex(version), payload.subarray(4)]);
-      const key = base58checkEncode(data);
-      assert.equal(key, bs58check.encode(data), context);
-      const { chainCode, publicKey } = parseExtendedPublicKey(key);
-      assert.deepEqual(chainCode, accounts[0].chainCode, context);
-      assert.deepEqual(publicKey, accounts[0].publicKey, context);
+      assert.equal(base58checkEncode(data), key, `${version} ${context}`);
+      const parsed = parseExtendedPublicKey(key);
+      assert.equal(parsed.chainCode.toString("hex"), round.chainCode, context);
+      assert.equal(parsed.publicKey.toString("hex"), round.publicKey, context);
+      seen.add(version);
     }
-
-    const children = accounts.map((account) => {
-      const parsed = parseExtendedPublicKey(account.toBase58());
-      const child = deriveChild(deriveChild(parsed, 0), index);
-      const expected = account.derive(0).derive(index);
-      assert.deepEqual(child.publicKey, expected.publicKey, context);
-      assert.deepEqual(child.chainCode, expected.chainCode, context);
-      return child.publicKey;
+    round.accounts.forEach((parent, index) => {
+      const parsed = parseExtendedPublicKey(parent);
+      const child = deriveChild(deriveChild(parsed, 0), round.index);
+      assert.equal(child.publicKey.toString("hex"), round.children[index].publicKey, context);
+      assert.equal(child.chainCode.toString("hex"), round.children[index].chainCode, context);
     });
-
-    const addresses = [];
-    const compare = (type, options, payment) => {
-      const address = scriptAddress({ type, ...options });
-      assert.equal(address, payment.address, `${type}, ${context}`);
-      addresses.push(address);
-    };
-    for (const [type, pay] of Object.entries(singleKey)) {
-      compare(type, { pubkeys: children }, pay(children[0]));
+    const pubkeys = round.children.map((child) => hex(child.publicKey));
+    for (const [type, address] of Object.entries(round.addresses)) {
+      assert.equal(scriptAddress({ type, pubkeys }), address, `${type} ${context}`);
+      seen.add(type);
     }
-    for (const [type, pay] of Object.entries(multisig)) {
-      const count = randomInt(1, type === "p2sh" ? 16 : 17);
-      const threshold = randomInt(1, count + 1);
-      const pubkeys = children.slice(0, count);
-      compare(type, { pubkeys, threshold }, pay(p2ms({ m: threshold, pubkeys })));
+    for (const [type, item] of Object.entries(round.multisig)) {
+      assert.equal(
+        scriptAddress({
+          type,
+          pubkeys: pubkeys.slice(0, item.count),
+          threshold: item.threshold,
+        }),
+        item.address,
+        `${type} ${context}`
+      );
+      seen.add(type);
     }
-
-    // Later segwit versions, and Taproot programs that may not be on the curve
-    for (const version of [1, randomInt(2, 17)]) {
-      const program = randomBytes(version === 1 ? 32 : randomInt(2, 41));
-      const address = encodeSegwitAddress(version, program);
-      assert.equal(address, reference.address.toBech32(program, version, "bc"));
-      addresses.push(address);
+    for (const item of round.segwit) {
+      assert.equal(
+        encodeSegwitAddress(item.version, hex(item.program)),
+        item.address,
+        context
+      );
     }
-    for (const address of addresses) {
-      for (const text of [address, ...damage(address)]) {
-        assert.equal(isAddress(text), isReferenceAddress(text), text);
-      }
+    for (const [text, valid] of round.verdicts) {
+      assert.equal(isAddress(text), valid, text);
     }
+  }
+  for (const type of ["p2pkh", "p2wpkh", "p2sh-p2wpkh", "p2tr", "p2sh", "p2wsh", "p2sh-p2wsh"]) {
+    assert.ok(seen.has(type), type);
+  }
+  for (const version of ["0488b21e", "049d7cb2", "0295b43f", "04b24746", "02aa7ed3"]) {
+    assert.ok(seen.has(version), version);
   }
 });
 
-test("matches the reference base58check on data with leading zeros", () => {
-  for (let zeros = 0; zeros < 8; zeros++) {
-    for (let length = 0; length < 40; length++) {
-      const data = Buffer.concat([Buffer.alloc(zeros), randomBytes(length)]);
-      const text = base58checkEncode(data);
-      assert.equal(text, bs58check.encode(data));
-      assert.deepEqual(base58checkDecode(text), data);
-    }
+test("matches the recorded base58check vectors, including leading zeros", () => {
+  assert.equal(reference.base58check.length, 8 * 40);
+  for (const [data, text] of reference.base58check) {
+    const payload = hex(data);
+    assert.equal(base58checkEncode(payload), text, data);
+    assert.deepEqual(base58checkDecode(text), payload, data);
   }
+});
+
+test("matches recorded edge cases for child indexes, multisig size and segwit", () => {
+  const { children, multisig, singles, segwit, damaged } = reference.edges;
+  assert.deepEqual(
+    children.map((item) => item.index),
+    [0, 2 ** 31 - 1]
+  );
+  for (const item of children) {
+    const parent = parseExtendedPublicKey(item.parent);
+    const child = deriveChild(parent, item.index);
+    assert.equal(child.publicKey.toString("hex"), item.publicKey, String(item.index));
+    assert.equal(child.chainCode.toString("hex"), item.chainCode, String(item.index));
+    const second = deriveChild(child, item.index);
+    assert.equal(second.publicKey.toString("hex"), item.secondPublicKey, String(item.index));
+    assert.equal(second.chainCode.toString("hex"), item.secondChainCode, String(item.index));
+  }
+  for (const item of singles) {
+    assert.equal(
+      scriptAddress({ type: item.type, pubkeys: [hex(item.pubkey)] }),
+      item.address,
+      item.type
+    );
+    assert.equal(isAddress(item.address), true, item.address);
+  }
+  const sizes = new Set();
+  for (const item of multisig) {
+    sizes.add(`${item.type}:${item.count}:${item.threshold}`);
+    assert.equal(
+      scriptAddress({
+        type: item.type,
+        pubkeys: item.pubkeys.map(hex),
+        threshold: item.threshold,
+      }),
+      item.address,
+      `${item.type} ${item.threshold} of ${item.count}`
+    );
+  }
+  for (const label of ["p2sh:1:1", "p2sh:15:15", "p2wsh:16:16", "p2sh-p2wsh:16:16"]) {
+    assert.ok(sizes.has(label), label);
+  }
+  const versions = new Set();
+  for (const item of segwit) {
+    versions.add(item.version);
+    assert.equal(encodeSegwitAddress(item.version, hex(item.program)), item.address);
+    assert.equal(isAddress(item.address), item.valid, item.address);
+  }
+  for (let version = 1; version <= 16; version++) assert.ok(versions.has(version), String(version));
+  for (const kind of ["changed", "missing", "doubled", "swapped", "case", "upper"]) {
+    assert.ok(damaged.some((item) => item.kind === kind), kind);
+  }
+  for (const item of damaged) assert.equal(isAddress(item.text), item.valid, item.text);
 });

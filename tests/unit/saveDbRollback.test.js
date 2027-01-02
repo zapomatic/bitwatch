@@ -2,8 +2,7 @@ import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { beforeEach, test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { masterPublic } from "../../test-data/fixed-keys.js";
 import socketIO from "../../server/io/index.js";
 import addAddress from "../../server/io/addAddress.js";
 import addCollection from "../../server/io/addCollection.js";
@@ -26,9 +25,7 @@ import queue, { activeItems } from "../../server/lib/queue/index.js";
 import telegram from "../../server/lib/telegram.js";
 import { acceptChanges } from "../../server/lib/telegramActions.js";
 
-const publicKey = (seed) =>
-  BIP32Factory(ecc).fromSeed(Buffer.alloc(32, seed)).neutered().toBase58();
-const [key, otherKey] = [publicKey(1), publicKey(2)];
+const [key, otherKey] = [masterPublic[1], masterPublic[2]];
 const descriptor = `pkh(${key}/0/*)`;
 const newAddress = "1BoatSLRHtKNngkdXEeobR76b53LETtpyT";
 const monitor = {

@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import http from "node:http";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import bs58check from "bs58check";
-import * as ecc from "tiny-secp256k1";
+import {
+  master1As,
+  master2Zpub,
+  masterPrivate1,
+  masterPublic,
+} from "../../test-data/fixed-keys.js";
 import addDescriptor from "../../server/io/addDescriptor.js";
 import addExtendedKey from "../../server/io/addExtendedKey.js";
 import editDescriptor from "../../server/io/editDescriptor.js";
@@ -20,23 +23,14 @@ import queue from "../../server/lib/queue/index.js";
 import runQueue from "../../server/lib/queue/run.js";
 import telegram from "../../server/lib/telegram.js";
 
-const roots = [1, 2].map((byte) =>
-  BIP32Factory(ecc).fromSeed(Buffer.alloc(32, byte))
-);
-const [XPUB, OTHER] = roots.map((root) => root.neutered().toBase58());
-const XPRV = roots[0].toBase58();
-// The same key under another SLIP-132 prefix
-const as = (version, key = XPUB) =>
-  bs58check.encode(
-    Buffer.concat([
-      Buffer.from(version, "hex"),
-      Buffer.from(bs58check.decode(key)).subarray(4),
-    ])
-  );
-const YPUB = as("0295b43f");
-const ZPUB = as("02aa7ed3");
-const VPUB = as("045f1cf6");
-const TPUB = as("043587cf");
+// The same key material under another SLIP-132 prefix. Recorded in fixed-keys.js.
+const XPUB = masterPublic[1];
+const OTHER = masterPublic[2];
+const XPRV = masterPrivate1;
+const YPUB = master1As.ypub;
+const ZPUB = master1As.zpub;
+const VPUB = master1As.vpub;
+const TPUB = master1As.tpub;
 
 const COSIGNER = /one cosigner's key from a multisig wallet/;
 const TESTNET = /Testnet keys are not supported/;
@@ -144,7 +138,7 @@ test("cosigner keys still work inside multisig descriptors", () => {
           3
         ).address;
       assert.equal(
-        address(YPUB, as("02aa7ed3", OTHER)),
+        address(YPUB, master2Zpub),
         address(XPUB, OTHER)
       );
     }

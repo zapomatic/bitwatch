@@ -1,8 +1,7 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { test } from "node:test";
-import * as ecc from "tiny-secp256k1";
+import recorded from "../../test-data/secp256k1-reference.json" with { type: "json" };
 import {
   isPoint,
   isXOnlyPoint,
@@ -93,48 +92,48 @@ test("accepts an x-only key on the curve only", () => {
   }
 });
 
-// --- Comparison with tiny-secp256k1 ------------------------------------------
+// Recorded from tiny-secp256k1 2.2.5. See test-data/secp256k1-reference.json.
+// A null sum is out of range, which is where that package throws or returns null.
+const recordedSum = (text) => (text ? hex(text) : null);
 
-// It throws on input that is out of range, where this module returns null
-const orNull = (compute) => {
-  try {
-    const result = compute();
-    return result && Buffer.from(result.xOnlyPubkey ?? result);
-  } catch {
-    return null;
-  }
-};
-
-const assertSameSum = (publicKey, tweak) => {
-  const context = `${publicKey.toString("hex")} + ${tweak.toString("hex")}`;
-  const x = publicKey.subarray(1);
-  const sum = pointAddScalar(publicKey, tweak);
-  assert.deepEqual(sum, orNull(() => ecc.pointAddScalar(publicKey, tweak, true)), context);
-  assert.deepEqual(
-    xOnlyPointAddTweak(x, tweak),
-    orNull(() => ecc.xOnlyPointAddTweak(x, tweak)),
-    context
-  );
-  return sum;
-};
-
-test("matches tiny-secp256k1 on random keys, half of them not on the curve", () => {
+test("matches the recorded curve checks on 1000 keys", () => {
+  assert.equal(recorded.random.length, 1000);
+  assert.match(recorded.note, /tiny-secp256k1 2\.2\.5/);
   let onCurve = 0;
-  for (let round = 0; round < 1000; round++) {
-    const x = randomBytes(32);
-    const publicKey = Buffer.concat([Buffer.from([2 + (round % 2)]), x]);
-    assert.equal(isPoint(publicKey), ecc.isPoint(publicKey), publicKey.toString("hex"));
-    assert.equal(isXOnlyPoint(x), ecc.isXOnlyPoint(x), x.toString("hex"));
-    if (assertSameSum(publicKey, randomBytes(32))) onCurve++;
+  for (const item of recorded.random) {
+    const publicKey = hex(item.publicKey);
+    const tweak = hex(item.tweak);
+    const x = publicKey.subarray(1);
+    assert.equal(isPoint(publicKey), item.point, item.publicKey);
+    assert.equal(isXOnlyPoint(x), item.xOnly, item.publicKey);
+    const sum = pointAddScalar(publicKey, tweak);
+    assert.deepEqual(sum, recordedSum(item.sum), item.publicKey);
+    assert.deepEqual(xOnlyPointAddTweak(x, tweak), recordedSum(item.xOnlySum), item.publicKey);
+    if (sum) onCurve++;
   }
+  assert.equal(onCurve, recorded.onCurve);
   assert.ok(onCurve > 300 && onCurve < 700, `${onCurve} keys were on the curve`);
 });
 
-test("matches tiny-secp256k1 when a random key meets itself or its opposite", () => {
-  for (let round = 0; round < 100; round++) {
-    const k = randomBytes(32);
-    const publicKey = Buffer.from(ecc.pointFromScalar(k, true));
-    assert.ok(assertSameSum(publicKey, k));
-    assert.equal(assertSameSum(publicKey, Buffer.from(ecc.privateNegate(k))), null);
+test("matches recorded cases where a key meets itself or its opposite", () => {
+  assert.equal(recorded.selfAndOpposite.length, 100);
+  for (const item of recorded.selfAndOpposite) {
+    const publicKey = hex(item.publicKey);
+    const x = publicKey.subarray(1);
+    // The compressed point meets itself. The x-only sum uses the even lift, so
+    // it is absent when that point's Y was odd.
+    assert.ok(item.sum, item.publicKey);
+    assert.deepEqual(pointAddScalar(publicKey, hex(item.tweak)), recordedSum(item.sum), item.publicKey);
+    assert.deepEqual(
+      xOnlyPointAddTweak(x, hex(item.tweak)),
+      recordedSum(item.xOnlySum),
+      item.publicKey
+    );
+    assert.equal(pointAddScalar(publicKey, hex(item.negated)), null, item.publicKey);
+    assert.deepEqual(
+      xOnlyPointAddTweak(x, hex(item.negated)),
+      recordedSum(item.oppositeXOnlySum),
+      item.publicKey
+    );
   }
 });

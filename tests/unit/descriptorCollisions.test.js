@@ -1,16 +1,14 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { account84 } from "../../test-data/fixed-keys.js";
 import addDescriptor from "../../server/io/addDescriptor.js";
 import socketIO from "../../server/io/index.js";
 import { deriveAddress } from "../../server/lib/descriptors.js";
 import memory from "../../server/lib/memory.js";
 import queue from "../../server/lib/queue/index.js";
 
-const root = BIP32Factory(ecc).fromSeed(Buffer.alloc(32, 9));
-const XPUB = root.derivePath("m/84'/0'/0'").neutered().toBase58();
+const XPUB = account84[9];
 const RECEIVE = `wpkh(${XPUB}/0/*)`;
 const CHANGE = `wpkh(${XPUB}/1/*)`;
 

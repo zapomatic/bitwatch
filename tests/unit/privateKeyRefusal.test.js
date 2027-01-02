@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import bs58check from "bs58check";
+import { slip132Private } from "../../test-data/fixed-keys.js";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bitwatch-privkey-"));
 process.env.DATA_DIR = dataDir; // must be set before memory.js loads
@@ -23,13 +23,10 @@ const XPUB =
   "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
 const FINGERPRINT = "3442193e";
 
-// Same key data with another SLIP-132 version prefix: yprv and zprv
-const withVersion = (key, version) => {
-  const payload = bs58check.decode(key).slice(4);
-  return bs58check.encode(Buffer.concat([Buffer.from(version, "hex"), payload]));
-};
-const YPRV = withVersion(XPRV, "049d7878");
-const ZPRV = withVersion(XPRV, "04b2430c");
+// Same key data with another SLIP-132 version prefix: yprv and zprv.
+// Recorded from bs58check 4.0.0 in test-data/fixed-keys.js.
+const YPRV = slip132Private.yprv;
+const ZPRV = slip132Private.zprv;
 
 // Swaps in an in-memory db and a fake save so the handlers never touch db.json.
 // Records every console line so a test can assert the key was never logged.

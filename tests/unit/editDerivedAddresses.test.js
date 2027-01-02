@@ -1,8 +1,7 @@
 import "./setup-data-dir.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BIP32Factory } from "bip32";
-import * as ecc from "tiny-secp256k1";
+import { masterPublic } from "../../test-data/fixed-keys.js";
 import socketIO from "../../server/io/index.js";
 import addDescriptor from "../../server/io/addDescriptor.js";
 import editDescriptor from "../../server/io/editDescriptor.js";
@@ -12,7 +11,7 @@ import { deriveAddresses } from "../../server/lib/descriptors.js";
 import memory from "../../server/lib/memory.js";
 import queue from "../../server/lib/queue/index.js";
 
-const key = BIP32Factory(ecc).fromSeed(Buffer.alloc(32, 1)).neutered().toBase58();
+const key = masterPublic[1];
 const descriptor = `pkh(${key}/0/*)`;
 const monitor = {
   chain_in: "alert",
